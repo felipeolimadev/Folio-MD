@@ -26,3 +26,5 @@ Folio shape update: article cards, continue-reading card, settings cards, upper 
 Contour picker: native directional, ambient, plain and no-highlight profiles; saved in nous_preferences/glass_contour and propagated to GlassStyle, native preview, cards, bars and overlay materials. Fixed refraction and readability remain unchanged.
 
 Corner scale supersedes proportional 16%: filter/sort 12 dp, grouped toolbar 16 dp, article/continue/settings cards 20 dp, menu 20 dp, sheets/dialogs 24 dp, dock capsule, search circle. Continuous Squircle enabled for stable dialog layers only; scrollable and resizing surfaces use native circular GPU shapes per library guidance. Pin 0.1.0-artefact.7. Device validation pending.
+
+Adaptive render budget: NOUS .8, GlassPerformanceHost scoped to the main window, motion signals from library/archive/search/settings and article reader scroll, scene position throttle, idle shader warmup, persisted three-profile picker. Adaptive is default; material palette, contours, and reduced transparency retained. Frame timing is a heuristic, not measured GPU load; physical benchmark pending.

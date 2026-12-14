@@ -312,6 +312,7 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(AppThemeChoice.from(getSharedPreferences("nous_preferences", MODE_PRIVATE).getString("theme", "system")))
             }
             var contour by remember { mutableStateOf(readFolioContour(this@MainActivity)) }
+            var performance by remember { mutableStateOf(readFolioPerformance(this@MainActivity)) }
             val glassRefractionPercent = FolioRefractionPercent
             val glassReadabilityPercent = FolioReadabilityPercent
             var readerUseSerif by rememberSaveable {
@@ -378,6 +379,7 @@ class MainActivity : ComponentActivity() {
                     reduceTransparency = reduceTransparency,
                     reduceMotion = reduceMotion,
                     glass = FolioGlassStyle.copy(contour = contour),
+                    performance = performance, performanceWindow = window,
                 ) {
                     val repository = (application as ReaderApplication).articleRepository
                     com.felipeserver.nous_readitlater.sync.GoogleFirstLaunchOnboarding(repository) {
@@ -399,6 +401,10 @@ class MainActivity : ComponentActivity() {
                             onReduceTransparencyChange = { enabled ->
                                 reduceTransparency = enabled
                                 getSharedPreferences("nous_preferences", MODE_PRIVATE).edit().putBoolean("glass_reduce_transparency", enabled).apply()
+                            },
+                            onPerformanceChange = { chosen ->
+                                performance = chosen
+                                getSharedPreferences("nous_preferences", MODE_PRIVATE).edit().putString("glass_performance", chosen.name).apply()
                             },
                             onContourChange = { chosen ->
                                 contour = chosen
@@ -467,6 +473,7 @@ private fun ReaderApp(
     onThemeChoice: (AppThemeChoice) -> Unit,
     onReduceTransparencyChange: (Boolean) -> Unit,
     onContourChange: (GlassContour) -> Unit,
+    onPerformanceChange: (GlassPerformanceProfile) -> Unit,
     onReaderTypographyChange: (Boolean, Int, ReaderLineSpacing) -> Unit,
     onShareConsumed: (String) -> Unit,
 ) {
@@ -796,6 +803,15 @@ private fun ReaderApp(
     val libraryListState = rememberLazyListState()
     val archiveListState = rememberLazyListState()
     val searchListState = rememberLazyListState()
+    GlassPerformanceMotion {
+        when (screen) {
+            ReaderScreen.Library -> libraryListState.isScrollInProgress
+            ReaderScreen.Archive -> archiveListState.isScrollInProgress
+            ReaderScreen.Search -> searchListState.isScrollInProgress
+            ReaderScreen.Settings -> settingsScrollState.isScrollInProgress
+            else -> false
+        }
+    }
     val compactThresholdPx = with(LocalDensity.current) { 24.dp.roundToPx() }
     val compactNavigation = when (screen) {
         ReaderScreen.Library -> libraryListState.firstVisibleItemIndex > 0 || libraryListState.firstVisibleItemScrollOffset > compactThresholdPx
@@ -1138,6 +1154,7 @@ private fun ReaderApp(
                         statusBarInset = bars.calculateTopPadding(),
                         syncRepository = repository,
                         onContourChange = onContourChange,
+                        onPerformanceChange = onPerformanceChange,
                         onBack = closeSettings,
                         scrollState = settingsScrollState,
                     )
@@ -1797,6 +1814,7 @@ private fun ArticleScreen(
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
     val scrollState = rememberScrollState()
+    GlassPerformanceMotion { scrollState.isScrollInProgress }
     val initialResumePercent = remember(article.id) { progress.coerceIn(0f, 100f) }
     var restoredArticleId by rememberSaveable { mutableStateOf<String?>(null) }
     val contentMarkdown = articleDetails?.results?.firstOrNull { it.processorId == selectedProcessorId }?.markdown
@@ -3535,6 +3553,7 @@ private fun SettingsScreen(
     statusBarInset: Dp,
     syncRepository: ArticleRepository? = null,
     onContourChange: (GlassContour) -> Unit = {},
+    onPerformanceChange: (GlassPerformanceProfile) -> Unit = {},
     onBack: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
 ) {
@@ -3629,6 +3648,7 @@ private fun SettingsScreen(
 
 
         FolioContourPicker(LocalFolioContour.current, onContourChange, reduceTransparency)
+        FolioPerformancePicker(LocalFolioPerformance.current, onPerformanceChange, reduceTransparency)
 
         }
     }

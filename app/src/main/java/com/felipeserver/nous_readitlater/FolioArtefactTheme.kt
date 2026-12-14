@@ -61,6 +61,14 @@ internal fun readFolioContour(context: android.content.Context): GlassContour =
             .getString("glass_contour", GlassContour.Directional.name) ?: GlassContour.Directional.name)
     }.getOrDefault(GlassContour.Directional)
 
+internal fun readFolioPerformance(context: android.content.Context): GlassPerformanceProfile =
+    runCatching {
+        GlassPerformanceProfile.valueOf(context.getSharedPreferences("nous_preferences", android.content.Context.MODE_PRIVATE)
+            .getString("glass_performance", GlassPerformanceProfile.Adaptive.name) ?: GlassPerformanceProfile.Adaptive.name)
+    }.getOrDefault(GlassPerformanceProfile.Adaptive)
+
+internal val LocalFolioPerformance = staticCompositionLocalOf { GlassPerformanceProfile.Adaptive }
+
 internal val LocalFolioContour = staticCompositionLocalOf { GlassContour.Directional }
 
 internal val LocalReduceMotion = staticCompositionLocalOf { false }
@@ -69,7 +77,9 @@ internal val LocalReduceTransparency = staticCompositionLocalOf { false }
 /** Translate existing Folio preferences to the real Artefact engine, not to a legacy renderer. */
 @Composable
 internal fun FolioTheme(darkTheme: Boolean, reduceTransparency: Boolean = false, reduceMotion: Boolean = false,
-    glass: GlassStyle = FolioGlassStyle, content: @Composable () -> Unit) {
+    glass: GlassStyle = FolioGlassStyle,
+    performance: GlassPerformanceProfile = GlassPerformanceProfile.Adaptive,
+    performanceWindow: android.view.Window? = null, content: @Composable () -> Unit) {
     val context = LocalContext.current.applicationContext
     NousTheme(if (darkTheme) ThemeChoice.Dark else ThemeChoice.Light) {
         LaunchedEffect(context, glass, reduceTransparency, reduceMotion) {
@@ -123,10 +133,13 @@ internal fun FolioTheme(darkTheme: Boolean, reduceTransparency: Boolean = false,
         CompositionLocalProvider(
             LocalOverlayMaterial provides overlays,
             LocalFolioContour provides glass.contour,
+            LocalFolioPerformance provides performance,
             LocalFolioTokens provides p, LocalClearColors provides palette, LocalPdfColors provides pdf,
             LocalReduceTransparency provides reduceTransparency, LocalReduceMotion provides reduceMotion,
         ) {
-            MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) { content() }
+            MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+                GlassPerformanceHost(profile = performance, window = performanceWindow) { content() }
+            }
         }
     }
 }
@@ -134,7 +147,7 @@ internal fun FolioTheme(darkTheme: Boolean, reduceTransparency: Boolean = false,
 /** Folio has separate screen and floating navigation layers; the library captures both. */
 @Composable
 internal fun FolioScene(modifier: Modifier = Modifier, background: @Composable BoxScope.() -> Unit, content: @Composable BoxScope.() -> Unit) {
-    Box(modifier) {
+    Box(modifier.glassPerformanceThrottle()) {
         GlassStage(wallpaper = { Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) },
             screens = background, chrome = content)
     }
