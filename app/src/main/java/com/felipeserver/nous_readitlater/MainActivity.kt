@@ -1,5 +1,10 @@
 package com.felipeserver.nous_readitlater
 
+import com.felipeserver.nous_readitlater.*
+import com.nous.designsystem.ui.glass.*
+import com.nous.designsystem.ui.theme.clear
+import com.nous.designsystem.ui.theme.Candy
+
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -174,6 +179,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
@@ -205,25 +211,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
 import com.felipeserver.nous_readitlater.ui.components.LocalReaderReduceMotion
-import com.felipeserver.nous.designsystem.components.NousCard
-import com.felipeserver.nous.designsystem.materials.LocalReduceTransparency
 import com.felipeserver.nous_readitlater.ui.components.ReaderFloatingNavigationBar
-import com.felipeserver.nous.designsystem.materials.NousGlassHost
-import com.felipeserver.nous.designsystem.materials.NousGlassSurface
-import com.felipeserver.nous.designsystem.materials.NousMaterial
-import com.felipeserver.nous.designsystem.foundation.LocalReduceMotion
-import com.felipeserver.nous.designsystem.materials.NousGlassStyle
-import com.felipeserver.nous.designsystem.patterns.NousSettingsSwitch
 import com.felipeserver.nous_readitlater.ui.components.ReaderNavigationItem
 import com.felipeserver.nous_readitlater.ui.components.ReaderNavigationSearchLabels
-import com.felipeserver.nous.designsystem.components.NousDropdownMenu
-import com.felipeserver.nous.designsystem.components.NousOptionSurface
-import com.felipeserver.nous.designsystem.components.NousSlider
-import com.felipeserver.nous.designsystem.components.NousButton
 import com.felipeserver.nous_readitlater.ui.components.ReaderToolbarAction
 import com.felipeserver.nous_readitlater.ui.components.ReaderToolbarActionGroup
-import com.felipeserver.nous.designsystem.foundation.NousColors
-import com.felipeserver.nous.designsystem.foundation.NousTheme
 import coil3.compose.AsyncImage
 import com.felipeserver.nous_readitlater.data.ArticleDetails
 import com.felipeserver.nous_readitlater.data.ArticleRepository
@@ -390,13 +382,16 @@ class MainActivity : ComponentActivity() {
                     LocalReduceMotion provides reduceMotion,
                     LocalReaderReduceMotion provides reduceMotion,
                 ) {
-                NousTheme(
+                FolioTheme(
                     darkTheme = useDarkTheme,
                     reduceTransparency = reduceTransparency,
                     reduceMotion = reduceMotion,
-                    glass = NousGlassStyle(
-                        diffusion = glassReadabilityPercent / 100f,
-                        refraction = glassRefractionPercent / 100f,
+                    glass = GlassStyle(
+                        blur = 0.3f + 2.1f * glassReadabilityPercent / 100f,
+                        refractionAmount = 1.6f * glassRefractionPercent / 100f,
+                        refractionHeight = if (glassRefractionPercent == 0) 0f else 1.5f,
+                        depthEffect = true,
+                        chromaticAberration = true,
                     ),
                 ) {
                     val repository = (application as ReaderApplication).articleRepository
@@ -833,7 +828,7 @@ private fun ReaderApp(
 
     val screenScaffold: @Composable () -> Unit = {
       Scaffold(
-        containerColor = NousColors.Canvas,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
             SnackbarHost(
@@ -1131,7 +1126,7 @@ private fun ReaderApp(
     }
 
     if (useHaze) {
-        NousGlassHost(
+        FolioScene(
             modifier = Modifier.fillMaxSize(),
             background = { screenScaffold() },
             content = {
@@ -1316,14 +1311,14 @@ private fun ReaderApp(
                     Text(
                         text = message,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = NousColors.Ink,
+                        color = FolioPalette.Ink,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
                         TextButton(onClick = { showMessage = null }) {
-                            Text("Fechar", color = NousColors.Olive, fontWeight = FontWeight.SemiBold)
+                            Text("Fechar", color = FolioPalette.Olive, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -1334,19 +1329,19 @@ private fun ReaderApp(
     pendingDeleteConfirmation?.takeIf { captureFeedback == null }?.let { confirmation ->
         AlertDialog(
             onDismissRequest = { pendingDeleteConfirmation = null },
-            containerColor = NousColors.Surface,
-            titleContentColor = NousColors.Ink,
-            textContentColor = NousColors.Secondary,
+            containerColor = FolioPalette.Surface,
+            titleContentColor = FolioPalette.Ink,
+            textContentColor = FolioPalette.Secondary,
             title = { Text("Excluir artigo?") },
             text = { Text("\"${confirmation.article.title}\" será removido definitivamente após o período de desfazer.") },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteConfirmation = null }) {
-                    Text("Cancelar", color = NousColors.Secondary)
+                    Text("Cancelar", color = FolioPalette.Secondary)
                 }
             },
             confirmButton = {
                 TextButton(onClick = confirmDeleteArticle) {
-                    Text("Excluir", color = NousColors.Clay, fontWeight = FontWeight.SemiBold)
+                    Text("Excluir", color = FolioPalette.Clay, fontWeight = FontWeight.SemiBold)
                 }
             },
         )
@@ -1406,28 +1401,28 @@ private fun CaptureStatusBar(
                         when (phase) {
                             CapturePhase.Saving -> CircularProgressIndicator(
                                 modifier = Modifier.size(22.dp),
-                                color = NousColors.Olive,
+                                color = FolioPalette.Olive,
                                 strokeWidth = 2.5.dp,
                             )
                             CapturePhase.Saved -> Box(
-                                modifier = Modifier.size(24.dp).clip(CircleShape).background(NousColors.OfflineSoft),
+                                modifier = Modifier.size(24.dp).clip(CircleShape).background(FolioPalette.OfflineSoft),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Check,
                                     contentDescription = null,
-                                    tint = NousColors.Offline,
+                                    tint = FolioPalette.Offline,
                                     modifier = Modifier.size(15.dp),
                                 )
                             }
                             CapturePhase.Failed -> Box(
-                                modifier = Modifier.size(24.dp).clip(CircleShape).background(NousColors.Muted),
+                                modifier = Modifier.size(24.dp).clip(CircleShape).background(FolioPalette.Muted),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.ErrorOutline,
                                     contentDescription = null,
-                                    tint = NousColors.Clay,
+                                    tint = FolioPalette.Clay,
                                     modifier = Modifier.size(15.dp),
                                 )
                             }
@@ -1450,7 +1445,7 @@ private fun CaptureStatusBar(
                                     CapturePhase.Failed -> "Não foi possível salvar"
                                 },
                                 style = MaterialTheme.typography.titleSmall,
-                                color = NousColors.Ink,
+                                color = FolioPalette.Ink,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1462,7 +1457,7 @@ private fun CaptureStatusBar(
                                         CapturePhase.Failed -> status.message ?: "Tente compartilhar o link novamente."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = NousColors.Secondary,
+                                    color = FolioPalette.Secondary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(top = 2.dp),
@@ -1478,8 +1473,8 @@ private fun CaptureStatusBar(
                 ) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth().height(3.dp),
-                        color = NousColors.Olive,
-                        trackColor = NousColors.OliveSoft,
+                        color = FolioPalette.Olive,
+                        trackColor = FolioPalette.OliveSoft,
                     )
                 }
             }
@@ -1534,7 +1529,7 @@ private fun LibraryScreen(
     }
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().background(NousColors.Canvas),
+        modifier = Modifier.fillMaxSize().background(Color.Transparent),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = statusBarInset + 12.dp, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
@@ -1557,6 +1552,8 @@ private fun LibraryScreen(
             val readCount = articles.count { it.complete }
             val chipCounts = listOf(totalCount, unreadCount, readCount)
             var filterMenuExpanded by remember { mutableStateOf(false) }
+            var filterAnchor by remember { mutableStateOf(Rect.Zero) }
+            var sortAnchor by remember { mutableStateOf(Rect.Zero) }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1564,7 +1561,7 @@ private fun LibraryScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(modifier = Modifier.weight(1f)) {
+                Box(modifier = Modifier.weight(1f).onGloballyPositioned { filterAnchor = it.boundsInWindow() }) {
                     val selectedIndex = ReadingFilter.entries.indexOf(filter).coerceAtLeast(0)
                     Surface(
                         onClick = { filterMenuExpanded = true },
@@ -1573,7 +1570,7 @@ private fun LibraryScreen(
                             .semantics { contentDescription = "Filtrar artigos. Filtro atual: ${filter.label}, ${chipCounts[selectedIndex]} artigos" },
                         shape = RoundedCornerShape(10.dp),
                         color = Color.Transparent,
-                        border = BorderStroke(1.dp, NousColors.Border),
+                        border = BorderStroke(1.dp, FolioPalette.Border),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -1583,48 +1580,23 @@ private fun LibraryScreen(
                             Text(
                                 text = "${filter.label} · ${chipCounts[selectedIndex]}",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                                color = NousColors.Ink,
+                                color = FolioPalette.Ink,
                                 maxLines = 1,
                             )
                             Icon(
                                 imageVector = Icons.Outlined.KeyboardArrowDown,
                                 contentDescription = null,
-                                tint = NousColors.Secondary,
+                                tint = FolioPalette.Secondary,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
                     }
-                    NousDropdownMenu(
-                        expanded = filterMenuExpanded,
-                        onDismissRequest = { filterMenuExpanded = false },
-                    ) {
-                        ReadingFilter.entries.forEachIndexed { index, option ->
-                            val isSelected = filter == option
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = "${option.label} · ${chipCounts[index]}",
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = NousColors.Ink,
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Check,
-                                        contentDescription = null,
-                                        tint = if (isSelected) NousColors.Olive else Color.Transparent,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                },
-                                modifier = Modifier
-                                    .background(if (isSelected) NousColors.OliveSoft.copy(alpha = 0.45f) else Color.Transparent)
-                                    .semantics { this.selected = isSelected },
-                                onClick = { onFilter(option); filterMenuExpanded = false },
-                            )
-                        }
-                    }
+                    if (filterMenuExpanded && filterAnchor != Rect.Zero) GlassMenu(filterAnchor, { filterMenuExpanded = false },
+                        ReadingFilter.entries.mapIndexed { index, option ->
+                            GlassMenuItem("${option.label} · ${chipCounts[index]}", if (filter == option) Icons.Outlined.Check else null) { onFilter(option); filterMenuExpanded = false }
+                        })
                 }
-                Box {
+                Box(Modifier.onGloballyPositioned { sortAnchor = it.boundsInWindow() }) {
                     Surface(
                         onClick = { sortMenuExpanded = true },
                         modifier = Modifier
@@ -1632,7 +1604,7 @@ private fun LibraryScreen(
                             .semantics { contentDescription = "Ordenar artigos. Ordem atual: ${sort.label}" },
                         shape = RoundedCornerShape(10.dp),
                         color = Color.Transparent,
-                        border = BorderStroke(1.dp, NousColors.Border),
+                        border = BorderStroke(1.dp, FolioPalette.Border),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
@@ -1642,52 +1614,27 @@ private fun LibraryScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.Sort,
                                 contentDescription = null,
-                                tint = NousColors.Olive,
+                                tint = FolioPalette.Olive,
                                 modifier = Modifier.size(15.dp),
                             )
                             Text(
                                 text = sort.shortLabel,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = NousColors.Ink,
+                                color = FolioPalette.Ink,
                                 maxLines = 1,
                             )
                             Icon(
                                 imageVector = Icons.Outlined.KeyboardArrowDown,
                                 contentDescription = null,
-                                tint = NousColors.Secondary,
+                                tint = FolioPalette.Secondary,
                                 modifier = Modifier.size(15.dp),
                             )
                         }
                     }
-                    NousDropdownMenu(
-                        expanded = sortMenuExpanded,
-                        onDismissRequest = { sortMenuExpanded = false },
-                    ) {
-                        ArticleSort.entries.forEach { option ->
-                            val isSelected = sort == option
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = option.label,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = NousColors.Ink,
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Check,
-                                        contentDescription = null,
-                                        tint = if (isSelected) NousColors.Olive else Color.Transparent,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                },
-                                modifier = Modifier
-                                    .background(if (isSelected) NousColors.OliveSoft.copy(alpha = 0.45f) else Color.Transparent)
-                                    .semantics { this.selected = isSelected },
-                                onClick = { onSort(option); sortMenuExpanded = false },
-                            )
-                        }
-                    }
+                    if (sortMenuExpanded && sortAnchor != Rect.Zero) GlassMenu(sortAnchor, { sortMenuExpanded = false },
+                        ArticleSort.entries.map { option ->
+                            GlassMenuItem(option.label, if (sort == option) Icons.Outlined.Check else null) { onSort(option); sortMenuExpanded = false }
+                        })
                 }
             }
         }
@@ -1702,7 +1649,7 @@ private fun LibraryScreen(
                     Text(
                         text = "${visibleArticles.size} ${if (visibleArticles.size == 1) "resultado" else "resultados"} para \"${query.trim()}\"",
                         style = MaterialTheme.typography.labelMedium,
-                        color = NousColors.Secondary,
+                        color = FolioPalette.Secondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -1711,7 +1658,7 @@ private fun LibraryScreen(
                         onClick = { onQueryChange("") },
                         modifier = Modifier.heightIn(min = 36.dp),
                     ) {
-                        Text("Limpar", style = MaterialTheme.typography.labelMedium, color = NousColors.Olive)
+                        Text("Limpar", style = MaterialTheme.typography.labelMedium, color = FolioPalette.Olive)
                     }
                 }
             }
@@ -1740,13 +1687,13 @@ private fun LibraryScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.8.sp,
                             ),
-                            color = NousColors.Tertiary,
+                            color = FolioPalette.Tertiary,
                             maxLines = 1,
                         )
                         HorizontalDivider(
                             modifier = Modifier.weight(1f),
                             thickness = 1.dp,
-                            color = NousColors.Border,
+                            color = FolioPalette.Border,
                         )
                     }
                 }
@@ -1771,13 +1718,13 @@ private fun ArchiveScreen(
 ) {
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().background(NousColors.Canvas),
+        modifier = Modifier.fillMaxSize().background(Color.Transparent),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = statusBarInset + 16.dp, bottom = 128.dp),
     ) {
         item(key = "brand") { Spacer(Modifier.height(50.dp)) }
         item(key = "title") {
-            Text("Arquivo", style = MaterialTheme.typography.headlineLarge, color = NousColors.Ink, modifier = Modifier.padding(top = 28.dp, bottom = 8.dp))
-            Text("Deslize para restaurar ou excluir um artigo.", style = MaterialTheme.typography.bodyMedium, color = NousColors.Secondary, modifier = Modifier.padding(bottom = 20.dp))
+            Text("Arquivo", style = MaterialTheme.typography.headlineLarge, color = FolioPalette.Ink, modifier = Modifier.padding(top = 28.dp, bottom = 8.dp))
+            Text("Deslize para restaurar ou excluir um artigo.", style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(bottom = 20.dp))
         }
         if (articles.isEmpty()) {
             item(key = "empty") {
@@ -1835,8 +1782,8 @@ private fun SearchScreen(
     ) {
         Spacer(Modifier.height(48.dp))
         Column(Modifier.padding(top = 28.dp, bottom = 20.dp)) {
-            Text("Buscar", style = MaterialTheme.typography.headlineLarge, color = NousColors.Ink)
-            Text("Encontre algo que vale reler", style = MaterialTheme.typography.bodyMedium, color = NousColors.Secondary, modifier = Modifier.padding(top = 6.dp))
+            Text("Buscar", style = MaterialTheme.typography.headlineLarge, color = FolioPalette.Ink)
+            Text("Encontre algo que vale reler", style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(top = 6.dp))
         }
         Spacer(Modifier.fillMaxWidth().height(56.dp).onGloballyPositioned { onSearchFieldBounds(it.boundsInRoot()) })
         FilterRow(
@@ -1849,7 +1796,7 @@ private fun SearchScreen(
         Text(
             if (query.isBlank()) "Artigos disponíveis" else "${results.size} ${if (results.size == 1) "resultado" else "resultados"}",
             style = MaterialTheme.typography.labelMedium,
-            color = NousColors.Secondary,
+            color = FolioPalette.Secondary,
             modifier = Modifier.padding(bottom = 4.dp),
         )
         AnimatedContent(
@@ -2003,7 +1950,7 @@ private fun ArticleScreen(
             ?: if (isLinkArticle) "Artigo salvo" else "Nota pessoal"
     }
 
-    Column(Modifier.fillMaxSize().background(NousColors.Canvas).padding(top = statusBarInset)) {
+    Column(Modifier.fillMaxSize().background(FolioPalette.Canvas).padding(top = statusBarInset)) {
         Column(
             modifier = Modifier.fillMaxWidth().weight(1f).nestedScroll(readerControlsScroll).verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -2025,24 +1972,24 @@ private fun ArticleScreen(
                             onClick = { savedUrl?.let { openExternalUrl(context, it) } },
                             enabled = isLinkArticle && savedUrl != null,
                             shape = RoundedCornerShape(999.dp),
-                            color = NousColors.OliveSoft,
-                            border = BorderStroke(1.dp, NousColors.Olive.copy(alpha = 0.25f)),
+                            color = FolioPalette.OliveSoft,
+                            border = BorderStroke(1.dp, FolioPalette.Olive.copy(alpha = 0.25f)),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Icon(Icons.Outlined.Language, contentDescription = null, tint = NousColors.Olive, modifier = Modifier.size(13.dp))
+                                Icon(Icons.Outlined.Language, contentDescription = null, tint = FolioPalette.Olive, modifier = Modifier.size(13.dp))
                                 Text(
                                     text = domainHost,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                    color = NousColors.Olive,
+                                    color = FolioPalette.Olive,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (isLinkArticle && savedUrl != null) {
-                                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Abrir link original", tint = NousColors.Olive, modifier = Modifier.size(12.dp))
+                                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Abrir link original", tint = FolioPalette.Olive, modifier = Modifier.size(12.dp))
                                 }
                             }
                         }
@@ -2050,7 +1997,7 @@ private fun ArticleScreen(
                             Text(
                                 text = article.savedDate().format(articleDateFullFormatter),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = NousColors.Tertiary,
+                                color = FolioPalette.Tertiary,
                                 maxLines = 1,
                             )
                         }
@@ -2064,7 +2011,7 @@ private fun ArticleScreen(
                             lineHeight = 37.sp,
                             letterSpacing = (-0.5).sp,
                         ),
-                        color = NousColors.Ink,
+                        color = FolioPalette.Ink,
                         modifier = Modifier.padding(top = 14.dp),
                     )
 
@@ -2075,18 +2022,18 @@ private fun ArticleScreen(
                         Text(
                             text = authorDisplay,
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = NousColors.Secondary,
+                            color = FolioPalette.Secondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         Spacer(Modifier.weight(1f))
-                        Icon(Icons.Outlined.Schedule, contentDescription = null, tint = NousColors.Tertiary, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Outlined.Schedule, contentDescription = null, tint = FolioPalette.Tertiary, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(
                             text = "${article.minutes} min de leitura",
                             style = MaterialTheme.typography.labelSmall,
-                            color = NousColors.Tertiary,
+                            color = FolioPalette.Tertiary,
                             maxLines = 1,
                         )
                     }
@@ -2095,8 +2042,8 @@ private fun ArticleScreen(
                         modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.width(36.dp).height(2.dp).background(NousColors.Olive))
-                        HorizontalDivider(Modifier.weight(1f), color = NousColors.Border)
+                        Box(Modifier.width(36.dp).height(2.dp).background(FolioPalette.Olive))
+                        HorizontalDivider(Modifier.weight(1f), color = FolioPalette.Border)
                     }
                 }
                 MarkdownArticle(
@@ -2122,12 +2069,12 @@ private fun ArticleScreen(
             sheetState = sheetState,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             scrimColor = Color.Black.copy(alpha = 0.32f),
-            containerColor = NousColors.Surface.copy(alpha = if (LocalReduceTransparency.current) 1f else 0.94f),
-            contentColor = NousColors.Ink,
+            containerColor = FolioPalette.Surface.copy(alpha = if (LocalReduceTransparency.current) 1f else 0.94f),
+            contentColor = FolioPalette.Ink,
             dragHandle = {
                 Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.Transparent))))
-                    Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(NousColors.Border))
+                    Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(FolioPalette.Border))
                 }
             },
         ) {
@@ -2178,211 +2125,61 @@ private fun ReaderTopActions(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         ReaderGlassAction(label = "Voltar", useRealGlass = useRealGlass, refractionPercent = refractionPercent, readabilityPercent = readabilityPercent, onClick = onBack) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, null, tint = NousColors.Ink)
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, null, tint = FolioPalette.Ink)
         }
         Spacer(Modifier.weight(1f))
         ReaderGlassAction("Tipografia da leitura", showTypographySheet, useRealGlass, refractionPercent, readabilityPercent, onTypography) {
-            Text("Aa", color = NousColors.Ink)
+            Text("Aa", color = FolioPalette.Ink)
         }
         ReaderGlassAction(if (isRead) "Marcar como n\u00e3o lido" else "Marcar como lido", isRead, useRealGlass, refractionPercent, readabilityPercent, onToggleRead) {
-            Icon(Icons.Outlined.CheckCircle, null, tint = NousColors.Ink)
+            Icon(Icons.Outlined.CheckCircle, null, tint = FolioPalette.Ink)
         }
-        Box {
+        var articleMenuAnchor by remember { mutableStateOf(Rect.Zero) }
+        Box(Modifier.onGloballyPositioned { articleMenuAnchor = it.boundsInWindow() }) {
             ReaderGlassAction("Mais op\u00e7\u00f5es", showArticleMenu, useRealGlass, refractionPercent, readabilityPercent, onMenu) {
-                Icon(Icons.Outlined.MoreHoriz, null, tint = NousColors.Ink)
+                Icon(Icons.Outlined.MoreHoriz, null, tint = FolioPalette.Ink)
             }
-                    NousDropdownMenu(
-                        expanded = showArticleMenu,
-                        onDismissRequest = onDismissMenu,
-                    ) {
-                        if (isLinkArticle && savedUrl != null) {
-                            DropdownMenuItem(
-                                text = { Text("Abrir no navegador", style = MaterialTheme.typography.bodyMedium, color = NousColors.Ink) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = NousColors.Secondary, modifier = Modifier.size(18.dp)) },
-                                onClick = {
-                                    onDismissMenu()
-                                    openExternalUrl(context, savedUrl)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Compartilhar link", style = MaterialTheme.typography.bodyMedium, color = NousColors.Ink) },
-                                leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null, tint = NousColors.Secondary, modifier = Modifier.size(18.dp)) },
-                                onClick = {
-                                    onDismissMenu()
-                                    shareArticleLink(context, article.title, savedUrl)
-                                },
-                            )
-                        }
-                        if (article.saved != null) {
-                            val isArchived = article.archivedAt != null
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        if (isArchived) "Restaurar artigo" else "Arquivar artigo",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = NousColors.Ink,
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        if (isArchived) Icons.Outlined.Restore else Icons.Outlined.Archive,
-                                        contentDescription = null,
-                                        tint = NousColors.Secondary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                },
-                                onClick = {
-                                    onDismissMenu()
-                                    onArchiveToggle()
-                                },
-                            )
-                        }
-                        if (isLinkArticle) {
-                            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = NousColors.Border)
-                            MenuSectionLabel("EXTRAÇÃO AVANÇADA")
-                            ProcessorId.entries.forEach { processor ->
-                                val selected = processor.storedValue == selectedProcessorId
-                                val isPrimary = articleDetails?.article?.primaryProcessor == processor.storedValue
-                                val result = articleDetails?.results?.firstOrNull { it.processorId == processor.storedValue }
-                                val isProcessing = processingProcessor == processor.storedValue
-                                val supportingText = when {
-                                    isProcessing -> "Processando…"
-                                    !result?.lastError.isNullOrBlank() -> result?.lastError.orEmpty()
-                                    !result?.warnings.isNullOrEmpty() -> result?.warnings?.firstOrNull().orEmpty()
-                                    isPrimary -> "Principal"
-                                    !result?.processorVersion.isNullOrBlank() -> result?.processorVersion.orEmpty()
-                                    else -> "Toque para processar com esta engine"
-                                }
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(
-                                                text = if (isPrimary) "${processor.displayName} (Principal)" else processor.displayName,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                                color = NousColors.Ink,
-                                            )
-                                            Text(
-                                                text = supportingText,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = NousColors.Tertiary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    },
-                                    leadingIcon = {
-                                        if (isProcessing) {
-                                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = NousColors.Olive)
-                                        } else {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Check,
-                                                contentDescription = null,
-                                                tint = if (selected) NousColors.Olive else Color.Transparent,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .background(if (selected) NousColors.OliveSoft.copy(alpha = 0.45f) else Color.Transparent)
-                                        .semantics { this.selected = selected },
-                                    enabled = processingProcessor == null,
-                                    onClick = {
-                                        onSelectProcessor(processor.storedValue)
-                                        onDismissMenu()
-                                    },
-                                )
-                            }
-                            val selectedResult = articleDetails?.results?.firstOrNull { it.processorId == selectedProcessorId }
-                            DropdownMenuItem(
-                                text = { Text("Reprocessar conteúdo", style = MaterialTheme.typography.bodyMedium, color = NousColors.Ink) },
-                                leadingIcon = {
-                                    if (processingProcessor == selectedProcessorId) {
-                                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = NousColors.Olive)
-                                    } else {
-                                        Icon(Icons.Outlined.Refresh, contentDescription = null, tint = NousColors.Secondary, modifier = Modifier.size(18.dp))
-                                    }
-                                },
-                                enabled = processingProcessor == null,
-                                onClick = {
-                                    onReprocess()
-                                    onDismissMenu()
-                                },
-                            )
-                            if (!selectedResult?.markdown.isNullOrBlank() && articleDetails?.article?.primaryProcessor != selectedProcessorId) {
-                                DropdownMenuItem(
-                                    text = { Text("Usar resultado como principal", style = MaterialTheme.typography.bodyMedium, color = NousColors.Ink) },
-                                    leadingIcon = { Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = NousColors.Olive, modifier = Modifier.size(18.dp)) },
-                                    onClick = {
-                                        onUseAsPrimary()
-                                        onDismissMenu()
-                                    },
-                                )
-                            }
-                            (processingError ?: selectedResult?.lastError)?.let { message ->
-                                Text(
-                                    message,
-                                    modifier = Modifier.widthIn(max = 300.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = NousColors.Clay,
-                                )
-                            }
-                        }
-
-                        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = NousColors.Border)
-                        MenuSectionLabel("RENDERIZAÇÃO")
-                        MarkdownRenderer.entries.forEach { renderer ->
-                            val selected = renderer.storedValue == selectedMarkdownRenderer
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = renderer.label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = NousColors.Ink,
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Check,
-                                        contentDescription = null,
-                                        tint = if (selected) NousColors.Olive else Color.Transparent,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                },
-                                modifier = Modifier
-                                    .background(if (selected) NousColors.OliveSoft.copy(alpha = 0.45f) else Color.Transparent)
-                                    .semantics { this.selected = selected },
-                                onClick = {
-                                    onSelectMarkdownRenderer(renderer)
-                                    onDismissMenu()
-                                },
-                            )
-                        }
-
-                        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = NousColors.Border)
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    if (favorite) "Remover dos favoritos" else "Adicionar aos favoritos",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = NousColors.Ink,
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                    contentDescription = null,
-                                    tint = if (favorite) NousColors.Clay else NousColors.Secondary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            },
-                            onClick = {
-                                onFavorite()
-                                onDismissMenu()
-                            },
-                        )
+            if (showArticleMenu && articleMenuAnchor != Rect.Zero) {
+                val menuItems = buildList<GlassMenuItem> {
+                    if (isLinkArticle && savedUrl != null) {
+                        add(GlassMenuItem("Abrir no navegador", Icons.AutoMirrored.Outlined.OpenInNew) { onDismissMenu(); openExternalUrl(context, savedUrl) })
+                        add(GlassMenuItem("Compartilhar link", Icons.Outlined.Share) { onDismissMenu(); shareArticleLink(context, article.title, savedUrl) })
                     }
+                    if (article.saved != null) add(GlassMenuItem(if (article.archivedAt != null) "Restaurar artigo" else "Arquivar artigo",
+                        if (article.archivedAt != null) Icons.Outlined.Restore else Icons.Outlined.Archive) { onDismissMenu(); onArchiveToggle() })
+                    if (isLinkArticle) {
+                        ProcessorId.entries.forEach { processor ->
+                            val result = articleDetails?.results?.firstOrNull { it.processorId == processor.storedValue }
+                            val status = when {
+                                processingProcessor == processor.storedValue -> "Processando…"
+                                !result?.lastError.isNullOrBlank() -> "Erro"
+                                articleDetails?.article?.primaryProcessor == processor.storedValue -> "Principal"
+                                else -> result?.processorVersion.orEmpty()
+                            }
+                            if (processingProcessor == null) add(GlassMenuItem(processor.displayName + if (status.isNotBlank()) " · $status" else "",
+                                if (processor.storedValue == selectedProcessorId) Icons.Outlined.Check else null, section = "EXTRAÇÃO AVANÇADA") {
+                                onSelectProcessor(processor.storedValue); onDismissMenu()
+                            })
+                        }
+                        val selectedResult = articleDetails?.results?.firstOrNull { it.processorId == selectedProcessorId }
+                        if (processingProcessor == null) add(GlassMenuItem("Reprocessar conteúdo", Icons.Outlined.Refresh, section = "EXTRAÇÃO AVANÇADA") { onReprocess(); onDismissMenu() })
+                        if (!selectedResult?.markdown.isNullOrBlank() && articleDetails?.article?.primaryProcessor != selectedProcessorId) {
+                            add(GlassMenuItem("Usar resultado como principal", Icons.Outlined.CheckCircle, section = "EXTRAÇÃO AVANÇADA") { onUseAsPrimary(); onDismissMenu() })
+                        }
+                        (processingError ?: selectedResult?.lastError)?.let { message ->
+                            add(GlassMenuItem(message, section = "ERRO") { onDismissMenu() })
+                        }
+                    }
+                    MarkdownRenderer.entries.forEach { renderer ->
+                        add(GlassMenuItem(renderer.label, if (renderer.storedValue == selectedMarkdownRenderer) Icons.Outlined.Check else null, section = "RENDERIZAÇÃO") {
+                            onSelectMarkdownRenderer(renderer); onDismissMenu()
+                        })
+                    }
+                    add(GlassMenuItem(if (favorite) "Remover dos favoritos" else "Adicionar aos favoritos",
+                        if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder) { onFavorite(); onDismissMenu() })
+                }
+                GlassMenu(articleMenuAnchor, onDismissMenu, menuItems)
+            }
 
         }
     }
@@ -2410,13 +2207,13 @@ private fun ReaderTypographySheetContent(
             Text(
                 text = "Tipografia da leitura",
                 style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
-                color = NousColors.Ink,
+                color = FolioPalette.Ink,
             )
             TextButton(
                 onClick = { onTypographyChange(true, 17, ReaderLineSpacing.Comfortable) },
                 modifier = Modifier.heightIn(min = 36.dp),
             ) {
-                Text("Redefinir", style = MaterialTheme.typography.labelMedium, color = NousColors.Olive)
+                Text("Redefinir", style = MaterialTheme.typography.labelMedium, color = FolioPalette.Olive)
             }
         }
 
@@ -2426,7 +2223,7 @@ private fun ReaderTypographySheetContent(
                 Triple("Moderna (Sem serifa)", false, FontFamily.SansSerif),
             ).forEach { (label, serifOption, family) ->
                 val selected = useSerif == serifOption
-                NousOptionSurface(
+                FolioChoice(
                     selected = selected,
                     onClick = { onTypographyChange(serifOption, fontSizeSp, lineSpacing) },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -2437,7 +2234,7 @@ private fun ReaderTypographySheetContent(
                             fontFamily = family,
                             fontSize = 13.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (selected) NousColors.Ink else NousColors.Secondary,
+                            color = if (selected) FolioPalette.Ink else FolioPalette.Secondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -2451,8 +2248,8 @@ private fun ReaderTypographySheetContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Tamanho do texto", style = MaterialTheme.typography.titleSmall, color = NousColors.Ink)
-            Text("$fontSizeSp sp", style = MaterialTheme.typography.labelLarge, color = NousColors.Olive)
+            Text("Tamanho do texto", style = MaterialTheme.typography.titleSmall, color = FolioPalette.Ink)
+            Text("$fontSizeSp sp", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Olive)
         }
 
         Row(
@@ -2467,11 +2264,11 @@ private fun ReaderTypographySheetContent(
                     .size(40.dp)
                     .semantics { contentDescription = "Diminuir tamanho do texto" },
                 shape = CircleShape,
-                color = NousColors.Canvas,
-                border = BorderStroke(1.dp, NousColors.Border),
+                color = FolioPalette.Canvas,
+                border = BorderStroke(1.dp, FolioPalette.Border),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("A-", style = MaterialTheme.typography.labelLarge, color = NousColors.Ink)
+                    Text("A-", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink)
                 }
             }
             Slider(
@@ -2481,9 +2278,9 @@ private fun ReaderTypographySheetContent(
                 steps = 7,
                 modifier = Modifier.weight(1f),
                 colors = SliderDefaults.colors(
-                    thumbColor = NousColors.Olive,
-                    activeTrackColor = NousColors.Olive,
-                    inactiveTrackColor = NousColors.OliveSoft,
+                    thumbColor = FolioPalette.Olive,
+                    activeTrackColor = FolioPalette.Olive,
+                    inactiveTrackColor = FolioPalette.OliveSoft,
                 ),
             )
             Surface(
@@ -2493,11 +2290,11 @@ private fun ReaderTypographySheetContent(
                     .size(40.dp)
                     .semantics { contentDescription = "Aumentar tamanho do texto" },
                 shape = CircleShape,
-                color = NousColors.Canvas,
-                border = BorderStroke(1.dp, NousColors.Border),
+                color = FolioPalette.Canvas,
+                border = BorderStroke(1.dp, FolioPalette.Border),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("A+", style = MaterialTheme.typography.labelLarge, color = NousColors.Ink)
+                    Text("A+", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink)
                 }
             }
         }
@@ -2505,7 +2302,7 @@ private fun ReaderTypographySheetContent(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReaderLineSpacing.entries.forEach { option ->
                 val selected = lineSpacing == option
-                NousOptionSurface(
+                FolioChoice(
                     selected = selected,
                     onClick = { onTypographyChange(useSerif, fontSizeSp, option) },
                     modifier = Modifier.weight(1f).heightIn(min = 42.dp),
@@ -2517,7 +2314,7 @@ private fun ReaderTypographySheetContent(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             ),
-                            color = if (selected) NousColors.Ink else NousColors.Secondary,
+                            color = if (selected) FolioPalette.Ink else FolioPalette.Secondary,
                             maxLines = 1,
                         )
                     }
@@ -2557,14 +2354,14 @@ private fun MenuSectionLabel(label: String) {
         text = label,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-        color = NousColors.Tertiary,
+        color = FolioPalette.Tertiary,
     )
 }
 
 @Composable
 private fun BrandHeader(modifier: Modifier = Modifier, onSearch: (() -> Unit)? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Folio", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 23.sp, lineHeight = 30.sp, color = NousColors.Ink, letterSpacing = (-0.5).sp)
+        Text("Folio", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 23.sp, lineHeight = 30.sp, color = FolioPalette.Ink, letterSpacing = (-0.5).sp)
         Spacer(Modifier.weight(1f))
         if (onSearch != null) IconAction("Buscar artigos", ReaderIcon.Search, onSearch)
     }
@@ -2596,7 +2393,7 @@ private fun CompactGlassHeader(
             label = "drive-sync-orbit",
         )
     } else null
-    val syncColor = NousColors.Olive
+    val syncColor = FolioPalette.Olive
     BoxWithConstraints(modifier = modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.TopStart) {
         val compactWidth = (maxWidth - 40.dp).coerceAtLeast(0.dp)
         val pillWidth = 166.dp + (compactWidth - 166.dp) * progress
@@ -2636,11 +2433,11 @@ private fun CompactGlassHeader(
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.Medium,
                         fontSize = wordmarkSize.sp,
-                        color = NousColors.Ink.copy(alpha = wordmarkAlpha),
+                        color = FolioPalette.Ink.copy(alpha = wordmarkAlpha),
                     )
                 }
-                Surface(modifier = Modifier.graphicsLayer { alpha = (1f - progress * 1.35f).coerceIn(0f, 1f) }, shape = RoundedCornerShape(999.dp), color = NousColors.OliveSoft, border = BorderStroke(1.dp, NousColors.Olive.copy(alpha = 0.25f))) {
-                    Text(if (activeUnread > 0) "$activeUnread para ler" else "Em dia", style = MaterialTheme.typography.labelSmall, color = NousColors.Olive, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                Surface(modifier = Modifier.graphicsLayer { alpha = (1f - progress * 1.35f).coerceIn(0f, 1f) }, shape = RoundedCornerShape(999.dp), color = FolioPalette.OliveSoft, border = BorderStroke(1.dp, FolioPalette.Olive.copy(alpha = 0.25f))) {
+                    Text(if (activeUnread > 0) "$activeUnread para ler" else "Em dia", style = MaterialTheme.typography.labelSmall, color = FolioPalette.Olive, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
             }
         }
@@ -2658,7 +2455,7 @@ private fun CompactGlassHeader(
                         Icon(
                             Icons.Filled.Add,
                             contentDescription = null,
-                            tint = NousColors.Olive,
+                            tint = FolioPalette.Olive,
                             modifier = modifier.size(24.dp),
                         )
                     },
@@ -2670,7 +2467,7 @@ private fun CompactGlassHeader(
                         Icon(
                             Icons.Outlined.Settings,
                             contentDescription = null,
-                            tint = NousColors.Ink,
+                            tint = FolioPalette.Ink,
                             modifier = modifier.size(24.dp),
                         )
                     },
@@ -2683,12 +2480,12 @@ private fun CompactGlassHeader(
 @Composable
 private fun OfflineStatus(label: String, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier.clip(RoundedCornerShape(999.dp)).background(NousColors.OfflineSoft).padding(horizontal = 10.dp, vertical = 7.dp),
+        modifier = modifier.clip(RoundedCornerShape(999.dp)).background(FolioPalette.OfflineSoft).padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(NousColors.Offline))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = NousColors.Offline, letterSpacing = 0.25.sp, maxLines = 1)
+        Box(Modifier.size(6.dp).clip(CircleShape).background(FolioPalette.Offline))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = FolioPalette.Offline, letterSpacing = 0.25.sp, maxLines = 1)
     }
 }
 
@@ -2714,23 +2511,23 @@ private fun ReaderSearchField(
         border = null,
     ) {
         FloatingGlassContainer(useHaze = useHaze && refractionPercent > 0, darkTheme = isSystemInDarkTheme(), refractionPercent = refractionPercent, readabilityPercent = readabilityPercent, shape = RoundedCornerShape(14.dp), veilAlphaOverride = 0.92f) {
-        Row(Modifier.fillMaxSize().background(NousColors.GlassVeilDense.copy(alpha = 0.92f), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            SearchGlyph(Modifier.size(20.dp), NousColors.Secondary)
+        Row(Modifier.fillMaxSize().background(FolioPalette.GlassVeilDense.copy(alpha = 0.92f), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            SearchGlyph(Modifier.size(20.dp), FolioPalette.Secondary)
             if (onClick != null) {
-                Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = NousColors.Tertiary, modifier = Modifier.padding(start = 12.dp))
+                Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Tertiary, modifier = Modifier.padding(start = 12.dp))
             } else {
                 BasicTextField(
                     value = value,
                     onValueChange = onValueChange,
                     modifier = Modifier.weight(1f).padding(start = 12.dp).then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = NousColors.Ink),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = FolioPalette.Ink),
                     singleLine = true,
-                    cursorBrush = SolidColor(NousColors.Olive),
+                    cursorBrush = SolidColor(FolioPalette.Olive),
                     keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSearch(); keyboard?.hide(); focusManager.clearFocus() }),
                     decorationBox = { inner ->
                         Box {
-                            if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = NousColors.Tertiary)
+                            if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Tertiary)
                             inner()
                         }
                     },
@@ -2771,10 +2568,10 @@ private fun FilterRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) 
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         labels.forEachIndexed { index, label ->
             val selected = index == selectedIndex
-            NousOptionSurface(selected = selected, onClick = { onSelect(index) }, modifier = Modifier.height(48.dp)) {
+            FolioChoice(selected = selected, onClick = { onSelect(index) }, modifier = Modifier.height(48.dp)) {
                 Box(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
                     Text(label, style = if (selected) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
-                        color = if (selected) NousColors.Ink else NousColors.Secondary, maxLines = 1)
+                        color = if (selected) FolioPalette.Ink else FolioPalette.Secondary, maxLines = 1)
                 }
             }
         }
@@ -2787,16 +2584,16 @@ private fun ContinueReadingPanel(article: Article, progressFraction: Float, onCl
         modifier = modifier.fillMaxWidth().semantics { contentDescription = "Continuar lendo ${article.title}" },
         color = Color.Transparent,
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(0.5.dp, NousColors.Border),
+        border = BorderStroke(0.5.dp, FolioPalette.Border),
     ) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(NousColors.Clay))
-                Text("Continuar leitura", style = MaterialTheme.typography.labelMedium, color = NousColors.Secondary, modifier = Modifier.padding(start = 7.dp))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(FolioPalette.Clay))
+                Text("Continuar leitura", style = MaterialTheme.typography.labelMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(start = 7.dp))
             }
-            Text(article.title, style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif), color = NousColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
-            Text("${article.source}  ·  ${article.minutes} min de leitura", style = MaterialTheme.typography.bodyMedium, color = NousColors.Secondary, modifier = Modifier.padding(top = 7.dp, bottom = 16.dp))
-            ProgressBar(progressFraction, trackColor = NousColors.Border.copy(alpha = 0.5f))
+            Text(article.title, style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif), color = FolioPalette.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
+            Text("${article.source}  ·  ${article.minutes} min de leitura", style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(top = 7.dp, bottom = 16.dp))
+            ProgressBar(progressFraction, trackColor = FolioPalette.Border.copy(alpha = 0.5f))
         }
     }
 }
@@ -2810,7 +2607,7 @@ private fun ContinueReadingOverlay(
 ) {
     val density = LocalDensity.current
     Box(Modifier.fillMaxSize().clipToBounds()) {
-        NousGlassSurface(
+        FolioGlassSurface(
             modifier = Modifier
                 .offset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
                 .width(with(density) { bounds.width.toDp() })
@@ -2872,7 +2669,7 @@ private fun ArticleRow(
                 val isDelete = direction == SwipeToDismissBoxValue.EndToStart
                 val label = if (isDelete) "Excluir" else if (onRestore != null) "Restaurar" else "Arquivar"
                 val icon = if (isDelete) Icons.Outlined.DeleteOutline else if (onRestore != null) Icons.Outlined.Restore else Icons.Outlined.Archive
-                val contentColor = if (isDelete) NousColors.Clay else NousColors.Olive
+                val contentColor = if (isDelete) FolioPalette.Clay else FolioPalette.Olive
                 val revealAction = direction != SwipeToDismissBoxValue.Settled && dismissState.progress > .01f
                 Box(
                     Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -2881,7 +2678,7 @@ private fun ArticleRow(
                     if (revealAction) {
                         Surface(
                             modifier = Modifier.widthIn(min = 82.dp).height(72.dp),
-                            color = if (isDelete) NousColors.Clay.copy(alpha = .16f) else NousColors.OliveSoft,
+                            color = if (isDelete) FolioPalette.Clay.copy(alpha = .16f) else FolioPalette.OliveSoft,
                             contentColor = contentColor,
                             shape = RoundedCornerShape(18.dp),
                             border = BorderStroke(1.dp, contentColor.copy(alpha = .24f)),
@@ -2899,7 +2696,7 @@ private fun ArticleRow(
                 }
             },
             content = {
-                ArticleRowContent(article, onClick, Modifier.fillMaxWidth().background(NousColors.Canvas))
+                ArticleRowContent(article, onClick, Modifier.fillMaxWidth().background(FolioPalette.Canvas))
             },
         )
     } else {
@@ -2913,9 +2710,9 @@ private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: M
         modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
             .semantics { contentDescription = "Abrir artigo ${article.title}" },
         onClick = onClick,
-        color = NousColors.Surface,
+        color = FolioPalette.Surface,
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, NousColors.Border),
+        border = BorderStroke(1.dp, FolioPalette.Border),
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(
@@ -2931,7 +2728,7 @@ private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: M
                             fontSize = 19.sp,
                             lineHeight = 25.sp,
                         ),
-                        color = NousColors.Ink,
+                        color = FolioPalette.Ink,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 6.dp),
@@ -2939,7 +2736,7 @@ private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: M
                     Text(
                         text = listOf(article.source, article.detail).filter(String::isNotBlank).distinct().joinToString(" · "),
                         style = MaterialTheme.typography.labelMedium,
-                        color = NousColors.Secondary,
+                        color = FolioPalette.Secondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -2949,8 +2746,8 @@ private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: M
                         Modifier
                             .size(72.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(NousColors.Muted)
-                            .border(1.dp, NousColors.Border, RoundedCornerShape(12.dp)),
+                            .background(FolioPalette.Muted)
+                            .border(1.dp, FolioPalette.Border, RoundedCornerShape(12.dp)),
                     ) {
                         AsyncImage(
                             model = article.thumbnailFile,
@@ -2975,14 +2772,14 @@ private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: M
                             Icon(
                                 imageVector = Icons.Outlined.CheckCircle,
                                 contentDescription = null,
-                                tint = NousColors.Olive,
+                                tint = FolioPalette.Olive,
                                 modifier = Modifier.size(15.dp),
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "Concluído",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = NousColors.Secondary,
+                                color = FolioPalette.Secondary,
                             )
                         }
                     } else {
@@ -2994,13 +2791,13 @@ private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: M
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(NousColors.Olive),
+                                    .background(FolioPalette.Olive),
                             )
                             Spacer(Modifier.width(7.dp))
                             Text(
                                 text = "Não lido",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = NousColors.Ink,
+                                color = FolioPalette.Ink,
                             )
                         }
                     }
@@ -3008,14 +2805,14 @@ private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: M
                     Icon(
                         imageVector = Icons.Outlined.Schedule,
                         contentDescription = null,
-                        tint = NousColors.Tertiary,
+                        tint = FolioPalette.Tertiary,
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
                         text = "${article.minutes} min · ${article.savedDate().format(articleDayFormatter)}",
                         modifier = Modifier.padding(start = 5.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        color = NousColors.Tertiary,
+                        color = FolioPalette.Tertiary,
                         maxLines = 1,
                     )
                 }
@@ -3042,9 +2839,10 @@ internal fun FloatingGlassContainer(
     content: @Composable () -> Unit,
 ) {
     val optical = useHaze && !LocalReduceTransparency.current && !LocalInspectionMode.current && level == GlassLevel.Real
-    NousGlassSurface(
+    FolioGlassSurface(
         modifier = modifier,
-        material = if (optical) NousMaterial.Regular else NousMaterial.Solid,
+        optical = optical,
+        style = GlassStyle.Crystal.copy(blur = 0.3f + 2.1f * readabilityPercent / 100f, refractionAmount = 1.6f * refractionPercent / 100f, refractionHeight = if (refractionPercent == 0) 0f else 1.5f),
         shape = shape as? RoundedCornerShape ?: RoundedCornerShape(50),
     ) {
         Box(Modifier.fillMaxSize().clip(shape).then(border?.let { Modifier.border(it, shape) } ?: Modifier),
@@ -3090,7 +2888,7 @@ private fun ReadingProgressIndicator(
                 Text(
                     text = "${animatedProgress.roundToInt()}% lido",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = NousColors.Ink,
+                    color = FolioPalette.Ink,
                     maxLines = 1,
                 )
                 ProgressBar(
@@ -3100,7 +2898,7 @@ private fun ReadingProgressIndicator(
                 Text(
                     text = remainingLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = NousColors.Secondary,
+                    color = FolioPalette.Secondary,
                     maxLines = 1,
                 )
             }
@@ -3109,9 +2907,9 @@ private fun ReadingProgressIndicator(
 }
 
 @Composable
-private fun ProgressBar(progress: Float, modifier: Modifier = Modifier, trackColor: Color = NousColors.Border) {
+private fun ProgressBar(progress: Float, modifier: Modifier = Modifier, trackColor: Color = FolioPalette.Border) {
     Box(modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(trackColor)) {
-        Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(NousColors.Olive))
+        Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(FolioPalette.Olive))
     }
 }
 
@@ -3163,7 +2961,7 @@ private fun ReaderFloatingToolbar(
 @Preview(showBackground = true, widthDp = 412, name = "MainActivity - Biblioteca")
 @Composable
 private fun MainActivityPreview() {
-    NousTheme(darkTheme = true) {
+    FolioTheme(darkTheme = true) {
         val sampleDate = java.time.LocalDate.of(2026, 12, 1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val novemberDate = java.time.LocalDate.of(2026, 11, 28).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val sampleArticles = listOf(
@@ -3193,7 +2991,7 @@ private fun MainActivityPreview() {
                 savedAt = novemberDate,
             ),
         )
-        Box(Modifier.fillMaxSize().background(NousColors.Canvas)) {
+        Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
             LibraryScreen(
                 listState = rememberLazyListState(),
                 articles = sampleArticles,
@@ -3231,8 +3029,8 @@ private fun MainActivityPreview() {
 @Preview(showBackground = true, widthDp = 412, heightDp = 160, name = "Navegação dividida compacta")
 @Composable
 private fun CompactNavigationPreview() {
-    NousTheme(darkTheme = true) {
-        Box(Modifier.fillMaxSize().background(NousColors.Canvas)) {
+    FolioTheme(darkTheme = true) {
+        Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
             ReaderFloatingToolbar(
                 selected = ReaderScreen.Library,
                 bottomInset = 0.dp,
@@ -3247,8 +3045,8 @@ private fun CompactNavigationPreview() {
 @Preview(showBackground = true, widthDp = 412, heightDp = 160, name = "Dock com busca expandida")
 @Composable
 private fun SplitDockSearchExpandedPreview() {
-    NousTheme(darkTheme = true) {
-        Box(Modifier.fillMaxSize().background(NousColors.Canvas)) {
+    FolioTheme(darkTheme = true) {
+        Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
             ReaderFloatingToolbar(
                 selected = ReaderScreen.Library,
                 bottomInset = 0.dp,
@@ -3302,8 +3100,8 @@ private fun ArticleReaderEditorialPreview() {
         ),
         savedAt = sampleDate,
     )
-    NousTheme(darkTheme = true) {
-        Box(Modifier.fillMaxSize().background(NousColors.Canvas)) {
+    FolioTheme(darkTheme = true) {
+        Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
             ArticleScreen(
                 article = sample,
                 articleDetails = null,
@@ -3383,8 +3181,8 @@ private fun ArticleReaderLightPreview() {
         ),
         savedAt = sampleDate,
     )
-    NousTheme(darkTheme = false) {
-        Box(Modifier.fillMaxSize().background(NousColors.Canvas)) {
+    FolioTheme(darkTheme = false) {
+        Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
             ArticleScreen(
                 article = sample,
                 articleDetails = null,
@@ -3432,11 +3230,11 @@ private fun ArticleReaderLightPreview() {
 @Composable
 private fun ArticleCardLayoutPreview() {
     val savedAt = Instant.parse("2026-12-01T12:00:00Z").toEpochMilli()
-    NousTheme(darkTheme = true) {
+    FolioTheme(darkTheme = true) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(NousColors.Canvas)
+                .background(FolioPalette.Canvas)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             ArticleRowContent(
@@ -3470,8 +3268,8 @@ private fun ArticleCardLayoutPreview() {
 @Preview(showBackground = true, widthDp = 412, name = "Opções de tipografia do leitor")
 @Composable
 private fun ReaderTypographyOptionsPreview() {
-    NousTheme(darkTheme = false) {
-        Surface(color = NousColors.Surface) {
+    FolioTheme(darkTheme = false) {
+        Surface(color = FolioPalette.Surface) {
             ReaderTypographySheetContent(
                 useSerif = true,
                 fontSizeSp = 17,
@@ -3485,7 +3283,7 @@ private fun ReaderTypographyOptionsPreview() {
 @Preview(showBackground = true, widthDp = 412, name = "Ajustes com controle Haze")
 @Composable
 private fun SettingsHazePreview() {
-    NousTheme(darkTheme = true) {
+    FolioTheme(darkTheme = true) {
         SettingsScreen(
             themeChoice = AppThemeChoice.System,
             darkTheme = true,
@@ -3503,7 +3301,7 @@ private fun SettingsHazePreview() {
 @Preview(showBackground = true, widthDp = 412, name = "Ajustes - reduzir transparência (Claro)")
 @Composable
 private fun SettingsReduceTransparencyLightPreview() {
-    NousTheme(darkTheme = false) {
+    FolioTheme(darkTheme = false) {
         SettingsScreen(
             themeChoice = AppThemeChoice.Light,
             darkTheme = false,
@@ -3521,7 +3319,7 @@ private fun SettingsReduceTransparencyLightPreview() {
 @Preview(showBackground = true, widthDp = 412, name = "Ajustes - reduzir transparência (Escuro)")
 @Composable
 private fun SettingsReduceTransparencyDarkPreview() {
-    NousTheme(darkTheme = true) {
+    FolioTheme(darkTheme = true) {
         SettingsScreen(
             themeChoice = AppThemeChoice.Dark,
             darkTheme = true,
@@ -3538,14 +3336,14 @@ private fun SettingsReduceTransparencyDarkPreview() {
 
 @Composable
 private fun GlassLevelsSample(darkTheme: Boolean) {
-    NousTheme(darkTheme = darkTheme) {
+    FolioTheme(darkTheme = darkTheme) {
         Column(
             modifier = Modifier
-                .background(NousColors.Canvas)
+                .background(FolioPalette.Canvas)
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Níveis de vidro", style = MaterialTheme.typography.titleLarge, color = NousColors.Ink)
+            Text("Níveis de vidro", style = MaterialTheme.typography.titleLarge, color = FolioPalette.Ink)
             GlassLevelRow("L1 · Real (sem Haze / fallback)", GlassLevel.Real, darkTheme, reduceTransparency = false)
             GlassLevelRow("L2 · Translúcido (sem blur de backdrop)", GlassLevel.Translucent, darkTheme, reduceTransparency = false)
             GlassLevelRow("L1 · Reduzir transparência", GlassLevel.Real, darkTheme, reduceTransparency = true)
@@ -3556,7 +3354,7 @@ private fun GlassLevelsSample(darkTheme: Boolean) {
 @Composable
 private fun GlassLevelRow(label: String, level: GlassLevel, darkTheme: Boolean, reduceTransparency: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = NousColors.Secondary)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = FolioPalette.Secondary)
         CompositionLocalProvider(LocalReduceTransparency provides reduceTransparency) {
             FloatingGlassContainer(
                 useHaze = false,
@@ -3571,7 +3369,7 @@ private fun GlassLevelRow(label: String, level: GlassLevel, darkTheme: Boolean, 
                     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Vidro líquido", style = MaterialTheme.typography.titleSmall, color = NousColors.Ink)
+                    Text("Vidro líquido", style = MaterialTheme.typography.titleSmall, color = FolioPalette.Ink)
                 }
             }
         }
@@ -3611,7 +3409,7 @@ private fun UndoActionBar(
             modifier = Modifier.heightIn(min = 64.dp).padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(message, style = MaterialTheme.typography.bodyMedium, color = NousColors.Ink, maxLines = 1, modifier = Modifier.weight(1f))
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Ink, maxLines = 1, modifier = Modifier.weight(1f))
             GlassAction(label = "Desfazer", onClick = onUndo, contentDescription = "Desfazer ação")
             GlassDismissAction(onDismiss = onDismiss)
         }
@@ -3627,11 +3425,11 @@ private fun GlassDismissAction(onDismiss: () -> Unit) {
             .clip(RoundedCornerShape(12.dp))
             .onFocusChanged { focused = it.isFocused }
             .clickable(role = Role.Button, onClick = onDismiss)
-            .then(if (focused) Modifier.border(2.dp, NousColors.Olive, RoundedCornerShape(12.dp)) else Modifier)
+            .then(if (focused) Modifier.border(2.dp, FolioPalette.Olive, RoundedCornerShape(12.dp)) else Modifier)
             .semantics { contentDescription = "Dispensar aviso" },
         contentAlignment = Alignment.Center,
     ) {
-        Text("×", style = MaterialTheme.typography.titleLarge, color = NousColors.Secondary)
+        Text("×", style = MaterialTheme.typography.titleLarge, color = FolioPalette.Secondary)
     }
 }
 
@@ -3650,12 +3448,12 @@ private fun GlassAction(
             .clip(RoundedCornerShape(12.dp))
             .onFocusChanged { focused = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
-            .then(if (focused) Modifier.border(2.dp, NousColors.Olive, RoundedCornerShape(12.dp)) else Modifier)
+            .then(if (focused) Modifier.border(2.dp, FolioPalette.Olive, RoundedCornerShape(12.dp)) else Modifier)
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = NousColors.Olive, fontWeight = FontWeight.SemiBold)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = FolioPalette.Olive, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -3690,7 +3488,7 @@ private fun GlassSnackbar(
             Text(
                 text = data.visuals.message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = NousColors.Ink,
+                color = FolioPalette.Ink,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -3718,7 +3516,7 @@ private fun DockScrim(navigationInset: Dp, modifier: Modifier = Modifier) {
                     colorStops = arrayOf(
                         0f to Color.Transparent,
                         0.45f to Color.Transparent,
-                        1f to NousColors.Canvas.copy(alpha = 0.55f),
+                        1f to FolioPalette.Canvas.copy(alpha = 0.55f),
                     ),
                 ),
             ),
@@ -3729,11 +3527,11 @@ private fun DockScrim(navigationInset: Dp, modifier: Modifier = Modifier) {
 @Composable
 private fun TopFadeScrim(statusBarInset: Dp = 0.dp, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().height(statusBarInset + 8.dp)) {
-        Box(Modifier.fillMaxWidth().height(statusBarInset).background(NousColors.Canvas))
+        Box(Modifier.fillMaxWidth().height(statusBarInset).background(FolioPalette.Canvas))
         Box(
             Modifier.fillMaxWidth().height(8.dp).background(
                 Brush.verticalGradient(
-                    colors = listOf(NousColors.Canvas.copy(alpha = 0.55f), Color.Transparent),
+                    colors = listOf(FolioPalette.Canvas.copy(alpha = 0.55f), Color.Transparent),
                 ),
             ),
         )
@@ -3762,8 +3560,8 @@ private fun UndoActionBarDarkPreview() = UndoActionBarSample(darkTheme = true)
 
 @Composable
 private fun UndoActionBarSample(darkTheme: Boolean) {
-    NousTheme(darkTheme = darkTheme) {
-        Box(Modifier.background(NousColors.Canvas).padding(20.dp)) {
+    FolioTheme(darkTheme = darkTheme) {
+        Box(Modifier.background(FolioPalette.Canvas).padding(20.dp)) {
             UndoActionBar(
                 message = "Artigo excluído",
                 onUndo = {},
@@ -3788,8 +3586,8 @@ private fun CaptureStatusBarFailedDarkPreview() = CaptureStatusBarSample(Capture
 
 @Composable
 private fun CaptureStatusBarSample(phase: CapturePhase, darkTheme: Boolean) {
-    NousTheme(darkTheme = darkTheme) {
-        Box(Modifier.background(NousColors.Canvas).padding(vertical = 12.dp)) {
+    FolioTheme(darkTheme = darkTheme) {
+        Box(Modifier.background(FolioPalette.Canvas).padding(vertical = 12.dp)) {
             CaptureStatusBar(
                 feedback = CaptureFeedback(
                     shareId = "preview",
@@ -3816,8 +3614,8 @@ private fun GlassSnackbarDarkPreview() = GlassSnackbarSample(darkTheme = true)
 
 @Composable
 private fun GlassSnackbarSample(darkTheme: Boolean) {
-    NousTheme(darkTheme = darkTheme) {
-        Box(Modifier.background(NousColors.Canvas).padding(20.dp)) {
+    FolioTheme(darkTheme = darkTheme) {
+        Box(Modifier.background(FolioPalette.Canvas).padding(20.dp)) {
             GlassSnackbar(
                 data = PreviewSnackbarData(PreviewSnackbarVisuals("Artigo arquivado", "Desfazer", withDismissAction = true)),
                 useHaze = false,
@@ -3839,11 +3637,11 @@ private fun ScrimsDarkPreview() = ScrimsSample(darkTheme = true)
 
 @Composable
 private fun ScrimsSample(darkTheme: Boolean) {
-    NousTheme(darkTheme = darkTheme) {
-        Box(Modifier.fillMaxWidth().height(180.dp).background(NousColors.OliveSoft)) {
+    FolioTheme(darkTheme = darkTheme) {
+        Box(Modifier.fillMaxWidth().height(180.dp).background(FolioPalette.OliveSoft)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(6) {
-                    Text("Conteúdo de amostra atrás dos scrims", style = MaterialTheme.typography.bodyMedium, color = NousColors.Ink)
+                    Text("Conteúdo de amostra atrás dos scrims", style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Ink)
                 }
             }
             TopFadeScrim(statusBarInset = 24.dp, modifier = Modifier.align(Alignment.TopCenter))
@@ -3863,15 +3661,15 @@ private fun RowScope.ToolbarDestination(label: String, icon: ReaderIcon, selecte
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        ReaderIconView(icon, Modifier.size(24.dp), if (selected) NousColors.Olive else NousColors.Secondary)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) NousColors.Olive else NousColors.Secondary)
+        ReaderIconView(icon, Modifier.size(24.dp), if (selected) FolioPalette.Olive else FolioPalette.Secondary)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) FolioPalette.Olive else FolioPalette.Secondary)
     }
 }
 
 @Composable
 private fun IconAction(label: String, icon: ReaderIcon, onClick: () -> Unit) {
     val tint by animateColorAsState(
-        targetValue = if (icon == ReaderIcon.FavoriteFilled) NousColors.Clay else NousColors.Ink,
+        targetValue = if (icon == ReaderIcon.FavoriteFilled) FolioPalette.Clay else FolioPalette.Ink,
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy),
         label = "reader-action-tint",
     )
@@ -3906,7 +3704,7 @@ private fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(NousColors.Canvas)
+            .background(FolioPalette.Canvas)
             .verticalScroll(rememberScrollState())
             .padding(top = statusBarInset + 16.dp, bottom = 132.dp)
             .padding(horizontal = 20.dp),
@@ -3919,27 +3717,27 @@ private fun SettingsScreen(
             fontSize = 26.sp,
             lineHeight = 32.sp,
             letterSpacing = (-0.6).sp,
-            color = NousColors.Ink,
+            color = FolioPalette.Ink,
         )
         Text(
             text = "Ajustes",
             style = MaterialTheme.typography.headlineLarge,
-            color = NousColors.Ink,
+            color = FolioPalette.Ink,
             modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
         )
 
         if (syncRepository != null) com.felipeserver.nous_readitlater.sync.DriveSyncSettings(syncRepository)
-        NousCard {
+        FolioSettingsCard {
             Column {
                 Text(
                     text = "Aparência",
                     style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
-                    color = NousColors.Ink,
+                    color = FolioPalette.Ink,
                 )
                 Text(
                     text = "Escolha entre tema claro, escuro ou acompanhar o sistema.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = NousColors.Secondary,
+                    color = FolioPalette.Secondary,
                     modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3950,7 +3748,7 @@ private fun SettingsScreen(
                             AppThemeChoice.Light -> Icons.Outlined.LightMode
                             AppThemeChoice.Dark -> Icons.Outlined.DarkMode
                         }
-                        NousOptionSurface(
+                        FolioChoice(
                             selected = selected,
                             onClick = { onThemeChoice(option) },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -3966,7 +3764,7 @@ private fun SettingsScreen(
                                 Icon(
                                     imageVector = optionIcon,
                                     contentDescription = null,
-                                    tint = if (selected) NousColors.Olive else NousColors.Secondary,
+                                    tint = if (selected) FolioPalette.Olive else FolioPalette.Secondary,
                                     modifier = Modifier.size(16.dp),
                                 )
                                 Spacer(Modifier.width(6.dp))
@@ -3975,7 +3773,7 @@ private fun SettingsScreen(
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                     ),
-                                    color = if (selected) NousColors.Ink else NousColors.Secondary,
+                                    color = if (selected) FolioPalette.Ink else FolioPalette.Secondary,
                                     maxLines = 1,
                                     textAlign = TextAlign.Center,
                                 )
@@ -3986,27 +3784,29 @@ private fun SettingsScreen(
             }
         }
 
-        NousCard {
-            NousSettingsSwitch(
-                title = "Reduzir transparência",
-                description = "Deixa o vidro opaco, sem desfoque nem refração do fundo.",
+        FolioSettingsCard {
+            com.nous.designsystem.ui.desk.ToggleRow(
+                icon = Icons.Outlined.Check,
+                accent = Candy.Sky,
+                label = "Reduzir transparência",
+                body = "Deixa o vidro opaco, sem desfoque nem refração do fundo.",
                 checked = reduceTransparency,
-                onCheckedChange = onReduceTransparencyChange,
-                modifier = Modifier.semantics { contentDescription = "Reduzir transparência do vidro" },
+                first = true,
+                onChange = onReduceTransparencyChange,
             )
         }
 
-        NousCard {
+        FolioSettingsCard {
             Column {
                 Text(
                     text = "Vidro da navegação",
                     style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
-                    color = NousColors.Ink,
+                    color = FolioPalette.Ink,
                 )
                 Text(
                     text = "Ajuste a refração e a legibilidade do vidro sobre os cards.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = NousColors.Secondary,
+                    color = FolioPalette.Secondary,
                     modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
                 )
 
@@ -4019,7 +3819,7 @@ private fun SettingsScreen(
                     presets.forEach { (presetLabel, presetRefraction, presetReadability) ->
                         val isPresetActive = kotlin.math.abs(refractionPercent - presetRefraction) <= 3 &&
                             kotlin.math.abs(readabilityPercent - presetReadability) <= 3
-                        NousOptionSurface(
+                        FolioChoice(
                             selected = isPresetActive,
                             onClick = { onHazeSettingsChange(presetRefraction, presetReadability) },
                             modifier = Modifier.weight(1f).heightIn(min = 40.dp),
@@ -4034,7 +3834,7 @@ private fun SettingsScreen(
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = if (isPresetActive) FontWeight.SemiBold else FontWeight.Medium,
                                     ),
-                                    color = if (isPresetActive) NousColors.Ink else NousColors.Secondary,
+                                    color = if (isPresetActive) FolioPalette.Ink else FolioPalette.Secondary,
                                     maxLines = 1,
                                     textAlign = TextAlign.Center,
                                 )
@@ -4045,34 +3845,34 @@ private fun SettingsScreen(
 
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Refração do vidro", style = MaterialTheme.typography.titleSmall, color = NousColors.Ink)
-                    Text("$refractionPercent%", style = MaterialTheme.typography.labelLarge, color = NousColors.Olive)
+                    Text("Refração do vidro", style = MaterialTheme.typography.titleSmall, color = FolioPalette.Ink)
+                    Text("$refractionPercent%", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Olive)
                 }
-                NousSlider(
+                GlassSlider(
                     value = refractionPercent.toFloat(),
-                    onValueChange = { onHazeSettingsChange(it.roundToInt(), readabilityPercent) },
-                    valueRange = 0f..100f,
+                    onChange = { onHazeSettingsChange(it.roundToInt(), readabilityPercent) },
+                    range = 0f..100f,
                 )
                 Text(
                     text = "Controla a curvatura óptica nas bordas (0% desativa a lente).",
                     style = MaterialTheme.typography.bodySmall,
-                    color = NousColors.Tertiary,
+                    color = FolioPalette.Tertiary,
                 )
 
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Legibilidade e fosqueamento", style = MaterialTheme.typography.titleSmall, color = NousColors.Ink)
-                    Text("$readabilityPercent%", style = MaterialTheme.typography.labelLarge, color = NousColors.Olive)
+                    Text("Legibilidade e fosqueamento", style = MaterialTheme.typography.titleSmall, color = FolioPalette.Ink)
+                    Text("$readabilityPercent%", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Olive)
                 }
-                NousSlider(
+                GlassSlider(
                     value = readabilityPercent.toFloat(),
-                    onValueChange = { onHazeSettingsChange(refractionPercent, it.roundToInt()) },
-                    valueRange = 0f..100f,
+                    onChange = { onHazeSettingsChange(refractionPercent, it.roundToInt()) },
+                    range = 0f..100f,
                 )
                 Text(
                     text = "Aumenta o desfoque (frost) e a opacidade para manter ícones e textos nítidos.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = NousColors.Tertiary,
+                    color = FolioPalette.Tertiary,
                 )
 
                 Spacer(Modifier.height(16.dp))
@@ -4093,16 +3893,16 @@ private fun HazeLivePreviewCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Pré-visualização ao vivo", style = MaterialTheme.typography.titleSmall, color = NousColors.Ink)
-            Text("Refração $refractionPercent% · Legib. $readabilityPercent%", style = MaterialTheme.typography.labelSmall, color = NousColors.Secondary)
+            Text("Pré-visualização ao vivo", style = MaterialTheme.typography.titleSmall, color = FolioPalette.Ink)
+            Text("Refração $refractionPercent% · Legib. $readabilityPercent%", style = MaterialTheme.typography.labelSmall, color = FolioPalette.Secondary)
         }
-        NousGlassHost(
+        FolioScene(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(216.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(NousColors.Canvas)
-                .border(1.dp, NousColors.Border, RoundedCornerShape(18.dp)),
+                .background(FolioPalette.Canvas)
+                .border(1.dp, FolioPalette.Border, RoundedCornerShape(18.dp)),
             background = {
                 Row(
                     modifier = Modifier
@@ -4117,13 +3917,13 @@ private fun HazeLivePreviewCard(
                             fontFamily = FontFamily.Serif,
                             fontSize = 15.sp,
                             lineHeight = 20.sp,
-                            color = NousColors.Ink,
+                            color = FolioPalette.Ink,
                             maxLines = 2,
                         )
                         Text(
                             text = "theguardian.com · Jacob Mikanowski · 24 min",
                             style = MaterialTheme.typography.labelSmall,
-                            color = NousColors.Secondary,
+                            color = FolioPalette.Secondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 4.dp),
@@ -4133,7 +3933,7 @@ private fun HazeLivePreviewCard(
                         modifier = Modifier
                             .size(46.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(NousColors.Clay),
+                            .background(FolioPalette.Clay),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text("2024", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -4155,14 +3955,14 @@ private fun HazeLivePreviewCard(
 @Composable
 private fun EmptyState(title: String, message: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(vertical = 24.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif), color = NousColors.Ink)
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = NousColors.Secondary, modifier = Modifier.padding(top = 6.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif), color = FolioPalette.Ink)
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
 @Composable
 private fun SectionEyebrow(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier = modifier, style = MaterialTheme.typography.labelSmall, color = NousColors.Secondary, letterSpacing = 1.0.sp)
+    Text(text, modifier = modifier, style = MaterialTheme.typography.labelSmall, color = FolioPalette.Secondary, letterSpacing = 1.0.sp)
 }
 
 @Composable

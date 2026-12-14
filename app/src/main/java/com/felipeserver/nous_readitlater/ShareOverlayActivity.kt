@@ -1,5 +1,10 @@
 package com.felipeserver.nous_readitlater
 
+import com.felipeserver.nous_readitlater.*
+import com.nous.designsystem.ui.glass.*
+import com.nous.designsystem.ui.theme.clear
+import com.nous.designsystem.ui.theme.Candy
+
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -39,11 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.felipeserver.nous.designsystem.materials.LocalReduceTransparency
-import com.felipeserver.nous.designsystem.components.NousButton
-import com.felipeserver.nous.designsystem.foundation.NousColors
 import com.felipeserver.nous_readitlater.data.SharedInputParser
-import com.felipeserver.nous.designsystem.foundation.NousTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
@@ -115,7 +116,7 @@ class ShareOverlayActivity : ComponentActivity() {
                 "light" -> false
                 else -> isSystemInDarkTheme()
             }
-            NousTheme(darkTheme = dark) {
+            FolioTheme(darkTheme = dark) {
                 val reduceTransparency = getSharedPreferences("nous_preferences", MODE_PRIVATE)
                     .getBoolean("glass_reduce_transparency", false)
                 val state by captureModel.state.collectAsState()
@@ -168,10 +169,10 @@ private fun ShareOverlayContent(
                 ) {
                     when (state) {
                         ShareCaptureState.Saving -> CircularProgressIndicator(
-                            modifier = Modifier.size(28.dp), color = NousColors.Olive, strokeWidth = 3.dp,
+                            modifier = Modifier.size(28.dp), color = FolioPalette.Olive, strokeWidth = 3.dp,
                         )
-                        ShareCaptureState.Saved -> Text("✓", color = NousColors.Olive, style = MaterialTheme.typography.headlineSmall)
-                        is ShareCaptureState.Failed -> Text("!", color = NousColors.Clay, style = MaterialTheme.typography.headlineSmall)
+                        ShareCaptureState.Saved -> Text("✓", color = FolioPalette.Olive, style = MaterialTheme.typography.headlineSmall)
+                        is ShareCaptureState.Failed -> Text("!", color = FolioPalette.Clay, style = MaterialTheme.typography.headlineSmall)
                     }
                     Spacer(Modifier.width(16.dp))
                     Column {
@@ -200,7 +201,7 @@ private fun ShareOverlayContent(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = onClose) { Text("Fechar") }
                         if (state.canRetry) {
-                            NousButton(onClick = onRetry) { Text("Tentar novamente") }
+                            FolioPrimaryAction(onClick = onRetry) { Text("Tentar novamente") }
                         }
                     }
                 }
@@ -216,7 +217,7 @@ private fun ShareOverlayContent(
 )
 @Composable
 private fun ShareOverlayRetryPreview() {
-    NousTheme(darkTheme = false) {
+    FolioTheme(darkTheme = false) {
         ShareOverlayContent(
             state = ShareCaptureState.Failed("Confira a conexão e tente novamente."),
             darkTheme = false,

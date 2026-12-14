@@ -1,5 +1,10 @@
 package com.felipeserver.nous_readitlater
 
+import com.felipeserver.nous_readitlater.*
+import com.nous.designsystem.ui.glass.*
+import com.nous.designsystem.ui.theme.clear
+import com.nous.designsystem.ui.theme.Candy
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,11 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.felipeserver.nous.designsystem.materials.LocalReduceTransparency
-import com.felipeserver.nous.designsystem.components.NousButton
-import com.felipeserver.nous.designsystem.foundation.NousColors
 import com.felipeserver.nous_readitlater.data.ArticleRepository
-import com.felipeserver.nous.designsystem.foundation.NousTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.net.URI
@@ -105,12 +106,12 @@ private fun ManualLinkSheetSurface(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         scrimColor = Color.Black.copy(alpha = .32f),
-        containerColor = if (LocalReduceTransparency.current) NousColors.Surface else NousColors.Surface.copy(alpha = .94f),
-        contentColor = NousColors.Ink,
+        containerColor = if (LocalReduceTransparency.current) FolioPalette.Surface else FolioPalette.Surface.copy(alpha = .94f),
+        contentColor = FolioPalette.Ink,
         dragHandle = {
             Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .06f), Color.Transparent))))
-                Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(NousColors.Border))
+                Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(FolioPalette.Border))
             }
         },
     ) {
@@ -129,7 +130,7 @@ private fun ManualLinkSheetContent(
 ) {
     val focus = LocalFocusManager.current
     Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Adicionar link", style = MaterialTheme.typography.headlineSmall, color = NousColors.Ink)
+        Text("Adicionar link", style = MaterialTheme.typography.headlineSmall, color = FolioPalette.Ink)
         OutlinedTextField(
             value = input,
             onValueChange = onInputChange,
@@ -144,8 +145,8 @@ private fun ManualLinkSheetContent(
             supportingText = { error?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onPaste, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) { Text("Colar link", color = NousColors.Secondary) }
-            NousButton(
+            TextButton(onClick = onPaste, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) { Text("Colar link", color = FolioPalette.Secondary) }
+            FolioPrimaryAction(
                 onClick = onSave,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 enabled = validateManualLink(input.trim()) == null && !saving,
@@ -175,8 +176,8 @@ private fun validateManualLink(value: String): String? {
 @Preview(name = "Manual link · claro", showBackground = true)
 @Composable
 private fun ManualLinkSheetLightPreview() {
-    NousTheme(darkTheme = false) {
-        Surface(color = NousColors.Surface, modifier = Modifier.width(390.dp)) {
+    FolioTheme(darkTheme = false) {
+        Surface(color = FolioPalette.Surface, modifier = Modifier.width(390.dp)) {
             ManualLinkSheetContent("https://exemplo.com/artigo", {}, null, false, {}, {})
         }
     }
@@ -185,8 +186,8 @@ private fun ManualLinkSheetLightPreview() {
 @Preview(name = "Manual link · escuro", showBackground = true)
 @Composable
 private fun ManualLinkSheetDarkPreview() {
-    NousTheme(darkTheme = true) {
-        Surface(color = NousColors.Surface, modifier = Modifier.width(390.dp)) {
+    FolioTheme(darkTheme = true) {
+        Surface(color = FolioPalette.Surface, modifier = Modifier.width(390.dp)) {
             ManualLinkSheetContent("https://exemplo.com/artigo", {}, "Falha temporária. Tente novamente.", false, {}, {})
         }
     }

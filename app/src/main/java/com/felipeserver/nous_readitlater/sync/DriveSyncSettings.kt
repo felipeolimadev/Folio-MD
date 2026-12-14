@@ -1,5 +1,10 @@
 package com.felipeserver.nous_readitlater.sync
 
+import com.felipeserver.nous_readitlater.*
+import com.nous.designsystem.ui.glass.*
+import com.nous.designsystem.ui.theme.clear
+import com.nous.designsystem.ui.theme.Candy
+
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -32,8 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.felipeserver.nous_readitlater.BuildConfig
 import com.felipeserver.nous_readitlater.data.ArticleRepository
-import com.felipeserver.nous.designsystem.components.NousCard
-import com.felipeserver.nous.designsystem.foundation.NousColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -148,13 +151,13 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
         )
     }
 
-    NousCard {
+    FolioSettingsCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Sincronização com Google Drive", style = MaterialTheme.typography.titleLarge, color = NousColors.Ink)
+            Text("Sincronização com Google Drive", style = MaterialTheme.typography.titleLarge, color = FolioPalette.Ink)
             val account = active
             if (account == null) {
-                Text("Use a mesma conta Google para recuperar sua biblioteca em outro aparelho.", color = NousColors.Secondary)
-                if (!configured) Text("A conexão com o Google Drive ainda não está configurada nesta versão.", color = NousColors.Secondary)
+                Text("Use a mesma conta Google para recuperar sua biblioteca em outro aparelho.", color = FolioPalette.Secondary)
+                if (!configured) Text("A conexão com o Google Drive ainda não está configurada nesta versão.", color = FolioPalette.Secondary)
                 Button(enabled = configured && !busy && !pendingConsent, onClick = {
                     launchAction("login") {
                         val activity = checkNotNull(context.findActivity())
@@ -164,10 +167,10 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
                     }
                 }) { Text("Conectar conta Google") }
             } else {
-                Text(account.email, color = NousColors.Ink)
+                Text(account.email, color = FolioPalette.Ink)
                 val date = lastSuccess.takeIf { it > 0 }?.let { DateFormat.getDateTimeInstance().format(Date(it)) }
-                Text(date?.let { "Última sincronização em $it" } ?: "Aguardando a primeira sincronização", color = NousColors.Secondary)
-                if (pendingCount > 0) Text("Alterações pendentes: $pendingCount", color = NousColors.Secondary)
+                Text(date?.let { "Última sincronização em $it" } ?: "Aguardando a primeira sincronização", color = FolioPalette.Secondary)
+                if (pendingCount > 0) Text("Alterações pendentes: $pendingCount", color = FolioPalette.Secondary)
                 val status = when (syncState) {
                     "syncing" -> when {
                         downloadProgress == null || downloadProgress?.total == null -> "Preparando a lista de artigos para baixar…"
@@ -180,7 +183,7 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
                     "error" -> "A sincronização falhou. Use Sincronizar agora para tentar de novo."
                     else -> null
                 }
-                status?.let { Text(it, color = NousColors.Secondary) }
+                status?.let { Text(it, color = FolioPalette.Secondary) }
                 if (syncState == "syncing") {
                     DriveSyncProgressIndicator(
                         total = downloadProgress?.total,
@@ -202,7 +205,7 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
                     }
                 }) { Text("Desconectar") }
             }
-            notice?.let { Text(it, color = NousColors.Secondary) }
+            notice?.let { Text(it, color = FolioPalette.Secondary) }
         }
     }
 }

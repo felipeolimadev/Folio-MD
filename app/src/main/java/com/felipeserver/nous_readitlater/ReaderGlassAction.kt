@@ -1,5 +1,10 @@
 package com.felipeserver.nous_readitlater
 
+import com.felipeserver.nous_readitlater.*
+import com.nous.designsystem.ui.glass.*
+import com.nous.designsystem.ui.theme.clear
+import com.nous.designsystem.ui.theme.Candy
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +27,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.isSystemInDarkTheme
-import com.felipeserver.nous.designsystem.foundation.NousColors
 
 @Composable
 internal fun ReaderGlassAction(
@@ -34,32 +38,11 @@ internal fun ReaderGlassAction(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(role = Role.Button, onClick = onClick)
-            .focusable()
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        FloatingGlassContainer(
-            useHaze = useRealGlass && refractionPercent > 0,
-            darkTheme = isSystemInDarkTheme(),
-            refractionPercent = refractionPercent,
-            readabilityPercent = readabilityPercent,
-            modifier = Modifier.size(40.dp),
-            shape = CircleShape,
-            border = BorderStroke(1.5.dp, if (active) NousColors.Olive else Color.Transparent),
-            level = if (useRealGlass) GlassLevel.Real else GlassLevel.Translucent,
-        ) {
-            Box(
-                Modifier.size(40.dp)
-                    .then(if (focused) Modifier.border(2.dp, NousColors.Olive, CircleShape) else Modifier),
-                contentAlignment = Alignment.Center,
-            ) { content() }
-        }
-    }
+    GlassCircle(
+        onClick = onClick,
+        size = 48.dp,
+        tint = if (active) Candy.Sky else Color.Unspecified,
+        label = label,
+        surface = if (useRealGlass) Color.Unspecified else clear.solidPanel,
+    ) { content() }
 }

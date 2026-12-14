@@ -1,52 +1,147 @@
 name: NOUS Android APK
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'app/**'
-      - 'designsystem/**'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
-      - 'gradle/**'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - '.gitattributes'
-      - '.github/workflows/android-apk.yml'
-      - 'tools/nous_signing.py'
-      - 'tools/publish-ci-apk.sh'
-      - 'tools/release_changelog.py'
-      - 'tools/test_release_changelog.py'
-      - 'tools/sync_design_system.py'
-      - 'tools/test_sync_design_system_auth.py'
-      - 'tools/nous_check.py'
-      - '!app/**/*.md'
-      - '!designsystem/**/*.md'
   workflow_dispatch:
     inputs:
       profile:
-        description: Build profile (full compiles instrumentation APK, no device run)
         type: choice
-        options: [fast, validated, full, benchmark, probe]
+        options: [fast, validated]
         default: fast
-      sync:
-        description: Update to latest verified Design System before building
-        type: boolean
-        default: false
 permissions:
-  contents: write
+  contents: read
   packages: read
   actions: read
-concurrency:
-  group: nous-apk-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 jobs:
-  pipeline:
-    uses: felipeolimadev/NOUS-Build-Infrastructure/.github/workflows/folio-pipeline.yml@e1e8c32a325389887bf1212bf8f2ff9e73edabb1
-    with:
-      profile: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'fast' }}
-      sync: ${{ github.event_name == 'workflow_dispatch' && inputs.sync || false }}
-    secrets:
-      BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
-      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-      NOUS_GOOGLE_WEB_CLIENT_ID: ${{ secrets.NOUS_GOOGLE_WEB_CLIENT_ID }}
+  build:
+    if: github.ref == 'refs/heads/experiment/artefact-foundation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NOUS_PROFILE: ${{ inputs.profile }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! test -f "$ANDROID_HOME/platforms/android-37/android.jar" && ! test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"; then
+            sdkmanager 'platforms;android-37.0'
+          fi
+          test -f "$ANDROID_HOME/platforms/android-37/android.jar" || test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: false
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Retrieve private package credentials from Bitwarden
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          secrets: |
+            9300ad15-148f-474f-8c30-b51c00d62616 > NOUS_PACKAGES_USER
+            4807a9ae-8fec-4657-a718-b51c00d67c13 > NOUS_PACKAGES_TOKEN
+      - name: Retrieve NOUS signing secrets from Bitwarden
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          secrets: |
+            7cf9150f-a199-46b0-a602-b51c00d50740 > NOUS_SIGNING_KEYSTORE_BASE64
+            264d5538-e35a-4f86-83db-b51c00d530e9 > NOUS_SIGNING_STORE_PASSWORD
+            6166bf5c-3e93-4597-8e9e-b51c00d553db > NOUS_SIGNING_KEY_ALIAS
+            f6a91f67-e8d2-42a2-a4db-b51c00d581cc > NOUS_SIGNING_KEY_PASSWORD
+            6fe0977c-29d7-4b51-a3db-b51c00d5b7fa > NOUS_SIGNING_SHA256
+            98af6278-4b21-4368-8cf3-b51c00d5caf4 > NOUS_SIGNING_SHA1
+      - name: Prepare and verify unified signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/nous_signing.py prepare "$RUNNER_TEMP/nous-signing"
+          echo "NOUS_SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/nous-signing/key.p12" >> "$GITHUB_ENV"
+          echo "NOUS_SIGNING_KEYSTORE_BASE64=" >> "$GITHUB_ENV"
+      - name: Retrieve Folio OAuth web client ID from Bitwarden
+        if: vars.NOUS_GOOGLE_WEB_CLIENT_ID_UUID != ''
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          secrets: |
+            ${{ vars.NOUS_GOOGLE_WEB_CLIENT_ID_UUID }} > NOUS_GOOGLE_WEB_CLIENT_ID
+      - name: Configure optional OAuth fallback
+        if: vars.NOUS_GOOGLE_WEB_CLIENT_ID_UUID == ''
+        env:
+          WEB_CLIENT_ID: ${{ vars.NOUS_GOOGLE_WEB_CLIENT_ID || secrets.NOUS_GOOGLE_WEB_CLIENT_ID }}
+        shell: bash
+        run: |
+          if [[ -n "$WEB_CLIENT_ID" ]]; then
+            printf 'NOUS_GOOGLE_WEB_CLIENT_ID=%s\n' "$WEB_CLIENT_ID" >> "$GITHUB_ENV"
+          else
+            echo "::warning::OAuth Web client ID not configured; this APK works offline only"
+          fi
+      - name: Verify exact experimental publication
+        run: python3 tools/verify_artefact_package.py --verify-pinned --wait-seconds 600
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          tasks=(:app:assembleDebug)
+          if [[ "$NOUS_PROFILE" != fast ]]; then tasks+=(:app:testDebugUnitTest :app:lintDebug); fi
+          if [[ "$NOUS_PROFILE" == full ]]; then tasks+=(:app:assembleDebugAndroidTest); fi
+          start=$SECONDS
+          bash gradlew --refresh-dependencies --profile --build-cache --no-configuration-cache --stacktrace --console=plain "${tasks[@]}" | tee "$RUNNER_TEMP/nous-gradle-build.log"
+          grep -E "actionable tasks:|BUILD SUCCESSFUL" "$RUNNER_TEMP/nous-gradle-build.log" >> "$GITHUB_STEP_SUMMARY" || true
+          rm -f "$RUNNER_TEMP/nous-gradle-build.log"
+          echo "Gradle build: $((SECONDS-start)) seconds" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare single APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/debug/*.apk)
+          if (( ${#apks[@]} != 1 )); then
+            echo "::error::Expected exactly one APK, found ${#apks[@]}"
+            exit 1
+          fi
+          cp -- "${apks[0]}" "$RUNNER_TEMP/Folio-debug-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT.apk"
+      - name: Verify final APK certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          python3 tools/nous_signing.py verify "$RUNNER_TEMP/Folio-debug-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT.apk" "$apksigner"
+      - name: Record immutable APK digest
+        id: digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/Folio-debug-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT.apk" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Remove temporary signing material
+        if: always()
+        shell: bash
+        run: |
+          rm -rf -- "$RUNNER_TEMP/nous-signing"
+          for name in NOUS_SIGNING_KEYSTORE_BASE64 NOUS_SIGNING_STORE_PASSWORD NOUS_SIGNING_KEY_PASSWORD NOUS_SIGNING_KEYSTORE_PATH NOUS_PACKAGES_TOKEN; do echo "$name=" >> "$GITHUB_ENV"; done
+      - name: Upload APK directly
+        id: apk
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/Folio-debug-${{ github.run_number }}-${{ github.run_attempt }}.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 14

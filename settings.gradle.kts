@@ -20,7 +20,7 @@ val syncPython = providers.environmentVariable("NOUS_PYTHON").orElse(
 )
 val verification = providers.exec {
     workingDir(rootDir)
-    commandLine(syncPython.get(), "tools/sync_design_system.py", "--verify-pinned")
+    commandLine(syncPython.get(), "tools/verify_artefact_package.py", "--verify-pinned")
     isIgnoreExitValue = true
 }
 check(verification.result.get().exitValue == 0) {
@@ -43,7 +43,7 @@ dependencyResolutionManagement {
                     }
                 }
             }
-            filter { includeGroup("com.felipeserver.nous") }
+            filter { includeGroup("com.nous") }
         }
     }
 }

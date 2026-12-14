@@ -1,5 +1,10 @@
 package com.felipeserver.nous_readitlater.ui.components
 
+import com.felipeserver.nous_readitlater.*
+import com.nous.designsystem.ui.glass.*
+import com.nous.designsystem.ui.theme.clear
+import com.nous.designsystem.ui.theme.Candy
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,9 +30,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.felipeserver.nous.designsystem.foundation.NousColors
-import com.felipeserver.nous.designsystem.materials.NousGlassSurface
-import com.felipeserver.nous.designsystem.materials.NousMaterial
 
 /** One action in a shared floating toolbar capsule. */
 data class ReaderToolbarAction(
@@ -47,17 +49,17 @@ fun ReaderToolbarActionGroup(
     contentDescription: String? = null,
 ) {
     val shape = RoundedCornerShape(22.dp)
-    NousGlassSurface(
+    FolioGlassSurface(
         modifier = modifier.then(
             if (contentDescription == null) Modifier
             else Modifier.semantics { this.contentDescription = contentDescription },
         ),
-        material = NousMaterial.Regular,
+
         shape = shape,
     ) {
         Surface(
             color = Color.Transparent,
-            contentColor = NousColors.Ink,
+            contentColor = FolioPalette.Ink,
             shape = shape,
             shadowElevation = 0.dp,
         ) {
@@ -91,7 +93,7 @@ private fun renderToolbarAction(
         modifier = modifier
             .sizeIn(minHeight = 48.dp, minWidth = 48.dp)
             .readerFocusOutline(RoundedCornerShape(22.dp))
-            .clickable(interactionSource = interactionSource, enabled = enabled, onClick = onClick)
+            .pressable(onClick, enabled = enabled)
             .semantics { this.contentDescription = action.contentDescription ?: "" },
         contentAlignment = Alignment.Center,
     ) {
@@ -103,5 +105,5 @@ private fun renderToolbarAction(
 internal fun Modifier.readerFocusOutline(shape: Shape): Modifier {
     var focused by remember { mutableStateOf(false) }
     return onFocusChanged { focused = it.isFocused }
-        .then(if (focused) Modifier.border(2.dp, NousColors.Olive, shape) else Modifier)
+        .then(if (focused) Modifier.border(2.dp, FolioPalette.Olive, shape) else Modifier)
 }

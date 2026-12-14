@@ -1,5 +1,10 @@
 package com.felipeserver.nous_readitlater
 
+import com.felipeserver.nous_readitlater.*
+import com.nous.designsystem.ui.glass.*
+import com.nous.designsystem.ui.theme.clear
+import com.nous.designsystem.ui.theme.Candy
+
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -9,13 +14,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
-import com.felipeserver.nous.designsystem.components.NousDropdownMenu
-import com.felipeserver.nous.designsystem.foundation.NousColors
-import com.felipeserver.nous.designsystem.foundation.NousSpacing
-import com.felipeserver.nous.designsystem.foundation.NousTheme
-import com.felipeserver.nous.designsystem.materials.NousGlassHost
-import com.felipeserver.nous.designsystem.materials.NousGlassStyle
 
 @Preview(name = "Menu aberto, vidro", widthDp = 320, heightDp = 200)
 @Composable
@@ -36,23 +37,20 @@ private fun NousExpandedOpaqueMenuPreview() {
 
 @Composable
 private fun ExpandedMenuPreview(darkTheme: Boolean, reduceTransparency: Boolean) {
-    NousTheme(
+    FolioTheme(
         darkTheme = darkTheme,
         reduceTransparency = reduceTransparency,
         reduceMotion = false,
-        glass = NousGlassStyle(),
+        glass = GlassStyle(),
     ) {
-        NousGlassHost(
+        FolioScene(
             modifier = Modifier.fillMaxSize(),
             background = {
-                Box(Modifier.fillMaxSize().background(NousColors.Canvas))
+                Box(Modifier.fillMaxSize().background(FolioPalette.Canvas))
             },
             content = {
-                Box(Modifier.fillMaxSize().padding(NousSpacing.xl)) {
-                    NousDropdownMenu(expanded = true, onDismissRequest = {}) {
-                        DropdownMenuItem(text = { Text("Mais recentes") }, onClick = {})
-                        DropdownMenuItem(text = { Text("Mais antigos") }, onClick = {})
-                    }
+                Box(Modifier.fillMaxSize().padding(24.dp)) {
+                    GlassMenu(Rect(20f, 20f, 140f, 70f), {}, listOf(GlassMenuItem("Mais recentes") {}, GlassMenuItem("Mais antigos") {}))
                 }
             },
         )
