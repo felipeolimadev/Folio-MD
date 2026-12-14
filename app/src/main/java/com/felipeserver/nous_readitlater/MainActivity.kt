@@ -1125,6 +1125,31 @@ private fun ReaderApp(
       }
     }
 
+    val readerOverlays: @Composable () -> Unit = {
+        if (showManualLinkSheet && captureFeedback == null) {
+            ManualLinkSheet(repository, { showManualLinkSheet = false }, {
+                showManualLinkSheet = false
+                scope.launch { snackbarHostState.showSnackbar("Link salvo na biblioteca") }
+            })
+        }
+        showMessage?.takeIf { captureFeedback == null }?.let { message ->
+            GlassDialog(onDismiss = { showMessage = null }, title = null,
+                confirm = "Fechar", onConfirm = { showMessage = null },
+                accent = FolioPalette.Olive, confirmInk = MaterialTheme.colorScheme.onPrimary) {
+                Text(message, color = FolioPalette.Ink, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        pendingDeleteConfirmation?.takeIf { captureFeedback == null }?.let { confirmation ->
+            GlassDialog(onDismiss = { pendingDeleteConfirmation = null }, title = "Excluir artigo?",
+                confirm = "Excluir", onConfirm = confirmDeleteArticle, dismiss = "Cancelar",
+                destructive = true, destructiveAccent = FolioPalette.Clay,
+                confirmInk = MaterialTheme.colorScheme.onPrimary) {
+                Text("\"${confirmation.article.title}\" será removido definitivamente após o período de desfazer.",
+                    color = FolioPalette.Secondary)
+            }
+        }
+    }
+
     if (useHaze) {
         FolioScene(
             modifier = Modifier.fillMaxSize(),
@@ -1263,12 +1288,12 @@ private fun ReaderApp(
                             .align(Alignment.TopCenter)
                             .padding(top = bars.calculateTopPadding()),
                     )
+                    readerOverlays()
                 }
             },
         )
     } else {
-        Box(Modifier.fillMaxSize()) {
-            screenScaffold()
+        FolioScene(modifier = Modifier.fillMaxSize(), background = { screenScaffold() }, content = {
             CaptureStatusBar(
                 feedback = captureFeedback,
                 useHaze = false,
@@ -1279,73 +1304,11 @@ private fun ReaderApp(
                     .align(Alignment.TopCenter)
                     .padding(top = bars.calculateTopPadding()),
             )
-        }
+            readerOverlays()
+        })
     }
 
-    if (showManualLinkSheet && captureFeedback == null) {
-        ManualLinkSheet(
-            repository = repository,
-            onDismiss = { showManualLinkSheet = false },
-            onSaved = {
-                showManualLinkSheet = false
-                scope.launch { snackbarHostState.showSnackbar("Link salvo na biblioteca") }
-            },
-        )
-    }
-    showMessage?.takeIf { captureFeedback == null }?.let { message ->
-        Dialog(onDismissRequest = { showMessage = null }) {
-            FloatingGlassContainer(
-                useHaze = false,
-                darkTheme = darkTheme,
-                refractionPercent = glassRefractionPercent,
-                readabilityPercent = glassReadabilityPercent,
-                level = GlassLevel.Translucent,
-                shape = RoundedCornerShape(20.dp),
-                shadowElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = FolioPalette.Ink,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        TextButton(onClick = { showMessage = null }) {
-                            Text("Fechar", color = FolioPalette.Olive, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-        }
-    }
 
-    pendingDeleteConfirmation?.takeIf { captureFeedback == null }?.let { confirmation ->
-        AlertDialog(
-            onDismissRequest = { pendingDeleteConfirmation = null },
-            containerColor = FolioPalette.Surface,
-            titleContentColor = FolioPalette.Ink,
-            textContentColor = FolioPalette.Secondary,
-            title = { Text("Excluir artigo?") },
-            text = { Text("\"${confirmation.article.title}\" será removido definitivamente após o período de desfazer.") },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteConfirmation = null }) {
-                    Text("Cancelar", color = FolioPalette.Secondary)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = confirmDeleteArticle) {
-                    Text("Excluir", color = FolioPalette.Clay, fontWeight = FontWeight.SemiBold)
-                }
-            },
-        )
-    }
 }
 
 @Composable
@@ -1399,11 +1362,7 @@ private fun CaptureStatusBar(
                         label = "capture-status-indicator",
                     ) { phase ->
                         when (phase) {
-                            CapturePhase.Saving -> CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                color = FolioPalette.Olive,
-                                strokeWidth = 2.5.dp,
-                            )
+                            CapturePhase.Saving -> GlassLoader(size = 30.dp, color = FolioPalette.Olive, label = "Salvando artigo")
                             CapturePhase.Saved -> Box(
                                 modifier = Modifier.size(24.dp).clip(CircleShape).background(FolioPalette.OfflineSoft),
                                 contentAlignment = Alignment.Center,
@@ -1561,19 +1520,15 @@ private fun LibraryScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(modifier = Modifier.weight(1f).onGloballyPositioned { filterAnchor = it.boundsInWindow() }) {
+                Box(modifier = Modifier.weight(1f)) {
                     val selectedIndex = ReadingFilter.entries.indexOf(filter).coerceAtLeast(0)
-                    Surface(
+                    GlassPill(
                         onClick = { filterMenuExpanded = true },
-                        modifier = Modifier
-                            .heightIn(min = 38.dp)
-                            .semantics { contentDescription = "Filtrar artigos. Filtro atual: ${filter.label}, ${chipCounts[selectedIndex]} artigos" },
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color.Transparent,
-                        border = BorderStroke(1.dp, FolioPalette.Border),
+                        modifier = Modifier.onGloballyPositioned { filterAnchor = it.boundsInWindow() },
+                        height = 40.dp, horizontalPadding = 12.dp, label = "Filtrar artigos. Filtro atual: ${filter.label}, ${chipCounts[selectedIndex]} artigos", surface = clear.glass,
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            modifier = Modifier,
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
@@ -1597,17 +1552,12 @@ private fun LibraryScreen(
                         })
                 }
                 Box(Modifier.onGloballyPositioned { sortAnchor = it.boundsInWindow() }) {
-                    Surface(
+                    GlassPill(
                         onClick = { sortMenuExpanded = true },
-                        modifier = Modifier
-                            .heightIn(min = 38.dp)
-                            .semantics { contentDescription = "Ordenar artigos. Ordem atual: ${sort.label}" },
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color.Transparent,
-                        border = BorderStroke(1.dp, FolioPalette.Border),
+                        height = 40.dp, horizontalPadding = 12.dp, label = "Ordenar artigos. Ordem atual: ${sort.label}", surface = clear.glass,
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                            modifier = Modifier,
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
@@ -1654,12 +1604,7 @@ private fun LibraryScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(
-                        onClick = { onQueryChange("") },
-                        modifier = Modifier.heightIn(min = 36.dp),
-                    ) {
-                        Text("Limpar", style = MaterialTheme.typography.labelMedium, color = FolioPalette.Olive)
-                    }
+                    GlassTextAction("Limpar", { onQueryChange("") }, accent = FolioPalette.Olive)
                 }
             }
         }
@@ -2063,21 +2008,7 @@ private fun ArticleScreen(
     }
 
     if (showTypographySheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { onTypographySheetChange(false) },
-            sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            scrimColor = Color.Black.copy(alpha = 0.32f),
-            containerColor = FolioPalette.Surface.copy(alpha = if (LocalReduceTransparency.current) 1f else 0.94f),
-            contentColor = FolioPalette.Ink,
-            dragHandle = {
-                Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.Transparent))))
-                    Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(FolioPalette.Border))
-                }
-            },
-        ) {
+        GlassSheet(onDismiss = { onTypographySheetChange(false) }) {
             ReaderTypographySheetContent(
                 useSerif = useSerif,
                 fontSizeSp = fontSizeSp,
@@ -2209,12 +2140,7 @@ private fun ReaderTypographySheetContent(
                 style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
                 color = FolioPalette.Ink,
             )
-            TextButton(
-                onClick = { onTypographyChange(true, 17, ReaderLineSpacing.Comfortable) },
-                modifier = Modifier.heightIn(min = 36.dp),
-            ) {
-                Text("Redefinir", style = MaterialTheme.typography.labelMedium, color = FolioPalette.Olive)
-            }
+            GlassTextAction("Redefinir", { onTypographyChange(true, 17, ReaderLineSpacing.Comfortable) }, accent = FolioPalette.Olive)
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2257,46 +2183,17 @@ private fun ReaderTypographySheetContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Surface(
+            BarGlyphButton(
                 onClick = { onTypographyChange(useSerif, (fontSizeSp - 1).coerceAtLeast(14), lineSpacing) },
-                enabled = fontSizeSp > 14,
-                modifier = Modifier
-                    .size(40.dp)
-                    .semantics { contentDescription = "Diminuir tamanho do texto" },
-                shape = CircleShape,
-                color = FolioPalette.Canvas,
-                border = BorderStroke(1.dp, FolioPalette.Border),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("A-", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink)
-                }
-            }
-            Slider(
-                value = fontSizeSp.toFloat(),
-                onValueChange = { onTypographyChange(useSerif, it.roundToInt().coerceIn(14, 22), lineSpacing) },
-                valueRange = 14f..22f,
-                steps = 7,
-                modifier = Modifier.weight(1f),
-                colors = SliderDefaults.colors(
-                    thumbColor = FolioPalette.Olive,
-                    activeTrackColor = FolioPalette.Olive,
-                    inactiveTrackColor = FolioPalette.OliveSoft,
-                ),
-            )
-            Surface(
+                enabled = fontSizeSp > 14, label = "Diminuir tamanho do texto", size = 48.dp,
+            ) { Text("A-", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink) }
+            GlassSlider(value = fontSizeSp.toFloat(),
+                onChange = { onTypographyChange(useSerif, it.roundToInt().coerceIn(14, 22), lineSpacing) },
+                range = 14f..22f, modifier = Modifier.weight(1f), accent = FolioPalette.Olive)
+            BarGlyphButton(
                 onClick = { onTypographyChange(useSerif, (fontSizeSp + 1).coerceAtMost(22), lineSpacing) },
-                enabled = fontSizeSp < 22,
-                modifier = Modifier
-                    .size(40.dp)
-                    .semantics { contentDescription = "Aumentar tamanho do texto" },
-                shape = CircleShape,
-                color = FolioPalette.Canvas,
-                border = BorderStroke(1.dp, FolioPalette.Border),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("A+", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink)
-                }
-            }
+                enabled = fontSizeSp < 22, label = "Aumentar tamanho do texto", size = 48.dp,
+            ) { Text("A+", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink) }
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2504,39 +2401,21 @@ private fun ReaderSearchField(
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    Surface(
-        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
-        color = Color.Transparent,
-        shape = RoundedCornerShape(14.dp),
-        border = null,
-    ) {
-        FloatingGlassContainer(useHaze = useHaze && refractionPercent > 0, darkTheme = isSystemInDarkTheme(), refractionPercent = refractionPercent, readabilityPercent = readabilityPercent, shape = RoundedCornerShape(14.dp), veilAlphaOverride = 0.92f) {
-        Row(Modifier.fillMaxSize().background(FolioPalette.GlassVeilDense.copy(alpha = 0.92f), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (onClick != null) {
+        GlassPill(onClick, modifier.fillMaxWidth(), height = 56.dp, surface = clear.glass) {
             SearchGlyph(Modifier.size(20.dp), FolioPalette.Secondary)
-            if (onClick != null) {
-                Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Tertiary, modifier = Modifier.padding(start = 12.dp))
-            } else {
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    modifier = Modifier.weight(1f).padding(start = 12.dp).then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = FolioPalette.Ink),
-                    singleLine = true,
-                    cursorBrush = SolidColor(FolioPalette.Olive),
-                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch(); keyboard?.hide(); focusManager.clearFocus() }),
-                    decorationBox = { inner ->
-                        Box {
-                            if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Tertiary)
-                            inner()
-                        }
-                    },
-                )
-                if (value.isNotEmpty()) {
-            TextButton(onClick = { onValueChange("") }, modifier = Modifier.heightIn(min = 44.dp).semantics { contentDescription = "Limpar busca" }) { Text("Limpar") }
-                }
-            }
+            Text(placeholder, color = FolioPalette.Secondary)
         }
+    } else {
+        Row(modifier.fillMaxWidth().heightIn(min = 56.dp).glassBar(surface = clear.glass).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            GlassTextField(value, onValueChange, placeholder, modifier = Modifier.weight(1f),
+                focus = focusRequester, accent = FolioPalette.Olive, errorColor = FolioPalette.Clay,
+                keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearch(); keyboard?.hide(); focusManager.clearFocus() }))
+            if (value.isNotEmpty()) BarGlyphButton({ onValueChange("") }, "Limpar busca", size = 48.dp) {
+                Icon(Icons.Outlined.Close, null, tint = FolioPalette.Ink)
+            }
         }
     }
 }
@@ -2579,12 +2458,10 @@ private fun FilterRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) 
 }
 @Composable
 private fun ContinueReadingPanel(article: Article, progressFraction: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = "Continuar lendo ${article.title}" },
-        color = Color.Transparent,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(0.5.dp, FolioPalette.Border),
+    GlassPanel(
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = "Continuar lendo ${article.title}" }.pressable(onClick),
+        shape = com.nous.designsystem.ui.glass.RoundedRectangle(18.dp),
+        wash = clear.glass,
     ) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2607,15 +2484,10 @@ private fun ContinueReadingOverlay(
 ) {
     val density = LocalDensity.current
     Box(Modifier.fillMaxSize().clipToBounds()) {
-        FolioGlassSurface(
-            modifier = Modifier
-                .offset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
-                .width(with(density) { bounds.width.toDp() })
-                .height(with(density) { bounds.height.toDp() }),
-            shape = RoundedCornerShape(18.dp),
-        ) {
-            ContinueReadingPanel(article, progressFraction, onClick, Modifier.fillMaxSize())
-        }
+        ContinueReadingPanel(article, progressFraction, onClick, Modifier
+            .offset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
+            .width(with(density) { bounds.width.toDp() })
+            .height(with(density) { bounds.height.toDp() }))
     }
 }
 
@@ -2696,7 +2568,7 @@ private fun ArticleRow(
                 }
             },
             content = {
-                ArticleRowContent(article, onClick, Modifier.fillMaxWidth().background(FolioPalette.Canvas))
+                ArticleRowContent(article, onClick, Modifier.fillMaxWidth())
             },
         )
     } else {
@@ -2706,13 +2578,11 @@ private fun ArticleRow(
 
 @Composable
 private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
+    GlassCard(
         modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
-            .semantics { contentDescription = "Abrir artigo ${article.title}" },
-        onClick = onClick,
-        color = FolioPalette.Surface,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, FolioPalette.Border),
+            .semantics { contentDescription = "Abrir artigo ${article.title}" }.pressable(onClick),
+        shape = com.nous.designsystem.ui.glass.RoundedRectangle(18.dp),
+        wash = FolioPalette.Surface, blur = 0.dp, styleOverride = GlassStyle.Lite.copy(tint = 1f),
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(
@@ -3419,16 +3289,7 @@ private fun UndoActionBar(
 /** 48dp dismiss button with the same 2dp Olive focus ring as [GlassAction]. */
 @Composable
 private fun GlassDismissAction(onDismiss: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier = Modifier.size(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(role = Role.Button, onClick = onDismiss)
-            .then(if (focused) Modifier.border(2.dp, FolioPalette.Olive, RoundedCornerShape(12.dp)) else Modifier)
-            .semantics { contentDescription = "Dispensar aviso" },
-        contentAlignment = Alignment.Center,
-    ) {
+    BarGlyphButton(onDismiss, "Dispensar aviso", size = 48.dp) {
         Text("×", style = MaterialTheme.typography.titleLarge, color = FolioPalette.Secondary)
     }
 }
@@ -3441,20 +3302,9 @@ private fun GlassAction(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
 ) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(role = Role.Button, onClick = onClick)
-            .then(if (focused) Modifier.border(2.dp, FolioPalette.Olive, RoundedCornerShape(12.dp)) else Modifier)
-            .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = FolioPalette.Olive, fontWeight = FontWeight.SemiBold)
-    }
+    GlassTextAction(label, onClick,
+        modifier = modifier.then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier),
+        accent = FolioPalette.Olive)
 }
 
 /**

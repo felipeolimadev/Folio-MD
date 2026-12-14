@@ -142,13 +142,12 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
     }
 
     if (candidate != null && !pendingConsent && !busy) {
-        AlertDialog(
-            onDismissRequest = { candidateId = null; candidateEmail = null },
-            title = { Text("Sincronizar biblioteca?") },
-            text = { Text("O Folio vai combinar os artigos desta instalação com os de ${candidate.email}. O texto, o progresso e as imagens já salvas também serão enviados para essa conta.") },
-            confirmButton = { TextButton(onClick = { authorize(candidate) }) { Text("Sincronizar") } },
-            dismissButton = { TextButton(onClick = { candidateId = null; candidateEmail = null }) { Text("Cancelar") } },
-        )
+        GlassDialog(onDismiss = { candidateId = null; candidateEmail = null },
+            title = "Sincronizar biblioteca?", confirm = "Sincronizar",
+            onConfirm = { authorize(candidate) }, dismiss = "Cancelar",
+            accent = FolioPalette.Olive, confirmInk = MaterialTheme.colorScheme.onPrimary) {
+            Text("O Folio vai combinar os artigos desta instalação com os de ${candidate.email}. O texto, o progresso e as imagens já salvas também serão enviados para essa conta.", color = FolioPalette.Secondary)
+        }
     }
 
     FolioSettingsCard {
@@ -158,7 +157,7 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
             if (account == null) {
                 Text("Use a mesma conta Google para recuperar sua biblioteca em outro aparelho.", color = FolioPalette.Secondary)
                 if (!configured) Text("A conexão com o Google Drive ainda não está configurada nesta versão.", color = FolioPalette.Secondary)
-                Button(enabled = configured && !busy && !pendingConsent, onClick = {
+                FolioPrimaryAction(enabled = configured && !busy && !pendingConsent, onClick = {
                     launchAction("login") {
                         val activity = checkNotNull(context.findActivity())
                         val result = DriveAuthorization.signIn(activity, BuildConfig.NOUS_GOOGLE_WEB_CLIENT_ID)
@@ -191,10 +190,10 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
                         reduceMotion = reduceMotion,
                     )
                 }
-                Button(enabled = !busy && !pendingConsent, onClick = { authorize(account) }) {
+                FolioPrimaryAction(enabled = !busy && !pendingConsent, onClick = { authorize(account) }) {
                     Text(if (needsConsent) "Autorizar novamente" else "Sincronizar agora")
                 }
-                TextButton(enabled = !busy && !pendingConsent, onClick = {
+                FolioSecondaryAction(enabled = !busy && !pendingConsent, onClick = {
                     launchAction {
                         DriveSyncSession.disconnect(app)
                         repository.disconnectSync(account.id)

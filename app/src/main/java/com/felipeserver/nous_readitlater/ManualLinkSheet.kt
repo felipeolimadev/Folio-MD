@@ -101,20 +101,7 @@ private fun ManualLinkSheetSurface(
     onSave: () -> Unit,
 ) {
     val focus = LocalFocusManager.current
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        scrimColor = Color.Black.copy(alpha = .32f),
-        containerColor = if (LocalReduceTransparency.current) FolioPalette.Surface else FolioPalette.Surface.copy(alpha = .94f),
-        contentColor = FolioPalette.Ink,
-        dragHandle = {
-            Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .06f), Color.Transparent))))
-                Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(FolioPalette.Border))
-            }
-        },
-    ) {
+    GlassSheet(onDismiss = onDismissRequest, dismissible = !saving) {
         ManualLinkSheetContent(input, onInputChange, error, saving, onPaste, onSave)
     }
 }
@@ -129,34 +116,24 @@ private fun ManualLinkSheetContent(
     onSave: () -> Unit,
 ) {
     val focus = LocalFocusManager.current
-    Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Adicionar link", style = MaterialTheme.typography.headlineSmall, color = FolioPalette.Ink)
-        OutlinedTextField(
-            value = input,
-            onValueChange = onInputChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("URL") },
-            placeholder = { Text("https://exemplo.com/artigo") },
-            singleLine = true,
-            enabled = !saving,
-            isError = error != null,
+        Text("URL", style = MaterialTheme.typography.labelMedium, color = FolioPalette.Secondary)
+        GlassTextField(value = input, onValueChange = onInputChange,
+            placeholder = "https://exemplo.com/artigo", modifier = Modifier.fillMaxWidth(),
+            enabled = !saving, error = error != null, accent = FolioPalette.Olive, errorColor = FolioPalette.Clay,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-            supportingText = { error?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
-        )
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onPaste, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) { Text("Colar link", color = FolioPalette.Secondary) }
+            GlassTextAction("Colar link", onPaste, enabled = !saving, accent = FolioPalette.Olive)
             FolioPrimaryAction(
                 onClick = onSave,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 enabled = validateManualLink(input.trim()) == null && !saving,
             ) {
                 if (saving) {
-                    CircularProgressIndicator(
-                        Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
+                    GlassLoader(size = 28.dp, color = FolioPalette.Olive, label = "Salvando")
                 } else {
                     Text("Salvar")
                 }

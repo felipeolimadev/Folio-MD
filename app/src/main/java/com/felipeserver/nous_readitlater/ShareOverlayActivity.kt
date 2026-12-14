@@ -168,9 +168,7 @@ private fun ShareOverlayContent(
                     modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                 ) {
                     when (state) {
-                        ShareCaptureState.Saving -> CircularProgressIndicator(
-                            modifier = Modifier.size(28.dp), color = FolioPalette.Olive, strokeWidth = 3.dp,
-                        )
+                        ShareCaptureState.Saving -> GlassLoader(size = 32.dp, color = FolioPalette.Olive, label = "Salvando artigo")
                         ShareCaptureState.Saved -> Text("✓", color = FolioPalette.Olive, style = MaterialTheme.typography.headlineSmall)
                         is ShareCaptureState.Failed -> Text("!", color = FolioPalette.Clay, style = MaterialTheme.typography.headlineSmall)
                     }
@@ -199,7 +197,7 @@ private fun ShareOverlayContent(
                 }
                 if (state is ShareCaptureState.Failed) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onClose) { Text("Fechar") }
+                        GlassTextAction("Fechar", onClose, accent = FolioPalette.Olive)
                         if (state.canRetry) {
                             FolioPrimaryAction(onClick = onRetry) { Text("Tentar novamente") }
                         }

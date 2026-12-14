@@ -227,12 +227,12 @@ private fun GoogleFirstLaunchScreen(
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(
+                FolioPrimaryAction(
                     onClick = { signIn() },
                     enabled = configured && !busy && !pendingConsent,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Continuar com Google") }
-                TextButton(onClick = ::continueOffline, enabled = !busy && !pendingConsent, modifier = Modifier.fillMaxWidth()) {
+                FolioSecondaryAction(onClick = ::continueOffline, enabled = !busy && !pendingConsent, modifier = Modifier.fillMaxWidth()) {
                     Text("Começar sem conta")
                 }
                 if (!configured) {
@@ -248,12 +248,12 @@ private fun GoogleFirstLaunchScreen(
                     "Para sincronizar, o Folio precisa de acesso à pasta privada do app no Google Drive. Ao confirmar, a biblioteca deste aparelho será enviada para essa conta e novas alterações serão sincronizadas em segundo plano.",
                     color = FolioPalette.Secondary,
                 )
-                Button(
+                FolioPrimaryAction(
                     onClick = { enableDriveSync() },
                     enabled = configured && !busy && !pendingConsent,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Ativar sincronização") }
-                TextButton(onClick = ::continueOffline, enabled = !busy && !pendingConsent, modifier = Modifier.fillMaxWidth()) {
+                FolioSecondaryAction(onClick = ::continueOffline, enabled = !busy && !pendingConsent, modifier = Modifier.fillMaxWidth()) {
                     Text("Continuar offline")
                 }
                 if (!configured) {
@@ -263,7 +263,7 @@ private fun GoogleFirstLaunchScreen(
 
             message?.let { Text(it, color = FolioPalette.Secondary, style = MaterialTheme.typography.bodySmall) }
             if (busy || pendingConsent) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                GlassLoader(modifier = Modifier.align(Alignment.CenterHorizontally), color = FolioPalette.Olive, label = "Aguarde")
             }
         }
     }

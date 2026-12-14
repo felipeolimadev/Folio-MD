@@ -130,3 +130,14 @@ internal fun FolioPrimaryAction(onClick: () -> Unit, modifier: Modifier = Modifi
     if (enabled) GlassPill(onClick, modifier, tint = FolioPalette.Olive) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onPrimary) { content() } }
     else Box(modifier.glass(Capsule, wash = clear.frost).heightIn(min = 48.dp), contentAlignment = Alignment.Center) { content() }
 }
+
+
+/** Content slot adapter: native glass pill, disabled state remains non-interactive. */
+@Composable
+internal fun FolioSecondaryAction(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+    if (enabled) GlassPill(onClick, modifier) { content() }
+    else Box(modifier.heightIn(min = 48.dp).glass(Capsule, wash = clear.frost),
+        contentAlignment = Alignment.Center) {
+        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides FolioPalette.Tertiary) { content() }
+    }
+}
