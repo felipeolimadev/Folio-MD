@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -65,7 +66,7 @@ internal fun FolioGlassSurface(modifier: Modifier = Modifier, shape: Shape = Cap
     style: GlassStyle? = null, content: @Composable () -> Unit) {
     Box(modifier.then(if (optical && !LocalReduceTransparency.current)
         Modifier.glass(shape, wash = clear.glass, styleOverride = style)
-        else Modifier.cleanFloatingSurface(shape)), contentAlignment = Alignment.Center) { content() }
+        else Modifier.clip(shape).background(clear.solidPanel)), contentAlignment = Alignment.Center) { content() }
 }
 
 @Composable
