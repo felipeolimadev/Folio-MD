@@ -90,6 +90,10 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.FormatListBulleted
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Favorite
@@ -751,6 +755,14 @@ private fun ReaderApp(
 
     val isReader = screen == ReaderScreen.Article && article != null
     val readingId = if (isReader) article?.id else null
+    var readerActionsExpanded by remember(readingId) { mutableStateOf(false) }
+    var readerActionPanel by remember(readingId) { mutableStateOf<ReaderActionPanel?>(null) }
+    val actionMarkdown = if (isReader) currentArticleDetails?.results?.firstOrNull { it.processorId == selectedProcessorId }?.markdown
+        ?.takeIf(String::isNotBlank) ?: article?.saved?.primaryMarkdown.orEmpty() else ""
+    val (speechPlaying, toggleSpeech) = rememberReaderSpeech(actionMarkdown)
+    BackHandler(enabled = readerActionsExpanded || readerActionPanel != null) {
+        if (readerActionPanel != null) readerActionPanel = null else readerActionsExpanded = false
+    }
     val latestReaderProgress by rememberUpdatedState(readerProgress)
     val persistedReadingProgress by rememberUpdatedState((article?.saved?.readProgress ?: 0f) * 100f)
     LaunchedEffect(readingId, readerProgress) {
@@ -919,6 +931,7 @@ private fun ReaderApp(
                     isRead = currentArticle.complete,
                     progress = readerOpeningFraction * 100f,
                     onReaderControlsVisibilityChange = { readerControlsVisible = it },
+                    onReaderScroll = { readerActionsExpanded = false },
                     useSerif = readerUseSerif,
                     fontSizeSp = readerFontSizeSp,
                     lineSpacing = readerLineSpacing,
@@ -1026,6 +1039,10 @@ private fun ReaderApp(
                         ReadingProgressIndicator(
                             progress = readerProgress,
                             articleMinutes = article.minutes,
+                            expanded = readerActionsExpanded,
+                            onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
+                            speechPlaying = speechPlaying, onSpeech = toggleSpeech,
+                            onPanel = { readerActionPanel = it },
                             bottomInset = navigation.calculateBottomPadding(),
                             useHaze = false,
                             darkTheme = darkTheme,
@@ -1082,6 +1099,12 @@ private fun ReaderApp(
     }
 
     val readerOverlays: @Composable () -> Unit = {
+        val panel = readerActionPanel
+        if (isReader && article != null && panel != null && captureFeedback == null) {
+            ReaderActionSheet(panel, article.id, article.title, actionMarkdown, article.saved?.url) {
+                readerActionPanel = null
+            }
+        }
         if (showManualLinkSheet && captureFeedback == null) {
             ManualLinkSheet(repository, { showManualLinkSheet = false }, {
                 showManualLinkSheet = false
@@ -1193,6 +1216,10 @@ private fun ReaderApp(
                             ReadingProgressIndicator(
                                 progress = readerProgress,
                                 articleMinutes = article.minutes,
+                            expanded = readerActionsExpanded,
+                            onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
+                            speechPlaying = speechPlaying, onSpeech = toggleSpeech,
+                            onPanel = { readerActionPanel = it },
                                 bottomInset = navigation.calculateBottomPadding(),
                                 useHaze = true,
                                 darkTheme = darkTheme,
@@ -1744,6 +1771,7 @@ private fun ArticleScreen(
     onArchiveToggle: () -> Unit,
     onProgress: (Float) -> Unit,
     onReaderControlsVisibilityChange: (Boolean) -> Unit = {},
+    onReaderScroll: () -> Unit = {},
     onReadToEnd: () -> Unit,
     onSelectProcessor: (String) -> Unit,
     onSelectMarkdownRenderer: (MarkdownRenderer) -> Unit,
@@ -1787,6 +1815,7 @@ private fun ArticleScreen(
         restoredArticleId = article.id
     }
     val onControlsVisibilityChange by rememberUpdatedState(onReaderControlsVisibilityChange)
+    val onScroll by rememberUpdatedState(onReaderScroll)
     val readerControlsScroll = remember(article.id, scrollState, readerReservePx, controlsDirectionThresholdPx) {
         object : NestedScrollConnection {
             private var direction = 0
@@ -1794,6 +1823,7 @@ private fun ArticleScreen(
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.UserInput || consumed.y == 0f) return Offset.Zero
+                onScroll()
                 if (scrollState.value == 0 || scrollState.maxValue <= readerReservePx) {
                     onControlsVisibilityChange(true)
                     direction = 0
@@ -2650,6 +2680,11 @@ private fun ReadingProgressIndicator(
     refractionPercent: Int = 35,
     readabilityPercent: Int = 72,
     modifier: Modifier = Modifier,
+    expanded: Boolean = false,
+    onToggleExpanded: () -> Unit = {},
+    speechPlaying: Boolean = false,
+    onSpeech: () -> Unit = {},
+    onPanel: (ReaderActionPanel) -> Unit = {},
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 100f),
@@ -2667,32 +2702,48 @@ private fun ReadingProgressIndicator(
             .padding(bottom = maxOf(bottomInset, 12.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        FloatingGlassContainer(
-            useHaze = useHaze,
-            darkTheme = darkTheme,
-            refractionPercent = refractionPercent,
-            readabilityPercent = readabilityPercent,
-            modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp).height(48.dp),
+        val reveal by animateFloatAsState(if (expanded) 1f else 0f,
+            if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            label = "reader-actions-expand")
+        GlassPerformanceMotion { kotlin.math.abs(reveal - if (expanded) 1f else 0f) > 0.001f }
+        GlassCard(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp),
+            shape = RoundedCornerShape((24f - 4f * reveal).dp),
+            wash = clear.glass,
+            solidSurface = FolioPalette.Surface,
         ) {
-            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "${animatedProgress.roundToInt()}% lido",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = FolioPalette.Ink,
-                    maxLines = 1,
-                )
-                ProgressBar(
-                    progress = animatedProgress / 100f,
-                    modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
-                )
-                Text(
-                    text = remainingLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = FolioPalette.Secondary,
-                    maxLines = 1,
-                )
+            Row(Modifier.fillMaxWidth().height(48.dp).pressable(onToggleExpanded, role = androidx.compose.ui.semantics.Role.Button)
+                .semantics { stateDescription = if (expanded) "Ações expandidas" else "Ações recolhidas"; contentDescription = "Ações de leitura" }
+                .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${animatedProgress.roundToInt()}% lido", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = FolioPalette.Ink, maxLines = 1)
+                ProgressBar(animatedProgress / 100f, Modifier.weight(1f).padding(horizontal = 12.dp))
+                Text(remainingLabel, style = MaterialTheme.typography.labelSmall, color = FolioPalette.Secondary, maxLines = 1)
+                Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 4.dp).size(18.dp).graphicsLayer { rotationZ = 180f * (1f - reveal) }, tint = FolioPalette.Olive)
+            }
+            AnimatedVisibility(visible = expanded,
+                enter = if (LocalReduceMotion.current) EnterTransition.None else expandVertically(expandFrom = Alignment.Top, animationSpec = tween(260)) + fadeIn(tween(180)),
+                exit = if (LocalReduceMotion.current) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(220)) + fadeOut(tween(120))) {
+                Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
+                    HorizontalDivider(color = FolioPalette.Border)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        ReaderQuickAction(if (speechPlaying) "Parar" else "Ouvir", if (speechPlaying) Icons.Outlined.Stop else Icons.Outlined.Headphones, onSpeech, Modifier.weight(1f))
+                        ReaderQuickAction("Índice", Icons.Outlined.FormatListBulleted, { onPanel(ReaderActionPanel.Index) }, Modifier.weight(1f))
+                        ReaderQuickAction("Notas", Icons.Outlined.EditNote, { onPanel(ReaderActionPanel.Notes) }, Modifier.weight(1f))
+                        ReaderQuickAction("Ações", Icons.Outlined.MoreHoriz, { onPanel(ReaderActionPanel.Actions) }, Modifier.weight(1f))
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ReaderQuickAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.heightIn(min = 56.dp).pressable(onClick, role = androidx.compose.ui.semantics.Role.Button).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(icon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = FolioPalette.Ink, maxLines = 1)
     }
 }
 
