@@ -1,6 +1,6 @@
 # Folio — Artefact component migration
 
-Only `experiment/artefact-foundation` consumes `com.nous:designsystem:0.1.0-artefact.3`.
+Only `experiment/artefact-foundation` consumes `com.nous:designsystem:0.1.0-artefact.4`.
 
 - Top action capsule: native glassBar and BarGlyphButton, no legacy toolbar rendering.
 - Navigation: native GlassTabs including draggable liquid selection, original Folio selection colors and accessible labels; standalone GlassCircle search, expandable glassBar using GlassMotion.shape/shapeBack, GlassTextField and BarGlyphButton.
@@ -17,6 +17,6 @@ Validation: compile/sign APK, then review light/dark, compact dock, drag selecti
 
 Upper chrome, filter and sort pills use FolioCardShape (18.dp circular corner radius), the same shape as article cards. GlassPill receives shape directly; the engine, not an outer clip, renders the contour. Bottom navigation and standalone search keep their native capsule/circle.
 
-Pending next build: OverlayMaterial profile, light and dark, menu/sheet/dialog wash at 82%, 24 dp blur, 18 dp radius, subtle rim, semantic selected row colors. Requires immutable experimental NOUS package 0.1.0-artefact.4 (not yet published). Update lock with verified publication run before compiling. Owner requested no compilation until remaining feedback is collected.
+OverlayMaterial profile, light and dark, menu/sheet/dialog wash at 82%, 24 dp blur, 18 dp radius, subtle rim, semantic selected row colors. Requires immutable experimental NOUS package 0.1.0-artefact.4. Pinned publication run 49372882914; CI verifies publication before compiling.
 
-Pending: transparent GlassTextField containers inside both search bars. Starter downloads now run regardless of OAuth configuration, persist successful URLs, retry failures on future entries and preserve user deletions. Existing capture/deduplication/sync pipeline retained; instrumentation regression test added but not run.
+Transparent GlassTextField containers inside both search bars. Starter downloads now run regardless of OAuth configuration, persist successful URLs, retry failures on future entries and preserve user deletions. Existing capture/deduplication/sync pipeline retained; instrumentation regression test added but not run.
