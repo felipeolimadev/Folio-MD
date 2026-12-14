@@ -50,7 +50,8 @@ jobs:
         with:
           cache-disabled: false
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          # Only this owner-dispatched experimental branch writes its own task cache.
+          cache-read-only: ${{ github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/experiment/artefact-foundation' }}
 
       - name: Retrieve private package credentials from Bitwarden
         uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3
@@ -105,7 +106,15 @@ jobs:
           if [[ "$NOUS_PROFILE" != fast ]]; then tasks+=(:app:testDebugUnitTest :app:lintDebug); fi
           if [[ "$NOUS_PROFILE" == full ]]; then tasks+=(:app:assembleDebugAndroidTest); fi
           start=$SECONDS
-          bash gradlew --refresh-dependencies --profile --build-cache --no-configuration-cache --stacktrace --console=plain "${tasks[@]}" | tee "$RUNNER_TEMP/nous-gradle-build.log"
+          # Exact immutable Maven publication is checked online above and in settings.gradle.kts.
+          # Reuse dependency metadata; do not force network revalidation of every dependency.
+          mem_kib=$(awk '/MemTotal:/ {print $2}' /proc/meminfo)
+          heap=3072
+          if (( mem_kib >= 12 * 1024 * 1024 )); then heap=4096; fi
+          workers=$(nproc)
+          if (( workers > 6 )); then workers=6; fi
+          echo "Gradle heap: ${heap} MiB; workers: $workers" >> "$GITHUB_STEP_SUMMARY"
+          bash gradlew --profile --build-cache --no-configuration-cache --parallel --max-workers="$workers" "-Dorg.gradle.jvmargs=-Xmx${heap}m -Dfile.encoding=UTF-8" --stacktrace --console=plain "${tasks[@]}" | tee "$RUNNER_TEMP/nous-gradle-build.log"
           grep -E "actionable tasks:|BUILD SUCCESSFUL" "$RUNNER_TEMP/nous-gradle-build.log" >> "$GITHUB_STEP_SUMMARY" || true
           rm -f "$RUNNER_TEMP/nous-gradle-build.log"
           echo "Gradle build: $((SECONDS-start)) seconds" >> "$GITHUB_STEP_SUMMARY"
