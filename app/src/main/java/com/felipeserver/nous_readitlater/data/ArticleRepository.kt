@@ -12,7 +12,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -42,12 +41,14 @@ class ArticleRepository(
     private val fetcher: HtmlFetcher = HttpHtmlFetcher(),
     private val database: ArticleDatabase = ArticleDatabase.get(context.applicationContext),
     private val syncPreferences: android.content.SharedPreferences = context.applicationContext.getSharedPreferences("account_sync", Context.MODE_PRIVATE),
+    private val starterPreferences: android.content.SharedPreferences = context.applicationContext.getSharedPreferences("starter_articles", Context.MODE_PRIVATE),
 ) {
     private val snapshotStore = HtmlSnapshotStore(File(context.applicationContext.filesDir, "capture-snapshots"))
     private val previewStore = ArticlePreviewStore(File(context.applicationContext.filesDir, "article-previews"))
     private val syncMediaStore = SyncMediaStore(context.applicationContext)
     private val syncDao = database.syncDao()
     private val captureMutex = Mutex()
+    private val starterMutex = Mutex()
 
     fun currentSyncAccount(): String? = syncPreferences.getString("active_account", null)
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -166,16 +167,29 @@ class ArticleRepository(
         entities.map(ArticleEntity::toSavedArticle)
     }
 
+    /** Import each initial article once per installation, even with Google sign-in configured.
+     * Mark only successful captures (including an already saved or redirected URL).
+     * Failed URLs remain eligible on the next launch; deleted samples are not resurrected.
+     */
     suspend fun seedArticles(urls: List<String>) = withContext(Dispatchers.IO) {
-        val configuredUrls = urls.distinct()
-        val existingUrls = dao.observeArticles().first().mapNotNull { it.url }.toSet()
-        configuredUrls.filterNot { it in existingUrls }.forEach { url ->
-            try {
-                captureLink(url)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (exception: Exception) {
-                // Continue loading the remaining starter articles when one source is unavailable.
+        starterMutex.withLock {
+            val imported = starterPreferences.getStringSet("imported_urls", emptySet()).orEmpty().toMutableSet()
+            for (url in urls.distinct()) {
+                currentCoroutineContext().ensureActive()
+                if (url in imported) continue
+                try {
+                    captureLink(url)
+                    imported.add(url)
+                    // Persist after each success so interrupted launches resume where they stopped.
+                    check(starterPreferences.edit().putStringSet("imported_urls", imported.toSet()).commit()) {
+                        "Não foi possível persistir o progresso dos artigos iniciais."
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (exception: Exception) {
+                    // A failed source must not block the other articles.
+                    android.util.Log.w("FolioStarter", "Falha ao importar artigo inicial; será tentado novamente.", exception)
+                }
             }
         }
     }

@@ -159,6 +159,7 @@ fun ReaderFloatingNavigationBar(
                             placeholder = searchLabels.placeholder,
                             modifier = Modifier.weight(1f).semantics { contentDescription = searchLabels.search },
                             focus = fieldFocus, accent = FolioPalette.Olive, errorColor = FolioPalette.Clay,
+                            containerColor = Color.Transparent,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSearchSubmit(query) }),
                         )

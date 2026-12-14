@@ -547,8 +547,9 @@ private fun ReaderApp(
     }
 
     LaunchedEffect(repository) {
-        if (BuildConfig.NOUS_GOOGLE_WEB_CLIENT_ID.isNotBlank()) return@LaunchedEffect
         try {
+            // Starter content is independent of OAuth configuration and account choice.
+            // The repository remembers successes; unfinished URLs are retried on next entry.
             repository.seedArticles(starterArticleUrls)
         } catch (exception: CancellationException) {
             throw exception
@@ -2411,6 +2412,7 @@ private fun ReaderSearchField(
             verticalAlignment = Alignment.CenterVertically) {
             GlassTextField(value, onValueChange, placeholder, modifier = Modifier.weight(1f),
                 focus = focusRequester, accent = FolioPalette.Olive, errorColor = FolioPalette.Clay,
+                containerColor = Color.Transparent,
                 keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch(); keyboard?.hide(); focusManager.clearFocus() }))
             if (value.isNotEmpty()) BarGlyphButton({ onValueChange("") }, "Limpar busca", size = 48.dp) {
