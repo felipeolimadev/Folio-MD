@@ -4,7 +4,7 @@ on:
     inputs:
       profile:
         type: choice
-        options: [fast, validated]
+        options: [fast, validated, probe]
         default: fast
 permissions:
   contents: read
@@ -51,7 +51,7 @@ jobs:
           cache-disabled: false
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           # Only this owner-dispatched experimental branch writes its own task cache.
-          cache-read-only: ${{ github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/experiment/artefact-foundation' }}
+          cache-read-only: ${{ inputs.profile == 'probe' || github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/experiment/artefact-foundation' }}
 
       - name: Retrieve private package credentials from Bitwarden
         uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3
@@ -98,7 +98,30 @@ jobs:
           fi
       - name: Verify exact experimental publication
         run: python3 tools/verify_artefact_package.py --verify-pinned --wait-seconds 600
+      - name: Strict configuration cache probe (non-distributable)
+        if: inputs.profile == 'probe'
+        env:
+          GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GRADLE_ENCRYPTION_KEY" || { echo "::error::Configuration cache encryption key required"; exit 1; }
+          mem_kib=$(awk '/MemTotal:/ {print $2}' /proc/meminfo)
+          heap=3072
+          if (( mem_kib >= 12 * 1024 * 1024 )); then heap=4096; fi
+          workers=$(nproc)
+          if (( workers > 6 )); then workers=6; fi
+          for attempt in 1 2; do
+            # Explicit online verification on EVERY invocation, even if Gradle reuses configuration.
+            python3 tools/verify_artefact_package.py --verify-pinned
+            start=$SECONDS
+            bash gradlew --configuration-cache --configuration-cache-problems=fail --build-cache --parallel --max-workers="$workers" "-Dorg.gradle.jvmargs=-Xmx${heap}m -Dfile.encoding=UTF-8" --stacktrace --console=plain :app:assembleDebug | tee "$RUNNER_TEMP/cc-probe-$attempt.log"
+            echo "Probe $attempt: $((SECONDS-start)) seconds" >> "$GITHUB_STEP_SUMMARY"
+          done
+          grep -F 'Reusing configuration cache.' "$RUNNER_TEMP/cc-probe-2.log"
+          echo 'Strict configuration cache reuse confirmed for assembleDebug.' >> "$GITHUB_STEP_SUMMARY"
       - name: Build debug APK
+        if: inputs.profile != 'probe'
         shell: bash
         run: |
           set -euo pipefail
@@ -120,6 +143,7 @@ jobs:
           echo "Gradle build: $((SECONDS-start)) seconds" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Prepare single APK
+        if: inputs.profile != 'probe'
         shell: bash
         run: |
           set -euo pipefail
@@ -131,12 +155,14 @@ jobs:
           fi
           cp -- "${apks[0]}" "$RUNNER_TEMP/Folio-debug-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT.apk"
       - name: Verify final APK certificate
+        if: inputs.profile != 'probe'
         shell: bash
         run: |
           set -euo pipefail
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           python3 tools/nous_signing.py verify "$RUNNER_TEMP/Folio-debug-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT.apk" "$apksigner"
       - name: Record immutable APK digest
+        if: inputs.profile != 'probe'
         id: digest
         shell: bash
         run: |
@@ -148,8 +174,13 @@ jobs:
         shell: bash
         run: |
           rm -rf -- "$RUNNER_TEMP/nous-signing"
+          if [[ "$NOUS_PROFILE" == probe ]]; then
+            rm -rf -- .gradle/configuration-cache
+            rm -f -- "$RUNNER_TEMP"/cc-probe-*.log
+          fi
           for name in NOUS_SIGNING_KEYSTORE_BASE64 NOUS_SIGNING_STORE_PASSWORD NOUS_SIGNING_KEY_PASSWORD NOUS_SIGNING_KEYSTORE_PATH NOUS_PACKAGES_TOKEN; do echo "$name=" >> "$GITHUB_ENV"; done
       - name: Upload APK directly
+        if: inputs.profile != 'probe'
         id: apk
         uses: actions/upload-artifact@v7
         with:
@@ -160,7 +191,7 @@ jobs:
 
   publish:
     needs: build
-    if: github.ref == 'refs/heads/experiment/artefact-foundation' && needs.build.result == 'success'
+    if: github.ref == 'refs/heads/experiment/artefact-foundation' && needs.build.result == 'success' && inputs.profile != 'probe'
     runs-on: ubuntu-latest
     permissions:
       contents: write
