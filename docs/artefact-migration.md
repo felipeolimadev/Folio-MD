@@ -22,3 +22,5 @@ OverlayMaterial profile, light and dark, menu/sheet/dialog wash at 82%, 24 dp bl
 Transparent GlassTextField containers inside both search bars. Starter downloads now run regardless of OAuth configuration, persist successful URLs, retry failures on future entries and preserve user deletions. Existing capture/deduplication/sync pipeline retained; instrumentation regression test added but not run.
 
 Folio shape update: article cards, continue-reading card, settings cards, upper toolbar and filter/sort buttons now share 16% short-side corner size rather than a fixed 18 dp. Menus/sheets retain their 18 dp token. Native selection lens at rest 0.40, translucent wash 35%, extra frost 20 dp. Product glass defaults: refraction 100%, readability 12%, directional highlight 25%, adaptive outline disabled, reduce-transparency fallback retained. Navigation glass tuning UI removed. Library pin 0.1.0-artefact.5.
+
+Contour picker: native directional, ambient, plain and no-highlight profiles; saved in nous_preferences/glass_contour and propagated to GlassStyle, native preview, cards, bars and overlay materials. Fixed refraction and readability remain unchanged.

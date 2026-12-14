@@ -116,7 +116,7 @@ class ShareOverlayActivity : ComponentActivity() {
                 "light" -> false
                 else -> isSystemInDarkTheme()
             }
-            FolioTheme(darkTheme = dark) {
+            FolioTheme(darkTheme = dark, glass = FolioGlassStyle.copy(contour = readFolioContour(this@ShareOverlayActivity))) {
                 val reduceTransparency = getSharedPreferences("nous_preferences", MODE_PRIVATE)
                     .getBoolean("glass_reduce_transparency", false)
                 val state by captureModel.state.collectAsState()

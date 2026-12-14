@@ -309,6 +309,7 @@ class MainActivity : ComponentActivity() {
             var themeChoice by rememberSaveable {
                 mutableStateOf(AppThemeChoice.from(getSharedPreferences("nous_preferences", MODE_PRIVATE).getString("theme", "system")))
             }
+            var contour by remember { mutableStateOf(readFolioContour(this@MainActivity)) }
             val glassRefractionPercent = FolioRefractionPercent
             val glassReadabilityPercent = FolioReadabilityPercent
             var readerUseSerif by rememberSaveable {
@@ -374,7 +375,7 @@ class MainActivity : ComponentActivity() {
                     darkTheme = useDarkTheme,
                     reduceTransparency = reduceTransparency,
                     reduceMotion = reduceMotion,
-                    glass = FolioGlassStyle,
+                    glass = FolioGlassStyle.copy(contour = contour),
                 ) {
                     val repository = (application as ReaderApplication).articleRepository
                     com.felipeserver.nous_readitlater.sync.GoogleFirstLaunchOnboarding(repository) {
@@ -396,6 +397,10 @@ class MainActivity : ComponentActivity() {
                             onReduceTransparencyChange = { enabled ->
                                 reduceTransparency = enabled
                                 getSharedPreferences("nous_preferences", MODE_PRIVATE).edit().putBoolean("glass_reduce_transparency", enabled).apply()
+                            },
+                            onContourChange = { chosen ->
+                                contour = chosen
+                                getSharedPreferences("nous_preferences", MODE_PRIVATE).edit().putString("glass_contour", chosen.name).apply()
                             },
                             onReaderTypographyChange = { useSerif, fontSize, lineSpacing ->
                                 val clampedFont = fontSize.coerceIn(14, 22)
@@ -459,6 +464,7 @@ private fun ReaderApp(
     reduceTransparency: Boolean,
     onThemeChoice: (AppThemeChoice) -> Unit,
     onReduceTransparencyChange: (Boolean) -> Unit,
+    onContourChange: (GlassContour) -> Unit,
     onReaderTypographyChange: (Boolean, Int, ReaderLineSpacing) -> Unit,
     onShareConsumed: (String) -> Unit,
 ) {
@@ -947,6 +953,7 @@ private fun ReaderApp(
                     onThemeChoice = onThemeChoice,
                     reduceTransparency = reduceTransparency,
                     onReduceTransparencyChange = onReduceTransparencyChange,
+                    onContourChange = onContourChange,
                     statusBarInset = topInset,
                     syncRepository = repository,
                 )
@@ -2551,7 +2558,7 @@ private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: M
         modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
             .semantics { contentDescription = "Abrir artigo ${article.title}" }.pressable(onClick),
         shape = FolioCardShape,
-        wash = FolioPalette.Surface, blur = 0.dp, styleOverride = GlassStyle.Lite.copy(tint = 1f, highlight = 0.25f, edgeStrength = 0f),
+        wash = FolioPalette.Surface, blur = 0.dp, styleOverride = GlassStyle.Lite.copy(tint = 1f, highlight = 0.25f, edgeStrength = 0f, contour = LocalFolioContour.current),
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(
@@ -2681,7 +2688,7 @@ internal fun FloatingGlassContainer(
     FolioGlassSurface(
         modifier = modifier,
         optical = optical,
-        style = FolioGlassStyle,
+        style = FolioGlassStyle.copy(contour = LocalFolioContour.current),
         shape = shape as? RoundedCornerShape ?: RoundedCornerShape(50),
     ) {
         Box(Modifier.fillMaxSize().clip(shape).then(border?.let { Modifier.border(it, shape) } ?: Modifier),
@@ -3507,6 +3514,7 @@ private fun SettingsScreen(
     onReduceTransparencyChange: (Boolean) -> Unit,
     statusBarInset: Dp,
     syncRepository: ArticleRepository? = null,
+    onContourChange: (GlassContour) -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -3602,6 +3610,9 @@ private fun SettingsScreen(
                     accent = FolioPalette.Olive)
             }
         }
+
+
+        FolioContourPicker(LocalFolioContour.current, onContourChange, reduceTransparency)
 
     }
 }

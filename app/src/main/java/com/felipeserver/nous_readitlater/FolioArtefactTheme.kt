@@ -52,6 +52,14 @@ internal val FolioGlassStyle = GlassStyle(
     highlight = 0.25f, edgeStrength = 0f,
 )
 
+internal fun readFolioContour(context: android.content.Context): GlassContour =
+    runCatching {
+        GlassContour.valueOf(context.getSharedPreferences("nous_preferences", android.content.Context.MODE_PRIVATE)
+            .getString("glass_contour", GlassContour.Directional.name) ?: GlassContour.Directional.name)
+    }.getOrDefault(GlassContour.Directional)
+
+internal val LocalFolioContour = staticCompositionLocalOf { GlassContour.Directional }
+
 internal val LocalReduceMotion = staticCompositionLocalOf { false }
 internal val LocalReduceTransparency = staticCompositionLocalOf { false }
 
@@ -110,6 +118,7 @@ internal fun FolioTheme(darkTheme: Boolean, reduceTransparency: Boolean = false,
         )
         CompositionLocalProvider(
             LocalOverlayMaterial provides overlays,
+            LocalFolioContour provides glass.contour,
             LocalFolioTokens provides p, LocalClearColors provides palette, LocalPdfColors provides pdf,
             LocalReduceTransparency provides reduceTransparency, LocalReduceMotion provides reduceMotion,
         ) {
