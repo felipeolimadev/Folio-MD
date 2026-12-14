@@ -3785,15 +3785,15 @@ private fun SettingsScreen(
         }
 
         FolioSettingsCard {
-            com.nous.designsystem.ui.desk.ToggleRow(
-                icon = Icons.Outlined.Check,
-                accent = Candy.Sky,
-                label = "Reduzir transparência",
-                body = "Deixa o vidro opaco, sem desfoque nem refração do fundo.",
-                checked = reduceTransparency,
-                first = true,
-                onChange = onReduceTransparencyChange,
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Reduzir transparência", style = MaterialTheme.typography.titleMedium, color = FolioPalette.Ink)
+                    Text("Deixa o vidro opaco, sem desfoque nem refração do fundo.", style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
+                }
+                GlassToggle(reduceTransparency, onReduceTransparencyChange,
+                    modifier = Modifier.semantics { contentDescription = "Reduzir transparência do vidro" },
+                    accent = FolioPalette.Olive)
+            }
         }
 
         FolioSettingsCard {
@@ -3852,6 +3852,7 @@ private fun SettingsScreen(
                     value = refractionPercent.toFloat(),
                     onChange = { onHazeSettingsChange(it.roundToInt(), readabilityPercent) },
                     range = 0f..100f,
+                    accent = FolioPalette.Olive,
                 )
                 Text(
                     text = "Controla a curvatura óptica nas bordas (0% desativa a lente).",
@@ -3868,6 +3869,7 @@ private fun SettingsScreen(
                     value = readabilityPercent.toFloat(),
                     onChange = { onHazeSettingsChange(refractionPercent, it.roundToInt()) },
                     range = 0f..100f,
+                    accent = FolioPalette.Olive,
                 )
                 Text(
                     text = "Aumenta o desfoque (frost) e a opacidade para manter ícones e textos nítidos.",

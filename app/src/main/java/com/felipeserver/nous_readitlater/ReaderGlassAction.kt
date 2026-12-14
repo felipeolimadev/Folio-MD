@@ -41,8 +41,8 @@ internal fun ReaderGlassAction(
     GlassCircle(
         onClick = onClick,
         size = 48.dp,
-        tint = if (active) Candy.Sky else Color.Unspecified,
+        tint = if (active) FolioPalette.Olive else Color.Unspecified,
         label = label,
-        surface = if (useRealGlass) Color.Unspecified else clear.solidPanel,
+        surface = if (useRealGlass) Color.Unspecified else FolioPalette.Surface,
     ) { content() }
 }

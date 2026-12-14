@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import com.nous.designsystem.ui.LocalPdfColors
+import com.nous.designsystem.ui.pdfColors
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -18,21 +21,21 @@ import com.nous.designsystem.ui.ThemeChoice
 import com.nous.designsystem.ui.glass.*
 import com.nous.designsystem.ui.theme.*
 
-/** Folio's semantic roles resolved exclusively from the experimental library. */
+/** Original Folio semantic roles; shared Artefact optics and motion are unchanged. */
 internal object FolioPalette {
-    val Canvas: Color @Composable get() = clear.canvas
-    val Surface: Color @Composable get() = clear.solidPanel
-    val Ink: Color @Composable get() = clear.ink
-    val Secondary: Color @Composable get() = clear.inkSoft
-    val Tertiary: Color @Composable get() = clear.inkSoft
-    val Border: Color @Composable get() = clear.line
-    val Olive: Color @Composable get() = Candy.Sky
-    val OliveSoft: Color @Composable get() = clear.tone(Tone.Sky).bottom
-    val Clay: Color @Composable get() = Candy.Tomato
-    val Muted: Color @Composable get() = clear.glass
-    val Offline: Color @Composable get() = Candy.Grape
-    val OfflineSoft: Color @Composable get() = clear.tone(Tone.Lavender).bottom
-    val GlassVeilDense: Color @Composable get() = clear.frost
+    val Canvas: Color @Composable get() = LocalFolioTokens.current.canvas
+    val Surface: Color @Composable get() = LocalFolioTokens.current.surface
+    val Muted: Color @Composable get() = LocalFolioTokens.current.muted
+    val Ink: Color @Composable get() = LocalFolioTokens.current.ink
+    val Secondary: Color @Composable get() = LocalFolioTokens.current.secondary
+    val Tertiary: Color @Composable get() = LocalFolioTokens.current.tertiary
+    val Olive: Color @Composable get() = LocalFolioTokens.current.olive
+    val OliveSoft: Color @Composable get() = LocalFolioTokens.current.oliveSoft
+    val Clay: Color @Composable get() = LocalFolioTokens.current.clay
+    val Border: Color @Composable get() = LocalFolioTokens.current.border
+    val Offline: Color @Composable get() = LocalFolioTokens.current.offline
+    val OfflineSoft: Color @Composable get() = LocalFolioTokens.current.offlineSoft
+    val GlassVeilDense: Color @Composable get() = LocalFolioTokens.current.glassVeilDense
 }
 internal val LocalReduceMotion = staticCompositionLocalOf { false }
 internal val LocalReduceTransparency = staticCompositionLocalOf { false }
@@ -48,7 +51,47 @@ internal fun FolioTheme(darkTheme: Boolean, reduceTransparency: Boolean = false,
             GlassSettings.updateReduceTransparency(context, reduceTransparency)
             MotionSettings.update(context, if (reduceMotion) MotionStyle.Calm.copy(press = 0f, stretch = 0f, bloom = 0f) else MotionStyle.Default)
         }
-        CompositionLocalProvider(LocalReduceTransparency provides reduceTransparency, LocalReduceMotion provides reduceMotion) { content() }
+        val p = if (darkTheme) FolioDarkTokens else FolioLightTokens
+        val other = if (darkTheme) FolioLightTokens else FolioDarkTokens
+        val onPrimary = if (darkTheme) FolioLightTokens.ink else p.surface
+        val original = clear
+        val palette = original.copy(
+            wall = listOf(p.canvas, p.canvas, p.canvas),
+            blooms = original.blooms.map { p.canvas to 0f },
+            hero = p.ink, heroGlow = p.glassShadow,
+            ink = p.ink, inkSoft = p.secondary, inkFaint = p.tertiary,
+            line = p.border, glass = p.glassVeil, rim = p.glassHighlightTop,
+            frost = p.glassVeilDense, desk = p.canvas, capsule = p.glassVeil,
+            tones = original.tones.mapValues { (_, _) -> CardTone(p.surface, p.muted, p.ink, p.olive) },
+        )
+        val pdf = pdfColors.copy(
+            surface = p.surface, surfaceRaised = p.muted, pressed = p.oliveSoft,
+            desk = p.canvas, pageEdge = p.border, text = p.ink, textSecondary = p.secondary,
+            textTertiary = p.tertiary, icon = p.ink, divider = p.border, handle = p.tertiary,
+            accent = p.olive, onAccent = onPrimary, button = p.olive, red = p.clay,
+            scrim = p.glassScrim, toast = p.surface, onToast = p.ink, label = p.ink,
+            cornerMark = p.tertiary, toolAccent = p.olive, navigatorText = p.ink,
+            replyBorder = p.border, home = p.canvas, pageCard = p.surface,
+            menu = p.surface, navBand = p.surface, switchOff = p.muted, switchOn = p.olive,
+        )
+        val scheme = MaterialTheme.colorScheme.copy(
+            primary = p.olive, onPrimary = onPrimary, primaryContainer = p.oliveSoft, onPrimaryContainer = p.ink,
+            secondary = p.clay, onSecondary = onPrimary, secondaryContainer = p.muted, onSecondaryContainer = p.ink,
+            tertiary = p.offline, onTertiary = onPrimary, tertiaryContainer = p.offlineSoft, onTertiaryContainer = p.ink,
+            background = p.canvas, onBackground = p.ink, surface = p.surface, onSurface = p.ink,
+            surfaceVariant = p.muted, onSurfaceVariant = p.secondary, outline = p.border, outlineVariant = p.border,
+            surfaceTint = p.olive, surfaceContainerLowest = p.canvas, surfaceContainerLow = p.surface,
+            surfaceContainer = p.surface, surfaceContainerHigh = p.muted, surfaceContainerHighest = p.muted,
+            surfaceBright = p.surface, surfaceDim = p.canvas,
+            inverseSurface = other.surface, inverseOnSurface = other.ink, inversePrimary = other.olive,
+            error = p.error, onError = onPrimary, errorContainer = p.errorSoft, onErrorContainer = p.error,
+        )
+        CompositionLocalProvider(
+            LocalFolioTokens provides p, LocalClearColors provides palette, LocalPdfColors provides pdf,
+            LocalReduceTransparency provides reduceTransparency, LocalReduceMotion provides reduceMotion,
+        ) {
+            MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) { content() }
+        }
     }
 }
 
@@ -56,7 +99,7 @@ internal fun FolioTheme(darkTheme: Boolean, reduceTransparency: Boolean = false,
 @Composable
 internal fun FolioScene(modifier: Modifier = Modifier, background: @Composable BoxScope.() -> Unit, content: @Composable BoxScope.() -> Unit) {
     Box(modifier) {
-        GlassStage(wallpaper = { Aurora(AuroraMoods.Desk, Modifier.fillMaxSize()) },
+        GlassStage(wallpaper = { Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) },
             screens = background, chrome = content)
     }
 }
@@ -66,7 +109,7 @@ internal fun FolioGlassSurface(modifier: Modifier = Modifier, shape: Shape = Cap
     style: GlassStyle? = null, content: @Composable () -> Unit) {
     Box(modifier.then(if (optical && !LocalReduceTransparency.current)
         Modifier.glass(shape, wash = clear.glass, styleOverride = style)
-        else Modifier.clip(shape).background(clear.solidPanel)), contentAlignment = Alignment.Center) { content() }
+        else Modifier.clip(shape).background(FolioPalette.Surface)), contentAlignment = Alignment.Center) { content() }
 }
 
 @Composable
@@ -76,13 +119,14 @@ internal fun FolioSettingsCard(content: @Composable () -> Unit) {
 
 @Composable
 internal fun FolioChoice(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    GlassChip(onClick, modifier, height = 48.dp, fill = { if (selected) Candy.Sky.copy(alpha = 0.20f) else Color.Transparent }, contentPadding = PaddingValues(0.dp)) {
+    val selectedFill = FolioPalette.OliveSoft
+    GlassChip(onClick, modifier, height = 48.dp, fill = { if (selected) selectedFill else Color.Transparent }, contentPadding = PaddingValues(0.dp)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { content() }
     }
 }
 
 @Composable
 internal fun FolioPrimaryAction(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
-    if (enabled) GlassPill(onClick, modifier, tint = Candy.Sky) { content() }
+    if (enabled) GlassPill(onClick, modifier, tint = FolioPalette.Olive) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onPrimary) { content() } }
     else Box(modifier.glass(Capsule, wash = clear.frost).heightIn(min = 48.dp), contentAlignment = Alignment.Center) { content() }
 }
