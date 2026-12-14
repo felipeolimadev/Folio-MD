@@ -32,6 +32,9 @@ import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.model.rememberMarkdownState
 import androidx.compose.ui.text.font.FontFamily
+import com.nous.designsystem.ui.theme.FrauncesText
+import com.nous.designsystem.ui.theme.FrauncesDisplay
+import com.nous.designsystem.ui.theme.Outfit
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -191,38 +194,40 @@ internal fun MarkdownArticle(
     }
     val colorScheme = MaterialTheme.colorScheme
     val codeSurface = colorScheme.surfaceVariant
-    val activeFontFamily = if (useSerif) FontFamily.Serif else FontFamily.SansSerif
+    val activeFontFamily = if (useSerif) FrauncesText else Outfit
+    val headingFontFamily = if (useSerif) FrauncesDisplay else Outfit
     val clampedFontSize = fontSizeSp.coerceIn(14, 22)
     val computedLineHeight = (clampedFontSize * lineSpacing.multiplier).sp
     val bodyTypography = MaterialTheme.typography.bodyLarge.copy(
         fontFamily = activeFontFamily,
+        fontWeight = FontWeight.Normal,
         fontSize = clampedFontSize.sp,
         lineHeight = computedLineHeight,
         color = colorScheme.onSurface,
     )
     val headingOneTypography = MaterialTheme.typography.headlineLarge.copy(
-        fontFamily = activeFontFamily,
+        fontFamily = headingFontFamily,
         fontSize = (clampedFontSize + 9).sp,
         lineHeight = ((clampedFontSize + 9) * 1.28f).sp,
         fontWeight = FontWeight.SemiBold,
         color = colorScheme.onSurface,
     )
     val headingTwoTypography = MaterialTheme.typography.titleLarge.copy(
-        fontFamily = activeFontFamily,
+        fontFamily = headingFontFamily,
         fontSize = (clampedFontSize + 5).sp,
         lineHeight = ((clampedFontSize + 5) * 1.32f).sp,
         fontWeight = FontWeight.SemiBold,
         color = colorScheme.onSurface,
     )
     val headingThreeTypography = MaterialTheme.typography.titleMedium.copy(
-        fontFamily = activeFontFamily,
+        fontFamily = headingFontFamily,
         fontSize = (clampedFontSize + 2).sp,
         lineHeight = ((clampedFontSize + 2) * 1.36f).sp,
         fontWeight = FontWeight.SemiBold,
         color = colorScheme.onSurface,
     )
     val headingFourTypography = MaterialTheme.typography.titleSmall.copy(
-        fontFamily = activeFontFamily,
+        fontFamily = headingFontFamily,
         fontSize = (clampedFontSize + 1).sp,
         lineHeight = ((clampedFontSize + 1) * 1.36f).sp,
         color = colorScheme.onSurface,
@@ -376,8 +381,10 @@ internal fun MarkdownArticle(
                     val mikepenzTypography = MaterialTheme.typography.copy(
                         bodyLarge = bodyTypography,
                         bodyMedium = bodyTypography,
+                        bodySmall = bodyTypography,
                         headlineLarge = headingOneTypography,
                         headlineMedium = headingTwoTypography,
+                        headlineSmall = headingThreeTypography,
                         titleLarge = headingTwoTypography,
                         titleMedium = headingThreeTypography,
                         titleSmall = headingFourTypography,

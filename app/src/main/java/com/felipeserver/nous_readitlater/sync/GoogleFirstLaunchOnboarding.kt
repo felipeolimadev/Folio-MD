@@ -48,7 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontFamily
+import com.nous.designsystem.ui.theme.FrauncesDisplay
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.exceptions.GetCredentialCancellationException
@@ -209,8 +209,8 @@ private fun GoogleFirstLaunchScreen(
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("Folio", fontFamily = FontFamily.Serif, fontSize = 54.sp, lineHeight = 58.sp, letterSpacing = (-2).sp, fontWeight = FontWeight.Medium, color = FolioPalette.Ink)
-            Text("by NOUS · Salve agora. Leia depois.", style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif, color = FolioPalette.Ink)
+            Text("Folio", fontFamily = FrauncesDisplay, fontSize = 54.sp, lineHeight = 58.sp, letterSpacing = (-2).sp, fontWeight = FontWeight.Medium, color = FolioPalette.Ink)
+            Text("by NOUS · Salve agora. Leia depois.", style = MaterialTheme.typography.headlineSmall, color = FolioPalette.Ink)
             Spacer(Modifier.height(20.dp))
             ReadingStillLife()
             Spacer(Modifier.height(21.dp))

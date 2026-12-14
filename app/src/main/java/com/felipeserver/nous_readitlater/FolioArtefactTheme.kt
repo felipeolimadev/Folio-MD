@@ -81,7 +81,7 @@ internal fun FolioTheme(darkTheme: Boolean, reduceTransparency: Boolean = false,
     performance: GlassPerformanceProfile = GlassPerformanceProfile.Adaptive,
     performanceWindow: android.view.Window? = null, content: @Composable () -> Unit) {
     val context = LocalContext.current.applicationContext
-    NousTheme(if (darkTheme) ThemeChoice.Dark else ThemeChoice.Light) {
+    NousTheme(if (darkTheme) ThemeChoice.Dark else ThemeChoice.Light, systemFontOverride = false) {
         LaunchedEffect(context, glass, reduceTransparency, reduceMotion) {
             GlassSettings.update(context, glass)
             GlassSettings.updateReduceTransparency(context, reduceTransparency)

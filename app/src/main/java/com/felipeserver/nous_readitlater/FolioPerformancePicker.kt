@@ -11,7 +11,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.nous.designsystem.ui.glass.GlassPerformanceProfile
 import com.nous.designsystem.ui.glass.GlassTick
@@ -26,7 +25,7 @@ private val performanceOptions = listOf(
 @Composable
 internal fun FolioPerformancePicker(selected: GlassPerformanceProfile, onSelect: (GlassPerformanceProfile) -> Unit, reduceTransparency: Boolean) {
     FolioSettingsCard {
-        Text("Desempenho do vidro", style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif), color = FolioPalette.Ink)
+        Text("Desempenho do vidro", style = MaterialTheme.typography.titleLarge, color = FolioPalette.Ink)
         Text("Escolha como o vidro usa o orçamento de renderização.", style = MaterialTheme.typography.bodyMedium,
             color = FolioPalette.Secondary, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
         Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {

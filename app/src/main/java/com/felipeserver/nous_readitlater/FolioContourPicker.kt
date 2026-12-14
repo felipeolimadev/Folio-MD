@@ -10,7 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.nous.designsystem.ui.glass.GlassCard
 import com.nous.designsystem.ui.glass.GlassContour
@@ -26,7 +25,7 @@ private val contourOptions = listOf(
 @Composable
 internal fun FolioContourPicker(selected: GlassContour, onSelect: (GlassContour) -> Unit, reduceTransparency: Boolean) {
     FolioSettingsCard {
-        Text("Contornos do vidro", style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif), color = FolioPalette.Ink)
+        Text("Contornos do vidro", style = MaterialTheme.typography.titleLarge, color = FolioPalette.Ink)
         Text("Escolha o acabamento das bordas.", style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary,
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
         Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

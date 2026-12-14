@@ -201,7 +201,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontFamily
+import com.nous.designsystem.ui.theme.FrauncesDisplay
+import com.nous.designsystem.ui.theme.FrauncesText
+import com.nous.designsystem.ui.theme.Outfit
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -1901,7 +1903,8 @@ private fun ArticleScreen(
                     Text(
                         text = article.title,
                         style = MaterialTheme.typography.headlineLarge.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = FrauncesDisplay,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 30.sp,
                             lineHeight = 37.sp,
                             letterSpacing = (-0.5).sp,
@@ -2087,7 +2090,7 @@ private fun ReaderTypographySheetContent(
         ) {
             Text(
                 text = "Tipografia da leitura",
-                style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
+                style = MaterialTheme.typography.titleLarge,
                 color = FolioPalette.Ink,
             )
             GlassTextAction("Redefinir", { onTypographyChange(true, 17, ReaderLineSpacing.Comfortable) }, accent = FolioPalette.Olive)
@@ -2095,8 +2098,8 @@ private fun ReaderTypographySheetContent(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(
-                Triple("Editorial (Serifa)", true, FontFamily.Serif),
-                Triple("Moderna (Sem serifa)", false, FontFamily.SansSerif),
+                Triple("Editorial (Fraunces)", true, FrauncesText),
+                Triple("Moderna (Outfit)", false, Outfit),
             ).forEach { (label, serifOption, family) ->
                 val selected = useSerif == serifOption
                 FolioChoice(
@@ -2208,7 +2211,7 @@ private fun MenuSectionLabel(label: String) {
 @Composable
 private fun BrandHeader(modifier: Modifier = Modifier, onSearch: (() -> Unit)? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Folio", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 23.sp, lineHeight = 30.sp, color = FolioPalette.Ink, letterSpacing = (-0.5).sp)
+        Text("Folio", fontFamily = FrauncesDisplay, fontWeight = FontWeight.Medium, fontSize = 23.sp, lineHeight = 30.sp, color = FolioPalette.Ink, letterSpacing = (-0.5).sp)
         Spacer(Modifier.weight(1f))
         if (onSearch != null) IconAction("Buscar artigos", ReaderIcon.Search, onSearch)
     }
@@ -2277,7 +2280,7 @@ private fun CompactGlassHeader(
                     Text(
                         "Folio",
                         modifier = if (showSyncAccent) Modifier.semantics { stateDescription = "Sincronizando com o Google Drive" } else Modifier,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = FrauncesDisplay,
                         fontWeight = FontWeight.Medium,
                         fontSize = wordmarkSize.sp,
                         color = FolioPalette.Ink.copy(alpha = wordmarkAlpha),
@@ -2510,7 +2513,8 @@ private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: M
                     Text(
                         text = article.title,
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = FrauncesDisplay,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 19.sp,
                             lineHeight = 25.sp,
                         ),
@@ -3483,7 +3487,7 @@ private fun SettingsScreen(
             Column {
                 Text(
                     text = "Aparência",
-                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
+                    style = MaterialTheme.typography.titleLarge,
                     color = FolioPalette.Ink,
                 )
                 Text(
@@ -3559,7 +3563,7 @@ private fun SettingsScreen(
 @Composable
 private fun EmptyState(title: String, message: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(vertical = 24.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif), color = FolioPalette.Ink)
+        Text(title, style = MaterialTheme.typography.titleLarge, color = FolioPalette.Ink)
         Text(message, style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(top = 6.dp))
     }
 }
