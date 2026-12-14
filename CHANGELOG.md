@@ -8,3 +8,4 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-artefact-001] [experiment/artefact-foundation] **Design:** Migração experimental dos componentes NOUS antigos para a fundação Artefact: novo tema, motor óptico Backdrop, menus ancorados, controles, sliders, cards e barras de vidro. Dependência Maven experimental fixa e build separado, preservando identidade e assinatura do Folio.
 - [folio-artefact-002] [experiment/artefact-foundation] **Correções:** Fallback opaco composto com a cor pública do novo tema, sem depender de API interna da biblioteca.
 - [folio-artefact-003] [experiment/artefact-foundation] **Correções:** Preservado o escopo BoxScope nas camadas do GlassStage, permitindo alinhamento da barra flutuante na prévia.
+- [folio-artefact-004] [experiment/artefact-foundation] **Correções:** Removida a resolução automática Foojay na branch experimental; o workflow instala o JDK 25 exigido pela configuração do daemon Gradle.
