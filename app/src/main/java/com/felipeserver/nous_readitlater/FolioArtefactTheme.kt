@@ -90,7 +90,15 @@ internal fun FolioTheme(darkTheme: Boolean, reduceTransparency: Boolean = false,
             inverseSurface = other.surface, inverseOnSurface = other.ink, inversePrimary = other.olive,
             error = p.error, onError = onPrimary, errorContainer = p.errorSoft, onErrorContainer = p.error,
         )
+        val overlays = OverlayMaterial(
+            wash = (if (darkTheme) Color(0xFF30362C) else p.surface).copy(alpha = 0.82f),
+            ink = p.ink, accent = p.olive, selected = p.oliveSoft,
+            edge = (if (darkTheme) Color(0xFF626D55) else p.border).copy(alpha = 0.85f),
+            radius = FolioCardCornerRadius, blur = 24.dp, highlight = 0.45f,
+            destructive = p.clay,
+        )
         CompositionLocalProvider(
+            LocalOverlayMaterial provides overlays,
             LocalFolioTokens provides p, LocalClearColors provides palette, LocalPdfColors provides pdf,
             LocalReduceTransparency provides reduceTransparency, LocalReduceMotion provides reduceMotion,
         ) {

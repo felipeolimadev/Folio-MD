@@ -16,3 +16,5 @@ Only `experiment/artefact-foundation` consumes `com.nous:designsystem:0.1.0-arte
 Validation: compile/sign APK, then review light/dark, compact dock, drag selection, search/IME/clear/close, swipe undo, sheet dismissal, capture and sync on device.
 
 Upper chrome, filter and sort pills use FolioCardShape (18.dp circular corner radius), the same shape as article cards. GlassPill receives shape directly; the engine, not an outer clip, renders the contour. Bottom navigation and standalone search keep their native capsule/circle.
+
+Pending next build: OverlayMaterial profile, light and dark, menu/sheet/dialog wash at 82%, 24 dp blur, 18 dp radius, subtle rim, semantic selected row colors. Requires immutable experimental NOUS package 0.1.0-artefact.4 (not yet published). Update lock with verified publication run before compiling. Owner requested no compilation until remaining feedback is collected.

@@ -1548,7 +1548,7 @@ private fun LibraryScreen(
                     }
                     if (filterMenuExpanded && filterAnchor != Rect.Zero) GlassMenu(filterAnchor, { filterMenuExpanded = false },
                         ReadingFilter.entries.mapIndexed { index, option ->
-                            GlassMenuItem("${option.label} · ${chipCounts[index]}", if (filter == option) Icons.Outlined.Check else null) { onFilter(option); filterMenuExpanded = false }
+                            GlassMenuItem("${option.label} · ${chipCounts[index]}", if (filter == option) Icons.Outlined.Check else null, selected = filter == option) { onFilter(option); filterMenuExpanded = false }
                         })
                 }
                 Box(Modifier.onGloballyPositioned { sortAnchor = it.boundsInWindow() }) {
@@ -1583,7 +1583,7 @@ private fun LibraryScreen(
                     }
                     if (sortMenuExpanded && sortAnchor != Rect.Zero) GlassMenu(sortAnchor, { sortMenuExpanded = false },
                         ArticleSort.entries.map { option ->
-                            GlassMenuItem(option.label, if (sort == option) Icons.Outlined.Check else null) { onSort(option); sortMenuExpanded = false }
+                            GlassMenuItem(option.label, if (sort == option) Icons.Outlined.Check else null, selected = sort == option) { onSort(option); sortMenuExpanded = false }
                         })
                 }
             }
@@ -2102,7 +2102,7 @@ private fun ReaderTopActions(
                         }
                     }
                     MarkdownRenderer.entries.forEach { renderer ->
-                        add(GlassMenuItem(renderer.label, if (renderer.storedValue == selectedMarkdownRenderer) Icons.Outlined.Check else null, section = "RENDERIZAÇÃO") {
+                        add(GlassMenuItem(renderer.label, if (renderer.storedValue == selectedMarkdownRenderer) Icons.Outlined.Check else null, section = "RENDERIZAÇÃO", selected = renderer.storedValue == selectedMarkdownRenderer) {
                             onSelectMarkdownRenderer(renderer); onDismissMenu()
                         })
                     }
