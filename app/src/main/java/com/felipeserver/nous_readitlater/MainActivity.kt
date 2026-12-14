@@ -309,20 +309,8 @@ class MainActivity : ComponentActivity() {
             var themeChoice by rememberSaveable {
                 mutableStateOf(AppThemeChoice.from(getSharedPreferences("nous_preferences", MODE_PRIVATE).getString("theme", "system")))
             }
-            var glassRefractionPercent by rememberSaveable {
-                mutableStateOf(
-                    getSharedPreferences("nous_preferences", MODE_PRIVATE)
-                        .getInt("glasmio_refraction_percent", 35)
-                        .coerceIn(0, 100),
-                )
-            }
-            var glassReadabilityPercent by rememberSaveable {
-                mutableStateOf(
-                    getSharedPreferences("nous_preferences", MODE_PRIVATE)
-                        .getInt("glasmio_readability_percent", 72)
-                        .coerceIn(0, 100),
-                )
-            }
+            val glassRefractionPercent = FolioRefractionPercent
+            val glassReadabilityPercent = FolioReadabilityPercent
             var readerUseSerif by rememberSaveable {
                 mutableStateOf(
                     getSharedPreferences("nous_preferences", MODE_PRIVATE)
@@ -386,13 +374,7 @@ class MainActivity : ComponentActivity() {
                     darkTheme = useDarkTheme,
                     reduceTransparency = reduceTransparency,
                     reduceMotion = reduceMotion,
-                    glass = GlassStyle(
-                        blur = 0.3f + 2.1f * glassReadabilityPercent / 100f,
-                        refractionAmount = 1.6f * glassRefractionPercent / 100f,
-                        refractionHeight = if (glassRefractionPercent == 0) 0f else 1.5f,
-                        depthEffect = true,
-                        chromaticAberration = true,
-                    ),
+                    glass = FolioGlassStyle,
                 ) {
                     val repository = (application as ReaderApplication).articleRepository
                     com.felipeserver.nous_readitlater.sync.GoogleFirstLaunchOnboarding(repository) {
@@ -414,17 +396,6 @@ class MainActivity : ComponentActivity() {
                             onReduceTransparencyChange = { enabled ->
                                 reduceTransparency = enabled
                                 getSharedPreferences("nous_preferences", MODE_PRIVATE).edit().putBoolean("glass_reduce_transparency", enabled).apply()
-                            },
-                            onHazeSettingsChange = { refraction, readability ->
-                                val clampedRefraction = refraction.coerceIn(0, 100)
-                                val clampedReadability = readability.coerceIn(0, 100)
-                                glassRefractionPercent = clampedRefraction
-                                glassReadabilityPercent = clampedReadability
-                                getSharedPreferences("nous_preferences", MODE_PRIVATE)
-                                    .edit()
-                                    .putInt("glasmio_refraction_percent", clampedRefraction)
-                                    .putInt("glasmio_readability_percent", clampedReadability)
-                                    .apply()
                             },
                             onReaderTypographyChange = { useSerif, fontSize, lineSpacing ->
                                 val clampedFont = fontSize.coerceIn(14, 22)
@@ -488,7 +459,6 @@ private fun ReaderApp(
     reduceTransparency: Boolean,
     onThemeChoice: (AppThemeChoice) -> Unit,
     onReduceTransparencyChange: (Boolean) -> Unit,
-    onHazeSettingsChange: (Int, Int) -> Unit,
     onReaderTypographyChange: (Boolean, Int, ReaderLineSpacing) -> Unit,
     onShareConsumed: (String) -> Unit,
 ) {
@@ -977,9 +947,6 @@ private fun ReaderApp(
                     onThemeChoice = onThemeChoice,
                     reduceTransparency = reduceTransparency,
                     onReduceTransparencyChange = onReduceTransparencyChange,
-                    refractionPercent = glassRefractionPercent,
-                    readabilityPercent = glassReadabilityPercent,
-                    onHazeSettingsChange = onHazeSettingsChange,
                     statusBarInset = topInset,
                     syncRepository = repository,
                 )
@@ -2584,7 +2551,7 @@ private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: M
         modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
             .semantics { contentDescription = "Abrir artigo ${article.title}" }.pressable(onClick),
         shape = FolioCardShape,
-        wash = FolioPalette.Surface, blur = 0.dp, styleOverride = GlassStyle.Lite.copy(tint = 1f),
+        wash = FolioPalette.Surface, blur = 0.dp, styleOverride = GlassStyle.Lite.copy(tint = 1f, highlight = 0.25f, edgeStrength = 0f),
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(
@@ -2714,7 +2681,7 @@ internal fun FloatingGlassContainer(
     FolioGlassSurface(
         modifier = modifier,
         optical = optical,
-        style = GlassStyle.Crystal.copy(blur = 0.3f + 2.1f * readabilityPercent / 100f, refractionAmount = 1.6f * refractionPercent / 100f, refractionHeight = if (refractionPercent == 0) 0f else 1.5f),
+        style = FolioGlassStyle,
         shape = shape as? RoundedCornerShape ?: RoundedCornerShape(50),
     ) {
         Box(Modifier.fillMaxSize().clip(shape).then(border?.let { Modifier.border(it, shape) } ?: Modifier),
@@ -3152,9 +3119,9 @@ private fun ReaderTypographyOptionsPreview() {
     }
 }
 
-@Preview(showBackground = true, widthDp = 412, name = "Ajustes com controle Haze")
+@Preview(showBackground = true, widthDp = 412, name = "Ajustes de aparência")
 @Composable
-private fun SettingsHazePreview() {
+private fun SettingsAppearancePreview() {
     FolioTheme(darkTheme = true) {
         SettingsScreen(
             themeChoice = AppThemeChoice.System,
@@ -3162,9 +3129,6 @@ private fun SettingsHazePreview() {
             onThemeChoice = {},
             reduceTransparency = false,
             onReduceTransparencyChange = {},
-            refractionPercent = 35,
-            readabilityPercent = 72,
-            onHazeSettingsChange = { _, _ -> },
             statusBarInset = 12.dp,
         )
     }
@@ -3180,9 +3144,6 @@ private fun SettingsReduceTransparencyLightPreview() {
             onThemeChoice = {},
             reduceTransparency = true,
             onReduceTransparencyChange = {},
-            refractionPercent = 35,
-            readabilityPercent = 72,
-            onHazeSettingsChange = { _, _ -> },
             statusBarInset = 12.dp,
         )
     }
@@ -3198,9 +3159,6 @@ private fun SettingsReduceTransparencyDarkPreview() {
             onThemeChoice = {},
             reduceTransparency = true,
             onReduceTransparencyChange = {},
-            refractionPercent = 35,
-            readabilityPercent = 72,
-            onHazeSettingsChange = { _, _ -> },
             statusBarInset = 12.dp,
         )
     }
@@ -3547,9 +3505,6 @@ private fun SettingsScreen(
     onThemeChoice: (AppThemeChoice) -> Unit,
     reduceTransparency: Boolean,
     onReduceTransparencyChange: (Boolean) -> Unit,
-    refractionPercent: Int,
-    readabilityPercent: Int,
-    onHazeSettingsChange: (Int, Int) -> Unit,
     statusBarInset: Dp,
     syncRepository: ArticleRepository? = null,
 ) {
@@ -3648,161 +3603,6 @@ private fun SettingsScreen(
             }
         }
 
-        FolioSettingsCard {
-            Column {
-                Text(
-                    text = "Vidro da navegação",
-                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
-                    color = FolioPalette.Ink,
-                )
-                Text(
-                    text = "Ajuste a refração e a legibilidade do vidro sobre os cards.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = FolioPalette.Secondary,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
-                )
-
-                val presets = listOf(
-                    Triple("Sutil", 12, 90),
-                    Triple("Equilibrado", 35, 72),
-                    Triple("Intenso", 85, 20),
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    presets.forEach { (presetLabel, presetRefraction, presetReadability) ->
-                        val isPresetActive = kotlin.math.abs(refractionPercent - presetRefraction) <= 3 &&
-                            kotlin.math.abs(readabilityPercent - presetReadability) <= 3
-                        FolioChoice(
-                            selected = isPresetActive,
-                            onClick = { onHazeSettingsChange(presetRefraction, presetReadability) },
-                            modifier = Modifier.weight(1f).heightIn(min = 40.dp),
-
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = presetLabel,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = if (isPresetActive) FontWeight.SemiBold else FontWeight.Medium,
-                                    ),
-                                    color = if (isPresetActive) FolioPalette.Ink else FolioPalette.Secondary,
-                                    maxLines = 1,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Refração do vidro", style = MaterialTheme.typography.titleSmall, color = FolioPalette.Ink)
-                    Text("$refractionPercent%", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Olive)
-                }
-                GlassSlider(
-                    value = refractionPercent.toFloat(),
-                    onChange = { onHazeSettingsChange(it.roundToInt(), readabilityPercent) },
-                    range = 0f..100f,
-                    accent = FolioPalette.Olive,
-                )
-                Text(
-                    text = "Controla a curvatura óptica nas bordas (0% desativa a lente).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = FolioPalette.Tertiary,
-                )
-
-                Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Legibilidade e fosqueamento", style = MaterialTheme.typography.titleSmall, color = FolioPalette.Ink)
-                    Text("$readabilityPercent%", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Olive)
-                }
-                GlassSlider(
-                    value = readabilityPercent.toFloat(),
-                    onChange = { onHazeSettingsChange(refractionPercent, it.roundToInt()) },
-                    range = 0f..100f,
-                    accent = FolioPalette.Olive,
-                )
-                Text(
-                    text = "Aumenta o desfoque (frost) e a opacidade para manter ícones e textos nítidos.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = FolioPalette.Tertiary,
-                )
-
-                Spacer(Modifier.height(16.dp))
-                HazeLivePreviewCard(refractionPercent, readabilityPercent)
-            }
-        }
-    }
-}
-
-@Composable
-private fun HazeLivePreviewCard(
-    refractionPercent: Int,
-    readabilityPercent: Int,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("Pré-visualização ao vivo", style = MaterialTheme.typography.titleSmall, color = FolioPalette.Ink)
-            Text("Refração $refractionPercent% · Legib. $readabilityPercent%", style = MaterialTheme.typography.labelSmall, color = FolioPalette.Secondary)
-        }
-        FolioScene(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(216.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(FolioPalette.Canvas)
-                .border(1.dp, FolioPalette.Border, RoundedCornerShape(18.dp)),
-            background = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 124.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "Solar storms, ice cores and nuns' teeth",
-                            fontFamily = FontFamily.Serif,
-                            fontSize = 15.sp,
-                            lineHeight = 20.sp,
-                            color = FolioPalette.Ink,
-                            maxLines = 2,
-                        )
-                        Text(
-                            text = "theguardian.com · Jacob Mikanowski · 24 min",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = FolioPalette.Secondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(FolioPalette.Clay),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("2024", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    }
-                }
-            },
-            content = {
-                ReaderFloatingToolbar(
-                    selected = ReaderScreen.Library,
-                    bottomInset = 0.dp,
-                    onSelect = {},
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            },
-        )
     }
 }
 

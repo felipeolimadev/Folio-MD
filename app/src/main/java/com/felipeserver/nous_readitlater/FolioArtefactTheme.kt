@@ -37,9 +37,20 @@ internal object FolioPalette {
     val OfflineSoft: Color @Composable get() = LocalFolioTokens.current.offlineSoft
     val GlassVeilDense: Color @Composable get() = LocalFolioTokens.current.glassVeilDense
 }
-/** Shared corner token for article cards and the upper chrome. Not a percentage of height. */
-internal val FolioCardCornerRadius = 18.dp
-internal val FolioCardShape = RoundedRectangle(FolioCardCornerRadius)
+/** Same relative curvature on different-sized rectangular surfaces.
+ * 16% of the short side (about 18 dp on a typical 112 dp article card).
+ */
+internal const val FolioCornerPercent = 16
+internal val FolioCardShape = RoundedCornerShape(percent = FolioCornerPercent)
+internal val FolioOverlayCornerRadius = 18.dp
+internal const val FolioRefractionPercent = 100
+internal const val FolioReadabilityPercent = 12
+internal val FolioGlassStyle = GlassStyle(
+    blur = 0.3f + 2.1f * FolioReadabilityPercent / 100f,
+    refractionAmount = 1.6f * FolioRefractionPercent / 100f,
+    refractionHeight = 1.5f, depthEffect = true, chromaticAberration = true,
+    highlight = 0.25f, edgeStrength = 0f,
+)
 
 internal val LocalReduceMotion = staticCompositionLocalOf { false }
 internal val LocalReduceTransparency = staticCompositionLocalOf { false }
@@ -47,7 +58,7 @@ internal val LocalReduceTransparency = staticCompositionLocalOf { false }
 /** Translate existing Folio preferences to the real Artefact engine, not to a legacy renderer. */
 @Composable
 internal fun FolioTheme(darkTheme: Boolean, reduceTransparency: Boolean = false, reduceMotion: Boolean = false,
-    glass: GlassStyle = GlassStyle.Crystal, content: @Composable () -> Unit) {
+    glass: GlassStyle = FolioGlassStyle, content: @Composable () -> Unit) {
     val context = LocalContext.current.applicationContext
     NousTheme(if (darkTheme) ThemeChoice.Dark else ThemeChoice.Light) {
         LaunchedEffect(context, glass, reduceTransparency, reduceMotion) {
@@ -93,8 +104,8 @@ internal fun FolioTheme(darkTheme: Boolean, reduceTransparency: Boolean = false,
         val overlays = OverlayMaterial(
             wash = (if (darkTheme) Color(0xFF30362C) else p.surface).copy(alpha = 0.82f),
             ink = p.ink, accent = p.olive, selected = p.oliveSoft,
-            edge = (if (darkTheme) Color(0xFF626D55) else p.border).copy(alpha = 0.85f),
-            radius = FolioCardCornerRadius, blur = 24.dp, highlight = 0.45f,
+            edge = (if (darkTheme) Color(0xFF626D55) else p.border).copy(alpha = 0.22f),
+            radius = FolioOverlayCornerRadius, blur = 24.dp, highlight = 0.25f,
             destructive = p.clay,
         )
         CompositionLocalProvider(
@@ -126,7 +137,7 @@ internal fun FolioGlassSurface(modifier: Modifier = Modifier, shape: Shape = Cap
 
 @Composable
 internal fun FolioSettingsCard(content: @Composable () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { content() } }
+    GlassCard(Modifier.fillMaxWidth(), shape = FolioCardShape) { Column(Modifier.padding(16.dp)) { content() } }
 }
 
 @Composable

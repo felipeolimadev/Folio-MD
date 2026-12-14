@@ -144,8 +144,9 @@ fun ReaderFloatingNavigationBar(
                     selected = selected, onSelect = { index -> items.getOrNull(index)?.let { onSelect(it.id) } },
                     modifier = Modifier.width((available - right).coerceAtLeast(0.dp)),
                     height = height,
-                    selectedSurface = selectedSurface, selectedInk = selectedInk,
-                    selectedTintAlpha = 0f, opaqueSelection = selectedSurface,
+                    selectedSurface = selectedSurface.copy(alpha = 0.35f), selectedInk = selectedInk,
+                    selectedTintAlpha = 0.06f, opaqueSelection = selectedSurface,
+                    selectedBlur = 20.dp, selectedRestingLens = 0.40f,
                 )
             }
             if (searchExpanded || fraction > 0.01f) {
