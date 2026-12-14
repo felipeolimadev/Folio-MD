@@ -15,6 +15,9 @@ jobs:
     if: github.ref == 'refs/heads/experiment/artefact-foundation'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      sha256: ${{ steps.digest.outputs.sha256 }}
+      artifact-id: ${{ steps.apk.outputs.artifact-id }}
     env:
       NOUS_PROFILE: ${{ inputs.profile }}
     steps:
@@ -145,3 +148,34 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 14
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/experiment/artefact-foundation' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Publish immutable verified experimental APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_SHA256: ${{ needs.build.outputs.sha256 }}
+          APK_ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+          NOUS_PROFILE: ${{ inputs.profile }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$APK_ARTIFACT_ID" =~ ^[0-9]+$ && "$APK_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          apk="Folio-debug-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT.apk"
+          tag="artefact-ci-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$APK_ARTIFACT_ID/zip" > "$apk"
+          printf '%s  %s\n' "$APK_SHA256" "$apk" > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          printf 'Unified APK certificate verified in build job.\nArtifact SHA-256: %s\n' "$APK_SHA256" > signing.txt
+          jq -n --arg sha "$GITHUB_SHA" --arg branch "$GITHUB_REF_NAME" --arg digest "$APK_SHA256" --arg profile "$NOUS_PROFILE" --arg run "$GITHUB_RUN_ID" --arg number "$GITHUB_RUN_NUMBER" --arg attempt "$GITHUB_RUN_ATTEMPT" '{source_sha:$sha,branch:$branch,sha256:$digest,profile:$profile,run_id:($run|tonumber),run_number:($number|tonumber),run_attempt:($attempt|tonumber),visual_validation:"pending"}' > build-info.json
+          gh release create "$tag" "$apk" SHA256SUMS.txt signing.txt build-info.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Folio — Artefact Foundation · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            --notes "APK experimental assinado, perfil $NOUS_PROFILE. Commit: $GITHUB_SHA. Validação visual no dispositivo pendente. Não substitui a versão principal."
+          printf '\n### APK publicado\nhttps://github.com/%s/releases/tag/%s\n' "$GITHUB_REPOSITORY" "$tag" >> "$GITHUB_STEP_SUMMARY"
