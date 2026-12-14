@@ -54,10 +54,10 @@ internal fun FolioTheme(darkTheme: Boolean, reduceTransparency: Boolean = false,
 
 /** Folio has separate screen and floating navigation layers; the library captures both. */
 @Composable
-internal fun FolioScene(modifier: Modifier = Modifier, background: @Composable () -> Unit, content: @Composable () -> Unit) {
+internal fun FolioScene(modifier: Modifier = Modifier, background: @Composable BoxScope.() -> Unit, content: @Composable BoxScope.() -> Unit) {
     Box(modifier) {
         GlassStage(wallpaper = { Aurora(AuroraMoods.Desk, Modifier.fillMaxSize()) },
-            screens = { background() }, chrome = { content() })
+            screens = background, chrome = content)
     }
 }
 
