@@ -150,7 +150,14 @@ internal fun FolioGlassSurface(modifier: Modifier = Modifier, shape: Shape = Cap
 
 @Composable
 internal fun FolioSettingsCard(content: @Composable () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth(), shape = FolioCardShape) { Column(Modifier.padding(16.dp)) { content() } }
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = FolioCardShape,
+        wash = FolioPalette.Surface,
+        blur = 0.dp,
+        styleOverride = GlassStyle.Lite.copy(tint = 1f, highlight = 0.25f, edgeStrength = 0f, contour = LocalFolioContour.current),
+        solidSurface = FolioPalette.Surface,
+    ) { Column(Modifier.padding(16.dp)) { content() } }
 }
 
 @Composable

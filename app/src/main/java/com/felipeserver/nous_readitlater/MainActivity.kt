@@ -47,6 +47,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -118,6 +119,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.AnimatedContent
@@ -742,7 +744,10 @@ private fun ReaderApp(
         previousScreen = screen
         screen = ReaderScreen.Article
     }
-    BackHandler(enabled = screen == ReaderScreen.Settings) { screen = settingsReturnScreen }
+    val closeSettings: () -> Unit = {
+        screen = settingsReturnScreen.takeUnless { it == ReaderScreen.Settings } ?: ReaderScreen.Library
+    }
+    BackHandler(enabled = screen == ReaderScreen.Settings, onBack = closeSettings)
     BackHandler(enabled = screen == ReaderScreen.Article || screen == ReaderScreen.Search || screen == ReaderScreen.Archive) {
         screen = when (screen) {
             ReaderScreen.Article -> previousScreen
@@ -787,6 +792,7 @@ private fun ReaderApp(
     val navigation = WindowInsets.navigationBars.asPaddingValues()
     val dockBottomInset = navigation.calculateBottomPadding()
     val useHaze = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val settingsScrollState = rememberScrollState()
     val libraryListState = rememberLazyListState()
     val archiveListState = rememberLazyListState()
     val searchListState = rememberLazyListState()
@@ -947,16 +953,7 @@ private fun ReaderApp(
                         }
                     },
                 ) }
-                ReaderScreen.Settings -> SettingsScreen(
-                    themeChoice = themeChoice,
-                    darkTheme = darkTheme,
-                    onThemeChoice = onThemeChoice,
-                    reduceTransparency = reduceTransparency,
-                    onReduceTransparencyChange = onReduceTransparencyChange,
-                    onContourChange = onContourChange,
-                    statusBarInset = topInset,
-                    syncRepository = repository,
-                )
+                ReaderScreen.Settings -> Unit
                     }
                     }
                 }
@@ -1125,7 +1122,30 @@ private fun ReaderApp(
         }
     }
 
-    if (useHaze) {
+    if (screen == ReaderScreen.Settings) {
+        // A separate, opaque destination. On palette change discard recorded backdrop layers
+        // rather than showing a frame of the old palette through the new ink.
+        key(darkTheme) {
+            FolioScene(
+                modifier = Modifier.fillMaxSize(),
+                background = {
+                    SettingsScreen(
+                        themeChoice = themeChoice,
+                        darkTheme = darkTheme,
+                        onThemeChoice = onThemeChoice,
+                        reduceTransparency = reduceTransparency,
+                        onReduceTransparencyChange = onReduceTransparencyChange,
+                        statusBarInset = bars.calculateTopPadding(),
+                        syncRepository = repository,
+                        onContourChange = onContourChange,
+                        onBack = closeSettings,
+                        scrollState = settingsScrollState,
+                    )
+                },
+                content = { readerOverlays() },
+            )
+        }
+    } else if (useHaze) {
         FolioScene(
             modifier = Modifier.fillMaxSize(),
             background = { screenScaffold() },
@@ -3515,32 +3535,28 @@ private fun SettingsScreen(
     statusBarInset: Dp,
     syncRepository: ArticleRepository? = null,
     onContourChange: (GlassContour) -> Unit = {},
+    onBack: () -> Unit = {},
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(FolioPalette.Canvas)
-            .verticalScroll(rememberScrollState())
-            .padding(top = statusBarInset + 16.dp, bottom = 132.dp)
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize().background(FolioPalette.Canvas)
+            .padding(top = statusBarInset + 12.dp),
     ) {
-        Text(
-            text = "Folio",
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Medium,
-            fontSize = 26.sp,
-            lineHeight = 32.sp,
-            letterSpacing = (-0.6).sp,
-            color = FolioPalette.Ink,
-        )
-        Text(
-            text = "Ajustes",
-            style = MaterialTheme.typography.headlineLarge,
-            color = FolioPalette.Ink,
-            modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
-        )
-
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GlassBackButton(onBack = onBack, label = "Voltar dos ajustes", immediate = true)
+            Text("Ajustes", style = MaterialTheme.typography.headlineLarge, color = FolioPalette.Ink)
+        }
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 20.dp)
+                .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
         if (syncRepository != null) com.felipeserver.nous_readitlater.sync.DriveSyncSettings(syncRepository)
         FolioSettingsCard {
             Column {
@@ -3614,6 +3630,7 @@ private fun SettingsScreen(
 
         FolioContourPicker(LocalFolioContour.current, onContourChange, reduceTransparency)
 
+        }
     }
 }
 
