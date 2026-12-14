@@ -225,7 +225,6 @@ import com.felipeserver.nous_readitlater.data.ProcessorId
 import com.felipeserver.nous_readitlater.data.SavedArticle
 import com.felipeserver.nous_readitlater.data.SharedInputParser
 import com.felipeserver.nous_readitlater.data.SourceKind
-import com.felipeserver.nous_readitlater.data.selectContinueReadingArticle
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
@@ -494,8 +493,6 @@ private fun ReaderApp(
     var readerProgress by rememberSaveable { mutableStateOf(0f) }
     var readerOpeningFraction by rememberSaveable { mutableStateOf(0f) }
     var readerControlsVisible by remember(screen, selectedArticleId) { mutableStateOf(true) }
-    var lastReadingArticleId by rememberSaveable { mutableStateOf<String?>(null) }
-    var lastReadingFraction by rememberSaveable { mutableStateOf(0f) }
     var showArticleMenu by remember { mutableStateOf(false) }
     var showReaderTypography by rememberSaveable(selectedArticleId) { mutableStateOf(false) }
     var showMessage by remember { mutableStateOf<String?>(null) }
@@ -503,7 +500,6 @@ private fun ReaderApp(
     var pendingUndo by remember { mutableStateOf<PendingUndo?>(null) }
     var pendingDeleteConfirmation by remember { mutableStateOf<PendingDeleteConfirmation?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
-    var continueCardBounds by remember { mutableStateOf<Pair<String, Rect>?>(null) }
     var searchFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var processingProcessor by remember { mutableStateOf<String?>(null) }
     var processingError by remember { mutableStateOf<String?>(null) }
@@ -516,10 +512,6 @@ private fun ReaderApp(
     val driveSyncing = syncStatus == "syncing"
 
     val setArticleRead: (Article, Boolean) -> Unit = { target, isRead ->
-        if (isRead && lastReadingArticleId == target.id) {
-            lastReadingArticleId = null
-            lastReadingFraction = 0f
-        }
         scope.launch {
             try {
                 repository.setRead(target.id, isRead)
@@ -544,13 +536,6 @@ private fun ReaderApp(
     }
 
     val savedArticles by repository.observeArticles().collectAsState(initial = emptyList())
-    LaunchedEffect(screen, savedArticles, pendingDeleteIds) {
-        if (screen != ReaderScreen.Article) {
-            val recent = selectContinueReadingArticle(savedArticles.filterNot { it.id in pendingDeleteIds })
-            lastReadingArticleId = recent?.id
-            lastReadingFraction = recent?.readProgress ?: 0f
-        }
-    }
     val articles = remember(savedArticles, previewRefresh) {
         savedArticles.map { saved ->
             val host = if (saved.sourceKind == SourceKind.LINK) {
@@ -586,7 +571,7 @@ private fun ReaderApp(
     }
 
     val archiveArticle: (Article) -> Unit = { target ->
-        if (lastReadingArticleId == target.id) { lastReadingArticleId = null; lastReadingFraction = 0f }
+
         scope.launch {
             try {
                 repository.archive(target.id)
@@ -619,7 +604,7 @@ private fun ReaderApp(
     }
     val confirmDeleteArticle: () -> Unit = {
         pendingDeleteConfirmation?.article?.let { target ->
-            if (lastReadingArticleId == target.id) { lastReadingArticleId = null; lastReadingFraction = 0f }
+
             pendingDeleteIds = pendingDeleteIds + target.id
             pendingUndo = PendingUndo(target, UndoKind.Delete)
         }
@@ -741,10 +726,6 @@ private fun ReaderApp(
         selectedArticleId = selected.id
         readerOpeningFraction = selected.saved?.readProgress?.takeUnless { selected.complete } ?: 0f
         readerProgress = readerOpeningFraction * 100f
-        if (!selected.complete && selected.archivedAt == null) {
-            lastReadingArticleId = selected.id
-            lastReadingFraction = readerOpeningFraction
-        }
         application?.backgroundScope?.launch {
             repository.setReadingProgress(selected.id, selected.saved?.readProgress ?: 0f, System.currentTimeMillis())
         }
@@ -812,18 +793,28 @@ private fun ReaderApp(
             else -> false
         }
     }
-    val compactThresholdPx = with(LocalDensity.current) { 24.dp.roundToPx() }
-    val compactNavigation = when (screen) {
-        ReaderScreen.Library -> libraryListState.firstVisibleItemIndex > 0 || libraryListState.firstVisibleItemScrollOffset > compactThresholdPx
-        ReaderScreen.Archive -> archiveListState.firstVisibleItemIndex > 0 || archiveListState.firstVisibleItemScrollOffset > compactThresholdPx
-        ReaderScreen.Search -> searchListState.firstVisibleItemIndex > 0 || searchListState.firstVisibleItemScrollOffset > compactThresholdPx
-        else -> false
+    // Hysteresis prevents rapid toggling while the list hovers around the compact boundary.
+    val compactEnterPx = with(LocalDensity.current) { 32.dp.roundToPx() }
+    val compactExitPx = with(LocalDensity.current) { 12.dp.roundToPx() }
+    val navigationListState = when (screen) {
+        ReaderScreen.Library -> libraryListState
+        ReaderScreen.Archive -> archiveListState
+        ReaderScreen.Search -> searchListState
+        else -> null
     }
-    val continueArticle = activeArticles.firstOrNull { it.id == lastReadingArticleId && !it.complete && it.archivedAt == null }
-        ?.takeIf { screen == ReaderScreen.Library && selectedFilter != ReadingFilter.Completed && it.matchesQuery(query) }
-    val continueOverlayBounds = continueCardBounds
-        ?.takeIf { it.first == continueArticle?.id && it.second.bottom > it.second.top && it.second.right > it.second.left }
-        ?.second
+    var compactNavigation by remember(navigationListState) {
+        mutableStateOf(navigationListState?.let { it.firstVisibleItemIndex > 0 || it.firstVisibleItemScrollOffset >= compactEnterPx } ?: false)
+    }
+    LaunchedEffect(navigationListState, compactEnterPx, compactExitPx) {
+        val state = navigationListState ?: return@LaunchedEffect
+        snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }.collect { (index, offset) ->
+            compactNavigation = when {
+                index > 0 || offset >= compactEnterPx -> true
+                offset <= compactExitPx -> false
+                else -> compactNavigation
+            }
+        }
+    }
 
     val screenScaffold: @Composable () -> Unit = {
       Scaffold(
@@ -865,7 +856,6 @@ private fun ReaderApp(
                         EmptyState("Baixando artigos", "Os artigos iniciais aparecerão aqui quando forem carregados.", Modifier.padding(top = topInset))
                     } else when (destination) {
                 ReaderScreen.Library -> if (activeArticles.isEmpty()) {
-                    continueCardBounds = null
                     EmptyState(
                         "Nenhum artigo disponível",
                         "Adicione ou compartilhe um link para salvar seu primeiro artigo.",
@@ -874,13 +864,6 @@ private fun ReaderApp(
                 } else LibraryScreen(
                     listState = libraryListState,
                     articles = activeArticles,
-                    lastReadingArticleId = lastReadingArticleId,
-                    lastReadingFraction = lastReadingFraction,
-                    onContinueCardBounds = { articleId, bounds ->
-                        if (bounds == null) {
-                            if (continueCardBounds?.first == articleId) continueCardBounds = null
-                        } else continueCardBounds = articleId to bounds
-                    },
                     repository = repository,
                     statusBarInset = topInset,
                     onPreviewReady = { previewRefresh++ },
@@ -948,16 +931,7 @@ private fun ReaderApp(
                         if (currentArticle.archivedAt == null) archiveArticle(currentArticle) else restoreArticle(currentArticle)
                         screen = previousScreen
                     },
-                    onProgress = { value ->
-                        readerProgress = value
-                        if (!currentArticle.complete && currentArticle.archivedAt == null && value > 0f && value < 100f) {
-                            lastReadingArticleId = currentArticle.id
-                            lastReadingFraction = value / 100f
-                        } else if (value >= 100f && lastReadingArticleId == currentArticle.id) {
-                            lastReadingArticleId = null
-                            lastReadingFraction = 0f
-                        }
-                    },
+                    onProgress = { value -> readerProgress = value },
                     onReadToEnd = { setArticleRead(currentArticle, true) },
                     onSelectProcessor = onProcessorSelected,
                     onSelectMarkdownRenderer = { selectedMarkdownRenderer = it.storedValue },
@@ -978,14 +952,6 @@ private fun ReaderApp(
                 navigationInset = navigation.calculateBottomPadding(),
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
-            if (!useHaze && continueArticle != null && continueOverlayBounds != null) {
-                ContinueReadingOverlay(
-                    article = continueArticle,
-                    progressFraction = lastReadingFraction,
-                    bounds = continueOverlayBounds,
-                    onClick = { onOpenArticle(continueArticle) },
-                )
-            }
             TopFadeScrim(
                 statusBarInset = topInset,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -1170,14 +1136,6 @@ private fun ReaderApp(
                 Box(Modifier.fillMaxSize()) {
                     if (screen == ReaderScreen.Search && searchFieldBounds != null) {
                         SearchFieldOverlay(bounds = searchFieldBounds!!, query = query, onQueryChange = { query = it }, useHaze = true, refractionPercent = glassRefractionPercent, readabilityPercent = glassReadabilityPercent)
-                    }
-                    if (continueArticle != null && continueOverlayBounds != null) {
-                        ContinueReadingOverlay(
-                            article = continueArticle,
-                            progressFraction = lastReadingFraction,
-                            bounds = continueOverlayBounds,
-                            onClick = { onOpenArticle(continueArticle) },
-                        )
                     }
                     if (isReader && article != null) {
                         AnimatedVisibility(
@@ -1457,9 +1415,6 @@ private fun CaptureStatusBar(
 private fun LibraryScreen(
     listState: androidx.compose.foundation.lazy.LazyListState,
     articles: List<Article>,
-    lastReadingArticleId: String? = null,
-    lastReadingFraction: Float = 0f,
-    onContinueCardBounds: (String, Rect?) -> Unit = { _, _ -> },
     repository: ArticleRepository?,
     statusBarInset: Dp,
     onPreviewReady: () -> Unit,
@@ -1474,10 +1429,6 @@ private fun LibraryScreen(
     onDeleteArticle: (Article) -> Unit,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
-    val inProgress = remember(articles, lastReadingArticleId, filter, query) {
-        val candidate = articles.firstOrNull { it.id == lastReadingArticleId && !it.complete && it.archivedAt == null }
-        candidate?.takeIf { filter != ReadingFilter.Completed && it.matchesQuery(query) }
-    }
     val filtered = remember(articles, filter, sort, query) {
         val matching = when (filter) {
             ReadingFilter.All -> articles
@@ -1495,28 +1446,14 @@ private fun LibraryScreen(
             ArticleSort.Title -> searched.sortedBy { it.title.lowercase() }
         }
     }
-    val visibleArticles = remember(filtered, filter, inProgress) {
-        if (inProgress != null) filtered.filterNot { it.id == inProgress.id } else filtered
-    }
+    val visibleArticles = filtered
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().background(Color.Transparent),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = statusBarInset + 12.dp, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        item(key = "brand") { Spacer(Modifier.height(if (inProgress != null) 62.dp else 50.dp)) }
-        if (inProgress != null) {
-            item(key = "continue_panel") {
-                var hasReportedBounds by remember(inProgress.id) { mutableStateOf(false) }
-                DisposableEffect(inProgress.id) { onDispose { onContinueCardBounds(inProgress.id, null) } }
-                Box(Modifier.fillMaxWidth().onGloballyPositioned {
-                    val p = it.positionInRoot()
-                    onContinueCardBounds(inProgress.id, Rect(p.x, p.y, p.x + it.size.width, p.y + it.size.height)); hasReportedBounds = true
-                }) {
-                    ContinueReadingPanel(inProgress, lastReadingFraction, onClick = { onOpenArticle(inProgress) }, modifier = Modifier.alpha(0f).clearAndSetSemantics { })
-                }
-            }
-        }
+        item(key = "brand") { Spacer(Modifier.height(50.dp)) }
         item(key = "filters_and_sort") {
             val totalCount = articles.size
             val unreadCount = articles.count { !it.complete }
@@ -2470,41 +2407,6 @@ private fun FilterRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) 
         }
     }
 }
-@Composable
-private fun ContinueReadingPanel(article: Article, progressFraction: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    GlassPanel(
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = "Continuar lendo ${article.title}" }.pressable(onClick),
-        shape = FolioCardShape,
-        wash = clear.glass,
-    ) {
-        Column(Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(FolioPalette.Clay))
-                Text("Continuar leitura", style = MaterialTheme.typography.labelMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(start = 7.dp))
-            }
-            Text(article.title, style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif), color = FolioPalette.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
-            Text("${article.source}  ·  ${article.minutes} min de leitura", style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(top = 7.dp, bottom = 16.dp))
-            ProgressBar(progressFraction, trackColor = FolioPalette.Border.copy(alpha = 0.5f))
-        }
-    }
-}
-
-@Composable
-private fun ContinueReadingOverlay(
-    article: Article,
-    progressFraction: Float,
-    bounds: Rect,
-    onClick: () -> Unit,
-) {
-    val density = LocalDensity.current
-    Box(Modifier.fillMaxSize().clipToBounds()) {
-        ContinueReadingPanel(article, progressFraction, onClick, Modifier
-            .offset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
-            .width(with(density) { bounds.width.toDp() })
-            .height(with(density) { bounds.height.toDp() }))
-    }
-}
-
 @Composable
 private fun ArticleRow(
     article: Article,

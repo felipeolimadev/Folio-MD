@@ -105,7 +105,17 @@ fun ReaderFloatingNavigationBar(
     }
 
     val density = LocalDensity.current
-    val height = if (compact && !searchExpanded) 52.dp else 64.dp
+    val reduceMotion = LocalReaderReduceMotion.current || inspection
+    val compactAnimation = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (compact && !searchExpanded) 1f else 0f,
+        animationSpec = if (reduceMotion) snap() else androidx.compose.animation.core.tween(
+            durationMillis = 280, easing = androidx.compose.animation.core.FastOutSlowInEasing,
+        ),
+        label = "FolioDockCompactMorph",
+    )
+    val compactProgress = compactAnimation.value.coerceIn(0f, 1f)
+    val height = (64f - 12f * compactProgress).dp
+    GlassPerformanceMotion { kotlin.math.abs(compactAnimation.value - if (compact && !searchExpanded) 1f else 0f) > 0.001f }
     val ime = with(density) { WindowInsets.ime.getBottom(this).toDp() }
     val expansion by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (searchExpanded) 1f else 0f,
@@ -139,11 +149,11 @@ fun ReaderFloatingNavigationBar(
                 }
             } else if (items.isNotEmpty()) {
                 GlassTabs(
-                    tabs = items.map { item -> GlassTab(if (compact) "" else item.label,
+                    tabs = items.map { item -> GlassTab(item.label,
                         if (item.id == selectedId) item.selectedIcon else item.icon, accent, item.label) },
                     selected = selected, onSelect = { index -> items.getOrNull(index)?.let { onSelect(it.id) } },
                     modifier = Modifier.width((available - right).coerceAtLeast(0.dp)),
-                    height = height,
+                    height = height, labelReveal = 1f - compactProgress,
                     selectedSurface = selectedSurface.copy(alpha = 0.35f), selectedInk = selectedInk,
                     selectedTintAlpha = 0.06f, opaqueSelection = selectedSurface,
                     selectedBlur = 20.dp, selectedRestingLens = 0.40f,
