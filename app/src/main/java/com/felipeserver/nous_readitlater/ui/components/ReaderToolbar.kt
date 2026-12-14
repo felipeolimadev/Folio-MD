@@ -52,7 +52,7 @@ fun ReaderToolbarActionGroup(
     Row(
         modifier = modifier
             .then(if (contentDescription == null) Modifier else Modifier.semantics { this.contentDescription = contentDescription })
-            .glassBar(surface = clear.glass)
+            .glassBar(shape = FolioCardShape, surface = clear.glass)
             .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,

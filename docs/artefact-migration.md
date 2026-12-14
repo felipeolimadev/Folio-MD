@@ -1,6 +1,6 @@
 # Folio — Artefact component migration
 
-Only `experiment/artefact-foundation` consumes `com.nous:designsystem:0.1.0-artefact.2`.
+Only `experiment/artefact-foundation` consumes `com.nous:designsystem:0.1.0-artefact.3`.
 
 - Top action capsule: native glassBar and BarGlyphButton, no legacy toolbar rendering.
 - Navigation: native GlassTabs including draggable liquid selection, original Folio selection colors and accessible labels; standalone GlassCircle search, expandable glassBar using GlassMotion.shape/shapeBack, GlassTextField and BarGlyphButton.
@@ -14,3 +14,5 @@ Only `experiment/artefact-foundation` consumes `com.nous:designsystem:0.1.0-arte
 - The search is a horizontal in-place morph, not MorphButton's menu portal, which would cover the results and capture dismissal gestures.
 
 Validation: compile/sign APK, then review light/dark, compact dock, drag selection, search/IME/clear/close, swipe undo, sheet dismissal, capture and sync on device.
+
+Upper chrome, filter and sort pills use FolioCardShape (18.dp circular corner radius), the same shape as article cards. GlassPill receives shape directly; the engine, not an outer clip, renders the contour. Bottom navigation and standalone search keep their native capsule/circle.

@@ -1525,7 +1525,7 @@ private fun LibraryScreen(
                     GlassPill(
                         onClick = { filterMenuExpanded = true },
                         modifier = Modifier.onGloballyPositioned { filterAnchor = it.boundsInWindow() },
-                        height = 40.dp, horizontalPadding = 12.dp, label = "Filtrar artigos. Filtro atual: ${filter.label}, ${chipCounts[selectedIndex]} artigos", surface = clear.glass,
+                        height = 40.dp, horizontalPadding = 12.dp, shape = FolioCardShape, label = "Filtrar artigos. Filtro atual: ${filter.label}, ${chipCounts[selectedIndex]} artigos", surface = clear.glass,
                     ) {
                         Row(
                             modifier = Modifier,
@@ -1554,7 +1554,7 @@ private fun LibraryScreen(
                 Box(Modifier.onGloballyPositioned { sortAnchor = it.boundsInWindow() }) {
                     GlassPill(
                         onClick = { sortMenuExpanded = true },
-                        height = 40.dp, horizontalPadding = 12.dp, label = "Ordenar artigos. Ordem atual: ${sort.label}", surface = clear.glass,
+                        height = 40.dp, horizontalPadding = 12.dp, shape = FolioCardShape, label = "Ordenar artigos. Ordem atual: ${sort.label}", surface = clear.glass,
                     ) {
                         Row(
                             modifier = Modifier,
@@ -2460,7 +2460,7 @@ private fun FilterRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) 
 private fun ContinueReadingPanel(article: Article, progressFraction: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
     GlassPanel(
         modifier = modifier.fillMaxWidth().semantics { contentDescription = "Continuar lendo ${article.title}" }.pressable(onClick),
-        shape = com.nous.designsystem.ui.glass.RoundedRectangle(18.dp),
+        shape = FolioCardShape,
         wash = clear.glass,
     ) {
         Column(Modifier.padding(18.dp)) {
@@ -2581,7 +2581,7 @@ private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: M
     GlassCard(
         modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
             .semantics { contentDescription = "Abrir artigo ${article.title}" }.pressable(onClick),
-        shape = com.nous.designsystem.ui.glass.RoundedRectangle(18.dp),
+        shape = FolioCardShape,
         wash = FolioPalette.Surface, blur = 0.dp, styleOverride = GlassStyle.Lite.copy(tint = 1f),
     ) {
         Column(Modifier.padding(16.dp)) {

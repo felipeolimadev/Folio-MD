@@ -37,6 +37,10 @@ internal object FolioPalette {
     val OfflineSoft: Color @Composable get() = LocalFolioTokens.current.offlineSoft
     val GlassVeilDense: Color @Composable get() = LocalFolioTokens.current.glassVeilDense
 }
+/** Shared corner token for article cards and the upper chrome. Not a percentage of height. */
+internal val FolioCardCornerRadius = 18.dp
+internal val FolioCardShape = RoundedRectangle(FolioCardCornerRadius)
+
 internal val LocalReduceMotion = staticCompositionLocalOf { false }
 internal val LocalReduceTransparency = staticCompositionLocalOf { false }
 
