@@ -1500,7 +1500,7 @@ private fun LibraryScreen(
                     GlassPill(
                         onClick = { filterMenuExpanded = true },
                         modifier = Modifier.onGloballyPositioned { filterAnchor = it.boundsInWindow() },
-                        height = 40.dp, horizontalPadding = 12.dp, shape = FolioCardShape, label = "Filtrar artigos. Filtro atual: ${filter.label}, ${chipCounts[selectedIndex]} artigos", surface = clear.glass,
+                        height = 40.dp, horizontalPadding = 12.dp, shape = FolioFilterShape, label = "Filtrar artigos. Filtro atual: ${filter.label}, ${chipCounts[selectedIndex]} artigos", surface = clear.glass,
                     ) {
                         Row(
                             modifier = Modifier,
@@ -1529,7 +1529,7 @@ private fun LibraryScreen(
                 Box(Modifier.onGloballyPositioned { sortAnchor = it.boundsInWindow() }) {
                     GlassPill(
                         onClick = { sortMenuExpanded = true },
-                        height = 40.dp, horizontalPadding = 12.dp, shape = FolioCardShape, label = "Ordenar artigos. Ordem atual: ${sort.label}", surface = clear.glass,
+                        height = 40.dp, horizontalPadding = 12.dp, shape = FolioFilterShape, label = "Ordenar artigos. Ordem atual: ${sort.label}", surface = clear.glass,
                     ) {
                         Row(
                             modifier = Modifier,

@@ -37,12 +37,15 @@ internal object FolioPalette {
     val OfflineSoft: Color @Composable get() = LocalFolioTokens.current.offlineSoft
     val GlassVeilDense: Color @Composable get() = LocalFolioTokens.current.glassVeilDense
 }
-/** Same relative curvature on different-sized rectangular surfaces.
- * 16% of the short side (about 18 dp on a typical 112 dp article card).
+/** Product corner scale: optical coherence across component categories.
+ * Keep circular shapes for scrolling/resizing surfaces to avoid per-frame path masks.
  */
-internal const val FolioCornerPercent = 16
-internal val FolioCardShape = RoundedCornerShape(percent = FolioCornerPercent)
-internal val FolioOverlayCornerRadius = 18.dp
+internal val FolioFilterShape = RoundedRectangle(12.dp)
+internal val FolioToolbarShape = RoundedRectangle(16.dp)
+internal val FolioCardShape = RoundedRectangle(20.dp)
+internal val FolioMenuRadius = 20.dp
+internal val FolioSheetRadius = 24.dp
+internal val FolioDialogRadius = 24.dp
 internal const val FolioRefractionPercent = 100
 internal const val FolioReadabilityPercent = 12
 internal val FolioGlassStyle = GlassStyle(
@@ -113,7 +116,8 @@ internal fun FolioTheme(darkTheme: Boolean, reduceTransparency: Boolean = false,
             wash = (if (darkTheme) Color(0xFF30362C) else p.surface).copy(alpha = 0.82f),
             ink = p.ink, accent = p.olive, selected = p.oliveSoft,
             edge = (if (darkTheme) Color(0xFF626D55) else p.border).copy(alpha = 0.22f),
-            radius = FolioOverlayCornerRadius, blur = 24.dp, highlight = 0.25f,
+            radius = FolioMenuRadius, blur = 24.dp, highlight = 0.25f,
+            sheetRadius = FolioSheetRadius, dialogRadius = FolioDialogRadius, continuousDialog = true,
             destructive = p.clay,
         )
         CompositionLocalProvider(

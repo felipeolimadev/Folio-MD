@@ -40,7 +40,7 @@ internal fun FolioContourPicker(selected: GlassContour, onSelect: (GlassContour)
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Box(Modifier.size(width = 76.dp, height = 48.dp)
-                        .glass(FolioCardShape, wash = FolioPalette.Surface.copy(alpha = 0.8f),
+                        .glass(FolioFilterShape, wash = FolioPalette.Surface.copy(alpha = 0.8f),
                             styleOverride = FolioGlassStyle.copy(contour = mode, highlight = 0.25f)),
                         contentAlignment = Alignment.Center) {
                         if (active) Text("✓", color = FolioPalette.Olive, style = MaterialTheme.typography.titleLarge)
