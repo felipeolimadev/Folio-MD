@@ -309,6 +309,7 @@ private val starterArticleUrls = listOf(
     "https://waitbutwhy.com/2017/04/neuralink.html",
 )
 class MainActivity : ComponentActivity() {
+    private val performanceLab by lazy { com.nous.designsystem.performance.PerformanceLab(this) }
     private var pendingShare by mutableStateOf<PendingShare?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -381,6 +382,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalReduceMotion provides reduceMotion,
                     LocalReaderReduceMotion provides reduceMotion,
+                    LocalPerformanceLab provides performanceLab,
                 ) {
                 FolioTheme(
                     darkTheme = useDarkTheme,
@@ -438,6 +440,16 @@ class MainActivity : ComponentActivity() {
             }
             readerContent()
         }
+    }
+
+    override fun onStop() {
+        performanceLab.stop()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        performanceLab.close()
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -3699,6 +3711,7 @@ private fun SettingsScreen(
 
         FolioContourPicker(LocalFolioContour.current, onContourChange, reduceTransparency)
         FolioPerformancePicker(LocalFolioPerformance.current, onPerformanceChange, reduceTransparency)
+        FolioPerformanceLabCard(darkTheme, reduceTransparency)
 
         }
     }

@@ -1,8 +1,8 @@
 {
-  "version": "0.1.0-artefact.10",
-  "source_sha": "18a52700641746dc68ed070b8aff37ad9a8d7943",
-  "publication_sha": "18a52700641746dc68ed070b8aff37ad9a8d7943",
-  "publication_run_id": 49409029819,
+  "version": "0.1.0-artefact.11",
+  "source_sha": "2451fe33bb2c873f39d43dc4d4b86e7219ad0293",
+  "publication_sha": "2451fe33bb2c873f39d43dc4d4b86e7219ad0293",
+  "publication_run_id": 49539801101,
   "branch": "experiment/artefact-foundation",
   "group": "com.nous"
 }

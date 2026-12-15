@@ -190,7 +190,10 @@ internal fun MarkdownArticle(
 ) {
     val context = LocalContext.current
     val renderMarkdown = remember(context, articleId, markdown) {
-        stripInlineSvg(articleId?.let { SyncMediaStore(context).resolveMarkdown(it, markdown) } ?: markdown)
+        android.os.Trace.beginSection("Folio:prepareMarkdown")
+        try {
+            stripInlineSvg(articleId?.let { SyncMediaStore(context).resolveMarkdown(it, markdown) } ?: markdown)
+        } finally { android.os.Trace.endSection() }
     }
     val colorScheme = MaterialTheme.colorScheme
     val codeSurface = colorScheme.surfaceVariant

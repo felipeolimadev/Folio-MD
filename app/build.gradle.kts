@@ -127,6 +127,7 @@ dependencies {
     implementation("com.nous:designsystem:$nousVersion")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
+    debugImplementation("androidx.compose.runtime:runtime-tracing")
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.ui)
