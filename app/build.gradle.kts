@@ -6,6 +6,14 @@ plugins {
     id("ee.schimke.composeai.preview") version "0.19.17"
 }
 
+// Track the versioned golden images as task inputs; keep comparison output disposable.
+roborazzi {
+    outputDir.set(file("src/test/screenshots"))
+    compare {
+        outputDir.set(file("build/outputs/roborazzi"))
+    }
+}
+
 composePreview {
     variant.set("debug")
     sdkVersion.set(36)

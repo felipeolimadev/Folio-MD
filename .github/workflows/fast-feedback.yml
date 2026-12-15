@@ -72,26 +72,18 @@ jobs:
       - name: Verify pinned NOUS publication online
         run: python3 tools/verify_artefact_package.py --verify-pinned
       - name: Compile Kotlin and test on JVM (no APK)
-        id: jvm
         shell: bash
         run: |
           set -euo pipefail
-          # Bootstrap only the first trusted push; never silently bless changed goldens.
-          mode=verify
-          if [[ ! -f app/src/test/screenshots/performance-adaptive.png || ! -f app/src/test/screenshots/performance-selected.png ]]; then
-            if [[ "${{ github.event_name }}" != push || -e app/src/test/screenshots/performance-adaptive.png || -e app/src/test/screenshots/performance-selected.png ]]; then
-              echo "::error::Missing golden images; record and review them explicitly."
-              exit 1
-            fi
-            mode=record
-          fi
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          # Baselines are versioned; never bless changed or missing images in CI.
+          test -f app/src/test/screenshots/performance-adaptive.png
+          test -f app/src/test/screenshots/performance-selected.png
           mem_kib=$(awk '/MemTotal:/ {print $2}' /proc/meminfo)
           heap=4096
           if (( mem_kib < 12 * 1024 * 1024 )); then heap=3072; fi
           workers=$(nproc)
           if (( workers > 6 )); then workers=6; fi
-          bash ./gradlew --configuration-cache --configuration-cache-problems=fail --build-cache --parallel --max-workers="$workers" "-Dorg.gradle.jvmargs=-Xmx${heap}m -XX:+UseParallelGC -Dfile.encoding=UTF-8" --console=plain :app:compileDebugKotlin :app:testDebugUnitTest "-Proborazzi.test.$mode=true"
+          bash ./gradlew --configuration-cache --configuration-cache-problems=fail --build-cache --parallel --max-workers="$workers" "-Dorg.gradle.jvmargs=-Xmx${heap}m -XX:+UseParallelGC -Dfile.encoding=UTF-8" --console=plain :app:compileDebugKotlin :app:testDebugUnitTest -Proborazzi.test.verify=true
           if find app/build/outputs/apk -type f -name '*.apk' 2>/dev/null | grep -q .; then
             echo "::error::Unexpected APK in the JVM-only pipeline."
             exit 1
@@ -109,8 +101,3 @@ jobs:
             app/src/test/screenshots/
           if-no-files-found: warn
           retention-days: 14
-      - name: Require reviewed golden images
-        if: steps.jvm.outputs.mode == 'record'
-        run: |
-          echo "::error::Initial screenshots recorded. Review the artifact and commit the PNG baselines before verification can pass."
-          exit 1

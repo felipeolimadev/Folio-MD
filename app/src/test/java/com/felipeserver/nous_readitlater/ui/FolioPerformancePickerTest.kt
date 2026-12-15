@@ -48,8 +48,8 @@ class FolioPerformancePickerTest {
             }
         }
         compose.onNodeWithText("Adaptativo").assertIsSelected()
-        compose.onNodeWithTag("performance-picker").captureRoboImage("src/test/screenshots/performance-adaptive.png")
+        compose.onNodeWithTag("performance-picker").captureRoboImage("performance-adaptive.png")
         compose.onNodeWithText("Desempenho").performClick().assertIsSelected()
-        compose.onNodeWithTag("performance-picker").captureRoboImage("src/test/screenshots/performance-selected.png")
+        compose.onNodeWithTag("performance-picker").captureRoboImage("performance-selected.png")
     }
 }
