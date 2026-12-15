@@ -143,7 +143,7 @@ internal fun rememberReaderSpeech(markdown: String): Pair<Boolean, () -> Unit> {
         if (playing) { tts?.stop(); playing = false }
         else if (ready && tts != null && markdown.isNotBlank()) {
             val plain = markdown.replace(Regex("!\\[[^]]*]\\([^)]*\\)"), "")
-                .replace(Regex("\\[([^]]+)]\\([^)]*\\)"), "$1").replace(Regex("[#*_\x60]"), "")
+                .replace(Regex("\\[([^]]+)]\\([^)]*\\)"), "$1").replace(Regex("[#*_\u0060]"), "")
             val chunks = plain.chunked(minOf(2000, TextToSpeech.getMaxSpeechInputLength()))
             playing = chunks.isNotEmpty()
             chunks.forEachIndexed { i, chunk ->

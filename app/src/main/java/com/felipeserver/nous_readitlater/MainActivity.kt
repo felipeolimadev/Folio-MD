@@ -2703,12 +2703,12 @@ private fun ReadingProgressIndicator(
         contentAlignment = Alignment.Center,
     ) {
         val reveal by animateFloatAsState(if (expanded) 1f else 0f,
-            if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else if (expanded) GlassMotion.shape() else GlassMotion.shapeBack(),
             label = "reader-actions-expand")
         GlassPerformanceMotion { kotlin.math.abs(reveal - if (expanded) 1f else 0f) > 0.001f }
         GlassCard(
             modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp),
-            shape = RoundedCornerShape((24f - 4f * reveal).dp),
+            shape = RoundedCornerShape((24f - 4f * reveal.coerceIn(0f, 1f)).dp),
             wash = clear.glass,
             solidSurface = FolioPalette.Surface,
         ) {
@@ -2719,11 +2719,11 @@ private fun ReadingProgressIndicator(
                     color = FolioPalette.Ink, maxLines = 1)
                 ProgressBar(animatedProgress / 100f, Modifier.weight(1f).padding(horizontal = 12.dp))
                 Text(remainingLabel, style = MaterialTheme.typography.labelSmall, color = FolioPalette.Secondary, maxLines = 1)
-                Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 4.dp).size(18.dp).graphicsLayer { rotationZ = 180f * (1f - reveal) }, tint = FolioPalette.Olive)
+                Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 4.dp).size(18.dp).graphicsLayer { rotationZ = 180f * (1f - reveal.coerceIn(0f, 1f)) }, tint = FolioPalette.Olive)
             }
             AnimatedVisibility(visible = expanded,
-                enter = if (LocalReduceMotion.current) EnterTransition.None else expandVertically(expandFrom = Alignment.Top, animationSpec = tween(260)) + fadeIn(tween(180)),
-                exit = if (LocalReduceMotion.current) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(220)) + fadeOut(tween(120))) {
+                enter = if (LocalReduceMotion.current) EnterTransition.None else expandVertically(expandFrom = Alignment.Top, animationSpec = Fluid.rise()) + fadeIn(Fluid.fade()),
+                exit = if (LocalReduceMotion.current) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = Fluid.dismiss()) + fadeOut(Fluid.fade())) {
                 Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
                     HorizontalDivider(color = FolioPalette.Border)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
