@@ -91,3 +91,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-reader-dock-morph-003] [experiment/artefact-foundation] **Correções:** Mede a geometria da cápsula inferior persistente no teste intermediário de morph, sem depender da presença do conteúdo de leitura antes da troca. Verifica expansão, estado final e retorno.
 
 - [folio-reader-dock-morph-004] [experiment/artefact-foundation] **Correções:** Amostra determinística da geometria intermediária do dock no Roborazzi, independente do relógio pausado da JVM; mantém validação dos estados reais de entrada e retorno com o relógio normal.
+
+- [folio-ci-chain-001] [experiment/artefact-foundation] **Melhorias:** Encadeia Fast Feedback, validação completa/Roborazzi, lint, build assinada e publicação no mesmo workflow de distribuição, sem disparos intermediários manuais. Preserva número de versão, SHA, assinatura, release imutável e fluxo JVM isolado para desenvolvimento.

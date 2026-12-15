@@ -6,13 +6,31 @@ on:
         type: choice
         options: [validated, full, fast, probe, diagnostic, lab]
         default: validated
+      scope:
+        description: 'Primeira etapa JVM (a distribuição sempre exige a suíte completa)'
+        type: choice
+        options: [full, reader, performance, cache, sync]
+        default: full
 permissions:
   contents: read
   packages: read
   actions: read
 jobs:
+  preflight:
+    if: github.ref == 'refs/heads/experiment/artefact-foundation' && (inputs.profile == 'validated' || inputs.profile == 'full')
+    uses: ./.github/workflows/fast-feedback.yml
+    with:
+      scope: ${{ inputs.scope }}
+    secrets:
+      BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
   build:
-    if: github.ref == 'refs/heads/experiment/artefact-foundation'
+    needs: preflight
+    # The same run/SHA owns both validation and distribution. A failed or
+    # cancelled preflight must never reach signing/build. Diagnostic profiles
+    # remain opt-in and cannot publish.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/experiment/artefact-foundation' && ((inputs.profile == 'validated' || inputs.profile == 'full') && needs.preflight.result == 'success' || (inputs.profile == 'fast' || inputs.profile == 'probe' || inputs.profile == 'diagnostic' || inputs.profile == 'lab') && needs.preflight.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
@@ -120,13 +138,45 @@ jobs:
           done
           grep -F 'Reusing configuration cache.' "$RUNNER_TEMP/cc-probe-2.log"
           echo 'Strict configuration cache reuse confirmed for assembleDebug.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Full validation before APK
+        if: inputs.profile != 'probe' && inputs.profile != 'fast'
+        env:
+          PREFLIGHT_SCOPE: ${{ inputs.scope }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tasks=(:app:lintDebug)
+          # A full preflight already verified every JVM test and Roborazzi
+          # on this exact commit in this workflow run. A targeted preflight
+          # cannot replace the full suite.
+          if [[ ( "$NOUS_PROFILE" != validated && "$NOUS_PROFILE" != full ) || "$PREFLIGHT_SCOPE" != full ]]; then
+            tasks+=(:app:testDebugUnitTest -Proborazzi.test.verify=true)
+          fi
+          mem_kib=$(awk '/MemTotal:/ {print $2}' /proc/meminfo)
+          heap=3072
+          if (( mem_kib >= 12 * 1024 * 1024 )); then heap=4096; fi
+          workers=$(nproc)
+          if (( workers > 6 )); then workers=6; fi
+          bash gradlew --build-cache --no-configuration-cache --parallel --max-workers="$workers" "-Dorg.gradle.jvmargs=-Xmx${heap}m -Dfile.encoding=UTF-8" --stacktrace --console=plain "${tasks[@]}"
+      - name: Upload full validation reports
+        if: always() && inputs.profile != 'probe' && inputs.profile != 'fast'
+        uses: actions/upload-artifact@v4
+        with:
+          name: folio-distribution-validation
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.*
+            app/build/outputs/roborazzi/
+            app/build/reports/roborazzi/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Build debug APK
         if: inputs.profile != 'probe'
         shell: bash
         run: |
           set -euo pipefail
           tasks=(:app:assembleDebug)
-          if [[ "$NOUS_PROFILE" != fast ]]; then tasks+=(:app:testDebugUnitTest :app:lintDebug -Proborazzi.test.verify=true); fi
           if [[ "$NOUS_PROFILE" == full ]]; then tasks+=(:app:assembleDebugAndroidTest); fi
           start=$SECONDS
           # Exact immutable Maven publication is checked online above and in settings.gradle.kts.
@@ -190,8 +240,8 @@ jobs:
           retention-days: 14
 
   publish:
-    needs: build
-    if: github.ref == 'refs/heads/experiment/artefact-foundation' && needs.build.result == 'success' && (inputs.profile == 'validated' || inputs.profile == 'full')
+    needs: [preflight, build]
+    if: github.ref == 'refs/heads/experiment/artefact-foundation' && needs.preflight.result == 'success' && needs.build.result == 'success' && (inputs.profile == 'validated' || inputs.profile == 'full')
     runs-on: ubuntu-latest
     permissions:
       contents: write

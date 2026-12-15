@@ -27,6 +27,17 @@ on:
         type: choice
         options: [full, reader, performance, cache, sync]
         default: full
+  workflow_call:
+    inputs:
+      scope:
+        description: 'Suíte JVM requerida pela distribuição'
+        type: string
+        default: full
+    secrets:
+      BWS_ACCESS_TOKEN:
+        required: true
+      GRADLE_ENCRYPTION_KEY:
+        required: true
 
 permissions:
   contents: read
@@ -81,7 +92,7 @@ jobs:
       - name: Select JVM validation scope
         id: scope
         env:
-          TEST_SCOPE: ${{ github.event_name == 'push' && 'auto' || inputs.scope || 'full' }}
+          TEST_SCOPE: ${{ inputs.scope || (github.event_name == 'push' && 'auto') || 'full' }}
           BASE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
