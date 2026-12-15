@@ -11,6 +11,7 @@ import android.view.textclassifier.TextLanguage
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -246,14 +247,18 @@ internal class ReaderSpeechState(private val context: Context, private val artic
 }
 
 @Composable
-internal fun rememberReaderSpeech(navigation: ReaderNavigationContent?, articleId: String?, enabled: Boolean): ReaderSpeechState {
+internal fun rememberReaderSpeech(navigation: ReaderNavigationContent?, articleId: String?, enabled: Boolean, autoPlay: Boolean = false, request: Int = 0): ReaderSpeechState {
     val context = LocalContext.current.applicationContext
     val player = remember(context, articleId) { ReaderSpeechState(context, articleId) }
     DisposableEffect(player) { onDispose { player.close() } }
-    LaunchedEffect(player, enabled, navigation) {
+    LaunchedEffect(player, enabled, navigation, autoPlay, request) {
         if (enabled) {
             player.initialize()
             player.prepare(navigation)
+            if (autoPlay) {
+                snapshotFlow { player.ready || player.error != null }.first { it }
+                if (player.ready && player.effectiveLanguage != null) player.play()
+            }
         }
     }
     return player

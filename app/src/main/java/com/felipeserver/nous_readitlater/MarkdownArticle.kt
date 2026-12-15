@@ -209,6 +209,8 @@ internal fun MarkdownArticle(
     header: @Composable () -> Unit = {},
     onQuoteSelected: ((String) -> Unit)? = null,
     selectionState: SelectionState? = null,
+    onHighlightSelected: ((String) -> Unit)? = null,
+    onSpeakSelected: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val loadedDocument = if (managedDocument) document else rememberReaderDocument(markdown, articleId)
@@ -271,106 +273,117 @@ internal fun MarkdownArticle(
     }
     CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
         val selection = selectionState ?: rememberSelectionState()
-        val menuModifier = if (onQuoteSelected == null) Modifier else Modifier.appendTextContextMenuComponents {
+        val menuModifier = Modifier.appendTextContextMenuComponents {
+            fun selectedQuote() = selection.selectedTexts.joinToString("\n") { it.text }.trim()
             if (selection.selectedTexts.any { it.text.isNotBlank() }) {
-                item(key = SaveReaderQuoteMenuKey, label = "Salvar como nota") {
-                    val quote = selection.selectedTexts.joinToString("\n") { it.text }.trim()
-                    if (quote.isNotBlank()) {
-                        close()
-                        selection.clear()
-                        onQuoteSelected(quote)
+                onQuoteSelected?.let { action ->
+                    item(key = SaveReaderQuoteMenuKey, label = "Salvar como nota") {
+                        val quote = selectedQuote()
+                        if (quote.isNotBlank()) { close(); selection.clear(); action(quote) }
+                    }
+                }
+                onHighlightSelected?.let { action ->
+                    item(key = HighlightReaderQuoteMenuKey, label = "Salvar destaque") {
+                        val quote = selectedQuote()
+                        if (quote.isNotBlank()) { close(); selection.clear(); action(quote) }
+                    }
+                }
+                onSpeakSelected?.let { action ->
+                    item(key = SpeakReaderQuoteMenuKey, label = "Ouvir trecho") {
+                        val quote = selectedQuote()
+                        if (quote.isNotBlank()) { close(); selection.clear(); action(quote) }
                     }
                 }
             }
         }
-        SelectionContainer(state = selection, modifier = modifier.then(menuModifier)) {
-            Markdown(
-                state = parsed,
-                typography = markdownTypography(
-                    h1 = headingOneTypography,
-                    h2 = headingTwoTypography,
-                    h3 = headingThreeTypography,
-                    h4 = headingFourTypography,
-                    h5 = headingFiveTypography,
-                    h6 = headingSixTypography,
-                    text = bodyTypography,
-                    paragraph = bodyTypography,
-                    ordered = bodyTypography,
-                    bullet = bodyTypography,
-                    list = bodyTypography,
-                    table = bodyTypography,
-                    quote = bodyTypography.copy(fontStyle = FontStyle.Italic, color = colorScheme.onSurfaceVariant),
-                    code = bodyTypography.copy(fontFamily = FontFamily.Monospace, fontSize = (clampedFontSize - 2).sp),
-                    textLink = TextLinkStyles(style = SpanStyle(color = colorScheme.primary, textDecoration = TextDecoration.Underline)),
-                ),
-                colors = markdownColor(
-                    text = colorScheme.onSurface,
-                    codeBackground = codeSurface,
-                    inlineCodeBackground = codeSurface,
-                    dividerColor = colorScheme.outlineVariant,
-                    tableBackground = colorScheme.surfaceVariant,
-                ),
-                padding = markdownPadding(
-                    block = 8.dp,
-                    listIndent = 16.dp,
-                    codeBlock = PaddingValues(12.dp),
-                    blockQuote = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                ),
-                dimens = markdownDimens(
-                    dividerThickness = 1.dp,
-                    blockQuoteThickness = 3.dp,
-                    tableCellPadding = 10.dp,
-                    tableCornerSize = 8.dp,
-                    codeBackgroundCornerSize = 8.dp,
-                ),
-                animations = markdownAnimations(animateTextSize = { this }),
-                modifier = (if (lazyListState != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
-                    .testTag("markdown-renderer-mikepenz"),
-                imageTransformer = FolioArticleImageTransformer,
-                success = { state, components, contentModifier ->
-                    if (lazyListState == null) {
-                        MarkdownSuccess(state = state, components = components, modifier = contentModifier)
-                    } else {
-                        LazyColumn(
-                            modifier = contentModifier,
-                            state = lazyListState,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            item(key = "reader-header", contentType = "header") { header() }
-                            itemsIndexed(
-                                items = state.node.children,
-                                key = { index, node -> "body:$index:${node.startOffset}" },
-                                contentType = { _, node -> node.type },
-                            ) { index, node ->
-                                val highlighted = focusItem == index + 1
-                                val annotated = index + 1 in savedHighlightItems
-                                Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 24.dp)
-                                    .then(if (highlighted || annotated) Modifier.background(colorScheme.primary.copy(alpha = if (highlighted) .20f else .10f), RoundedCornerShape(8.dp)) else Modifier)) {
-                                    MarkdownElement(node, components, state.content)
+        FolioTextContextMenuHost(modifier = modifier, onDismiss = { selection.clear() }) {
+            SelectionContainer(state = selection, modifier = menuModifier) {
+                Markdown(
+                    state = parsed,
+                    typography = markdownTypography(
+                        h1 = headingOneTypography,
+                        h2 = headingTwoTypography,
+                        h3 = headingThreeTypography,
+                        h4 = headingFourTypography,
+                        h5 = headingFiveTypography,
+                        h6 = headingSixTypography,
+                        text = bodyTypography,
+                        paragraph = bodyTypography,
+                        ordered = bodyTypography,
+                        bullet = bodyTypography,
+                        list = bodyTypography,
+                        table = bodyTypography,
+                        quote = bodyTypography.copy(fontStyle = FontStyle.Italic, color = colorScheme.onSurfaceVariant),
+                        code = bodyTypography.copy(fontFamily = FontFamily.Monospace, fontSize = (clampedFontSize - 2).sp),
+                        textLink = TextLinkStyles(style = SpanStyle(color = colorScheme.primary, textDecoration = TextDecoration.Underline)),
+                    ),
+                    colors = markdownColor(
+                        text = colorScheme.onSurface,
+                        codeBackground = codeSurface,
+                        inlineCodeBackground = codeSurface,
+                        dividerColor = colorScheme.outlineVariant,
+                        tableBackground = colorScheme.surfaceVariant,
+                    ),
+                    padding = markdownPadding(
+                        block = 8.dp,
+                        listIndent = 16.dp,
+                        codeBlock = PaddingValues(12.dp),
+                        blockQuote = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    ),
+                    dimens = markdownDimens(
+                        dividerThickness = 1.dp,
+                        blockQuoteThickness = 3.dp,
+                        tableCellPadding = 10.dp,
+                        tableCornerSize = 8.dp,
+                        codeBackgroundCornerSize = 8.dp,
+                    ),
+                    animations = markdownAnimations(animateTextSize = { this }),
+                    modifier = (if (lazyListState != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                        .testTag("markdown-renderer-mikepenz"),
+                    imageTransformer = FolioArticleImageTransformer,
+                    success = { state, components, contentModifier ->
+                        if (lazyListState == null) {
+                            MarkdownSuccess(state = state, components = components, modifier = contentModifier)
+                        } else {
+                            LazyColumn(
+                                modifier = contentModifier,
+                                state = lazyListState,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                item(key = "reader-header", contentType = "header") { header() }
+                                itemsIndexed(
+                                    items = state.node.children,
+                                    key = { index, node -> "body:$index:${node.startOffset}" },
+                                    contentType = { _, node -> node.type },
+                                ) { index, node ->
+                                    val highlighted = focusItem == index + 1
+                                    val annotated = index + 1 in savedHighlightItems
+                                    Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 24.dp)
+                                        .then(if (highlighted || annotated) Modifier.background(colorScheme.primary.copy(alpha = if (highlighted) .20f else .10f), RoundedCornerShape(8.dp)) else Modifier)) {
+                                        MarkdownElement(node, components, state.content)
+                                    }
                                 }
+                                item(key = "reader-bottom", contentType = "reserve") { Spacer(Modifier.height(108.dp)) }
                             }
-                            item(key = "reader-bottom", contentType = "reserve") { Spacer(Modifier.height(108.dp)) }
                         }
-                    }
-                },
-                loading = { loadingModifier ->
-                    Column(loadingModifier) {
-                        if (lazyListState != null) header()
-                        Text("Preparando artigo…", modifier = Modifier.padding(24.dp), style = bodyTypography)
-                    }
-                },
-                error = { errorModifier ->
-                    Column(errorModifier) {
-                        if (lazyListState != null) header()
-                        Text("Não foi possível interpretar este artigo.", modifier = Modifier.padding(24.dp), style = bodyTypography)
-                    }
-                },
-            )
+                    },
+                    loading = { loadingModifier ->
+                        Column(loadingModifier) {
+                            if (lazyListState != null) header()
+                            Text("Preparando artigo…", modifier = Modifier.padding(24.dp), style = bodyTypography)
+                        }
+                    },
+                    error = { errorModifier ->
+                        Column(errorModifier) {
+                            if (lazyListState != null) header()
+                            Text("Não foi possível interpretar este artigo.", modifier = Modifier.padding(24.dp), style = bodyTypography)
+                        }
+                    },
+                )
+            }
         }
     }
 }
-
-private object SaveReaderQuoteMenuKey
 
 private object FolioArticleImageTransformer : ImageTransformer by Coil3ImageTransformerImpl {
     @Composable

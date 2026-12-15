@@ -150,6 +150,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
@@ -831,7 +832,13 @@ private fun ReaderApp(
     }
 
     var speechActivated by remember(readingId) { mutableStateOf(false) }
-    val speech = rememberReaderSpeech(readerDocument?.navigation, readingId, speechActivated)
+    var speechSelection by remember(readingId) { mutableStateOf<String?>(null) }
+    var speechSelectionRequest by remember(readingId) { mutableIntStateOf(0) }
+    val speechNavigation = remember(speechSelection, readerDocument?.navigation) {
+        speechSelection?.let { ReaderNavigationContent(emptyList(), listOf(ReaderTextBlock(0, it))) }
+            ?: readerDocument?.navigation
+    }
+    val speech = rememberReaderSpeech(speechNavigation, readingId, speechActivated, autoPlay = speechSelection != null, request = speechSelectionRequest)
     LaunchedEffect(speech, speech.playing, speech.follow, speech.currentItem) {
         if (speech.playing && speech.follow && speech.currentItem > 0) {
             readerFocusItem = speech.currentItem
@@ -1020,6 +1027,24 @@ private fun ReaderApp(
                         readerActionPanel = ReaderActionPanel.Notes
                         readerActionsExpanded = false
                     },
+                    onHighlightSelected = { quote ->
+                        if (quote.length > 12000) {
+                            showMessage = "Selecione um trecho de até 12.000 caracteres."
+                        } else scope.launch {
+                            try {
+                                repository.saveAnnotation(currentArticle.id, quote, "", locateQuote(quote, null, readerDocument?.navigation))
+                                snackbarHostState.showSnackbar("Destaque salvo", duration = SnackbarDuration.Short)
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                            catch (_: Exception) { showMessage = "Não foi possível salvar o destaque." }
+                        }
+                    },
+                    onSpeakSelected = { quote ->
+                        speechSelection = quote
+                        speechSelectionRequest++
+                        speechActivated = true
+                        readerActionPanel = ReaderActionPanel.Speech
+                        readerActionsExpanded = false
+                    },
                     statusBarInset = topInset,
                     selectedProcessorId = selectedProcessorId,
                     selectedMarkdownRenderer = selectedMarkdownRenderer,
@@ -1141,7 +1166,7 @@ private fun ReaderApp(
                             articleMinutes = article.minutes,
                             expanded = readerActionsExpanded,
                             onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
-                            speechPlaying = speech.playing, onSpeech = { speechActivated = true; readerActionPanel = ReaderActionPanel.Speech },
+                            speechPlaying = speech.playing, onSpeech = { speechSelection = null; speechActivated = true; readerActionPanel = ReaderActionPanel.Speech },
                             onPanel = { readerActionPanel = it },
                             bottomInset = navigation.calculateBottomPadding(),
                             useHaze = false,
@@ -1338,7 +1363,7 @@ private fun ReaderApp(
                                 articleMinutes = article.minutes,
                             expanded = readerActionsExpanded,
                             onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
-                            speechPlaying = speech.playing, onSpeech = { speechActivated = true; readerActionPanel = ReaderActionPanel.Speech },
+                            speechPlaying = speech.playing, onSpeech = { speechSelection = null; speechActivated = true; readerActionPanel = ReaderActionPanel.Speech },
                             onPanel = { readerActionPanel = it },
                                 bottomInset = navigation.calculateBottomPadding(),
                                 useHaze = true,
@@ -1902,6 +1927,8 @@ private fun ArticleScreen(
     focusItem: Int? = null,
     savedHighlightItems: Set<Int> = emptySet(),
     onQuoteSelected: ((String) -> Unit)? = null,
+    onHighlightSelected: ((String) -> Unit)? = null,
+    onSpeakSelected: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
@@ -2136,6 +2163,8 @@ private fun ArticleScreen(
             focusItem = focusItem,
             savedHighlightItems = savedHighlightItems,
             onQuoteSelected = onQuoteSelected,
+            onHighlightSelected = onHighlightSelected,
+            onSpeakSelected = onSpeakSelected,
             header = readerHeader,
             articleId = article.saved?.id,
             renderer = MarkdownRenderer.fromStoredValue(selectedMarkdownRenderer),

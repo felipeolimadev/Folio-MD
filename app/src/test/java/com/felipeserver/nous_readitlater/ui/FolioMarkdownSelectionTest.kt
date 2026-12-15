@@ -2,20 +2,25 @@ package com.felipeserver.nous_readitlater.ui
 
 import android.app.Application
 import android.widget.Magnifier
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.contextmenu.data.TextContextMenuItem
-import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSession
-import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
-import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
-import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
-import androidx.compose.runtime.CompositionLocalProvider
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.felipeserver.nous_readitlater.*
+import com.github.takahirom.roborazzi.*
 import com.mikepenz.markdown.model.parseMarkdown
-import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import java.io.File
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,39 +30,66 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
+@OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "pt-rBR-w393dp-h700dp-mdpi", shadows = [SelectionTestMagnifierShadow::class])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FolioMarkdownSelectionTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun selectionMenuSavesActualRenderedTextWithoutClipboard() {
+    @Test fun selectionMenuSavesActualRenderedTextWithoutClipboard() = exercise(false, "light")
+    @Test fun selectionMenuDark() = exercise(true, "dark")
+
+    private fun exercise(dark: Boolean, suffix: String) {
         var quote: String? = null
-        var menu: TextContextMenuDataProvider? = null
-        val toolbar = object : TextContextMenuProvider {
-            override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
-                menu = dataProvider
-                try { awaitCancellation() } finally { menu = null }
-            }
-        }
-        val markdown = "**Neuralink**"
+        var highlight: String? = null
+        var spoken: String? = null
+        val markdown = "# Neuralink\n\nA thought worth saving.\n\n**Extensions** of the mind."
         val document = ReaderDocument(parseMarkdown(markdown), null)
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
-                CompositionLocalProvider(LocalTextContextMenuToolbarProvider provides toolbar) {
-                    MarkdownArticle(markdown, MarkdownRenderer.MIKEPENZ, Modifier.fillMaxSize(),
-                        document = document, managedDocument = true, onQuoteSelected = { quote = it })
+            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+                Column(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("selection-preview-root")) {
+                    Spacer(Modifier.height(150.dp))
+                    MarkdownArticle(markdown, MarkdownRenderer.MIKEPENZ, Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                        document = document, managedDocument = true,
+                        onQuoteSelected = { quote = it }, onHighlightSelected = { highlight = it },
+                        onSpeakSelected = { spoken = it })
                 }
             }
         }
-        compose.onNodeWithText("Neuralink").performTouchInput { longClick(center) }
-        compose.waitUntil(timeoutMillis = 5000) { menu != null }
-        compose.runOnIdle {
-            val action = menu!!.data().components.filterIsInstance<TextContextMenuItem>()
-                .single { it.label == "Salvar como nota" }
-            action.onClick(object : TextContextMenuSession { override fun close() {} })
-            assertEquals("Neuralink", quote)
+        fun select() {
+            compose.onNodeWithText("Neuralink").performTouchInput { longClick(center) }
+            compose.onNodeWithTag("folio-selection-menu").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Salvar como nota").assertHasClickAction()
         }
+        select()
+        val file = File("build/outputs/roborazzi/previews/selection-$suffix.png").absoluteFile
+        file.parentFile.mkdirs()
+        compose.onNodeWithTag("selection-preview-root").captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
+        compose.onNodeWithContentDescription("Salvar como nota").performTouchInput { click(center) }
+        compose.runOnIdle { assertEquals("Neuralink", quote) }
+        compose.onNodeWithTag("folio-selection-menu").assertDoesNotExist()
+        select()
+        compose.onNodeWithContentDescription("Salvar destaque").performClick()
+        compose.runOnIdle { assertEquals("Neuralink", highlight) }
+        select()
+        compose.onNodeWithContentDescription("Ouvir trecho").performClick()
+        compose.runOnIdle { assertEquals("Neuralink", spoken) }
+        select()
+        compose.onNodeWithContentDescription("Copiar").performClick()
+        compose.runOnIdle {
+            val clipboard = ApplicationProvider.getApplicationContext<Context>().getSystemService(ClipboardManager::class.java)
+            assertEquals("Neuralink", clipboard?.primaryClip?.getItemAt(0)?.text?.toString())
+        }
+    }
+
+    @Test fun menuPositionFlipsAndStaysInsideViewport() {
+        val viewport = IntSize(393, 700)
+        val menu = IntSize(340, 64)
+        assertEquals(IntOffset(27, 222), folioSelectionMenuPosition(Rect(100f, 300f, 293f, 330f), viewport, menu, 12, 14))
+        assertEquals(IntOffset(12, 54), folioSelectionMenuPosition(Rect(0f, 10f, 100f, 40f), viewport, menu, 12, 14))
+        assertEquals(IntOffset(41, 522), folioSelectionMenuPosition(Rect(360f, 600f, 393f, 640f), viewport, menu, 12, 14))
+        assertNull(folioSelectionMenuPosition(Rect(30f, 730f, 100f, 760f), viewport, menu, 12, 14))
     }
 }
 
