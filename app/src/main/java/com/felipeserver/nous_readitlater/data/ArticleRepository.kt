@@ -42,6 +42,7 @@ class ArticleRepository(
     private val database: ArticleDatabase = ArticleDatabase.get(context.applicationContext),
     private val syncPreferences: android.content.SharedPreferences = context.applicationContext.getSharedPreferences("account_sync", Context.MODE_PRIVATE),
     private val starterPreferences: android.content.SharedPreferences = context.applicationContext.getSharedPreferences("starter_articles", Context.MODE_PRIVATE),
+    private val onArticleCaptured: (SavedArticle) -> Unit = {},
 ) {
     private val snapshotStore = HtmlSnapshotStore(File(context.applicationContext.filesDir, "capture-snapshots"))
     private val previewStore = ArticlePreviewStore(File(context.applicationContext.filesDir, "article-previews"))
@@ -224,6 +225,7 @@ class ArticleRepository(
             dao.upsertArticle(article)
             currentSyncAccount()?.let { account -> enqueueSync(account, id, articleSyncFields(article)) }
         }
+        notifyCaptured(article)
         return id
     }
 
@@ -284,7 +286,7 @@ class ArticleRepository(
                 failures.forEach { (processor, message) -> persistFailure(id, processor, message) }
                 currentSyncAccount()?.let { account -> enqueueSync(account, id, articleSyncFields(article)) }
                 id
-            }
+            }.also { if (it == id) notifyCaptured(article) }
         } finally {
             // Cancellation can arrive after a successful COMMIT. Never remove a snapshot
             // referenced by a committed row; an uncertain DB read leaves an orphan for GC.
@@ -294,6 +296,11 @@ class ArticleRepository(
                 }
             }
         }
+    }
+
+    private fun notifyCaptured(article: ArticleEntity) {
+        try { onArticleCaptured(article.toSavedArticle()) }
+        catch (_: Exception) { /* optional prewarming cannot invalidate a committed capture */ }
     }
 
     suspend fun reprocess(articleId: String, processorId: ProcessorId) = withContext(Dispatchers.IO) {

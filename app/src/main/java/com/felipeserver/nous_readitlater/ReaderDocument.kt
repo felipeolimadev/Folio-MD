@@ -75,7 +75,7 @@ internal suspend fun prepareReaderDocument(
     val source = withContext(Dispatchers.IO) {
         articleId?.let { SyncMediaStore(context.applicationContext).resolveMarkdown(it, cleaned) } ?: cleaned
     }
-    val parsed = ReaderMarkdownCache.getOrParse(source)
+    val parsed = ReaderMarkdownCache.getOrParse(source, context)
     return withContext(Dispatchers.Default) { documentFrom(source, parsed) }
 }
 

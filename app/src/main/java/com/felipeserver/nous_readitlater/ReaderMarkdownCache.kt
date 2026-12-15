@@ -1,5 +1,7 @@
 package com.felipeserver.nous_readitlater
 
+import android.content.Context
+import java.io.File
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.parseMarkdown
 import kotlinx.coroutines.Dispatchers
@@ -21,9 +23,17 @@ internal object ReaderMarkdownCache {
     @Synchronized
     fun peek(markdown: String): State.Success? = entries[markdown]
 
-    suspend fun getOrParse(markdown: String): State = withContext(Dispatchers.Default) {
+    suspend fun getOrParse(markdown: String, context: Context? = null): State = withContext(Dispatchers.Default) {
         peek(markdown) ?: parseMutex.withLock {
-            peek(markdown) ?: parseMarkdown(markdown).also { if (it is State.Success) store(markdown, it) }
+            peek(markdown)?.let { return@withLock it }
+            val disk = context?.let { ReaderAstDiskCache(File(it.applicationContext.cacheDir, "reader-ast-v1-mp0450-jb079")) }
+            val restored = withContext(Dispatchers.IO) { disk?.load(markdown) }
+            val parsed = restored ?: parseMarkdown(markdown, referenceLinkHandler = ReaderReferenceLinks())
+            if (parsed is State.Success) {
+                store(markdown, parsed)
+                if (restored == null) withContext(Dispatchers.IO) { disk?.save(markdown, parsed) }
+            }
+            parsed
         }
     }
 
