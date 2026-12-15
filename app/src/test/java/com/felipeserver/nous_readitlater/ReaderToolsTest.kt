@@ -71,6 +71,15 @@ class ReaderToolsTest {
         assertTrue(parsed.node.children[headings.first().item - 1].startOffset > source.indexOf("Opening paragraph"))
     }
 
+    @Test fun quoteAcrossBlocksResolvesOnlyVerifiedContiguousText() {
+        val navigation = ReaderNavigationContent(emptyList(), listOf(
+            ReaderTextBlock(1, "First sentence."), ReaderTextBlock(3, "Second sentence."),
+            ReaderTextBlock(5, "Third sentence."),
+        ))
+        assertEquals(1, locateQuote("First sentence.\nSecond sentence.", null, navigation))
+        assertNull(locateQuote("First sentence.\nThird sentence.", null, navigation))
+    }
+
     @Test fun speechSplitsAtWordsAndPreservesUnicodeAndAnchors() {
         val blocks = listOf(ReaderTextBlock(2, "Alpha beta gamma delta"), ReaderTextBlock(7, "🧠abcde"))
         val chunks = speechChunks(blocks, 8)

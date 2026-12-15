@@ -1,6 +1,5 @@
 package com.felipeserver.nous_readitlater
 
-import android.content.ClipboardManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.felipeserver.nous_readitlater.data.ArticleRepository
 import com.felipeserver.nous_readitlater.data.ReaderAnnotationEntity
 import com.nous.designsystem.ui.glass.*
+import com.kyant.backdrop.backdrops.emptyBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -56,6 +56,8 @@ internal fun ReaderActionSheet(
     search: ReaderSearchSession,
     onJump: (Int, Boolean, Boolean) -> Unit,
     onDismiss: () -> Unit,
+    initialQuote: String? = null,
+    onQuoteConsumed: () -> Unit = {},
 ) {
     val sheetTitle = when (panel) {
         ReaderActionPanel.Index -> "Índice"
@@ -67,7 +69,7 @@ internal fun ReaderActionSheet(
         when (panel) {
             ReaderActionPanel.Index -> ReaderIndexContent(navigation, currentItem) { onJump(it, false, true) }
             ReaderActionPanel.Search -> Unit
-            ReaderActionPanel.Notes -> ReaderNotesContent(articleId, navigation, repository) { onJump(it, true, true) }
+            ReaderActionPanel.Notes -> ReaderNotesContent(articleId, navigation, repository, initialQuote, onQuoteConsumed) { onJump(it, true, true) }
             ReaderActionPanel.Speech -> ReaderSpeechContent(speech, currentItem)
         }
     }
@@ -120,67 +122,75 @@ internal fun ReaderArticleSearchScreen(
         if (query.isBlank()) value = emptyList()
         else { delay(120); value = withContext(Dispatchers.Default) { navigation?.search(query).orEmpty() } }
     }
-    Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent() } } }.imePadding().systemBarsPadding()) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassCircle(dismiss, size = 44.dp, label = "Fechar busca no artigo") {
-                    Icon(Icons.Outlined.Close, null, tint = LocalGlassInk.current)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Buscar no artigo", style = MaterialTheme.typography.headlineSmall, color = FolioPalette.Ink)
-                    Text(title, style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary, maxLines = 2)
-                }
-            }
-            val hits = matches
-            if (query.isBlank()) Text("Digite uma palavra ou frase para encontrar trechos.", color = FolioPalette.Secondary)
-            else if (hits == null || navigation == null) Text("Buscando…", color = FolioPalette.Secondary)
-            else if (hits.isEmpty()) Text("Nenhuma ocorrência encontrada.", color = FolioPalette.Secondary)
-            else {
-                val selected = search.selected.coerceIn(0, hits.lastIndex)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${selected + 1} / ${hits.size}${if (hits.size == 500) "+" else ""}", Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink)
-                    GlassCircle({ search.selected = (selected - 1 + hits.size) % hits.size }, size = 40.dp,
-                        label = "Ocorrência anterior") { Icon(Icons.Outlined.KeyboardArrowUp, null, tint = LocalGlassInk.current) }
-                    GlassCircle({ search.selected = (selected + 1) % hits.size }, size = 40.dp,
-                        label = "Próxima ocorrência") { Icon(Icons.Outlined.KeyboardArrowDown, null, tint = LocalGlassInk.current) }
-                    GlassTextAction("Ir", { keyboard?.hide(); onJump(hits[selected].item, true, true) }, accent = FolioPalette.Olive)
-                }
-            }
-            val results = matches.orEmpty()
-            val listState = rememberLazyListState()
-            LaunchedEffect(search.selected, results) {
-                if (results.isNotEmpty()) listState.scrollToItem(search.selected.coerceIn(0, results.lastIndex))
-            }
-            LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(top = 12.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(results.size) { index ->
-                    val hit = results[index]
-                    FolioSettingsCard {
-                        val highlight = FolioPalette.OliveSoft
-                        Text(buildAnnotatedString {
-                            append(hit.text.substring(0, hit.start))
-                            withStyle(SpanStyle(background = highlight, color = FolioPalette.Ink)) { append(hit.text.substring(hit.start, hit.end)) }
-                            append(hit.text.substring(hit.end))
-                        }, color = FolioPalette.Ink, style = MaterialTheme.typography.bodyMedium)
-                        GlassTextAction(if (search.selected == index) "Ir para este trecho · selecionado" else "Ir para este trecho", {
-                            search.selected = index; keyboard?.hide(); onJump(hit.item, true, true)
-                        }, accent = FolioPalette.Olive)
+    CompositionLocalProvider(LocalBackdrop provides emptyBackdrop()) {
+        GlassLayer(
+            modifier = Modifier.fillMaxSize(),
+            content = { Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) },
+            above = {
+                Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent() } } }.imePadding().systemBarsPadding()) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            GlassCircle(dismiss, size = 44.dp, label = "Fechar busca no artigo") {
+                                Icon(Icons.Outlined.Close, null, tint = LocalGlassInk.current)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text("Buscar no artigo", style = MaterialTheme.typography.headlineSmall, color = FolioPalette.Ink)
+                                Text(title, style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary, maxLines = 2)
+                            }
+                        }
+                        val hits = matches
+                        if (query.isBlank()) Text("Digite uma palavra ou frase para encontrar trechos.", color = FolioPalette.Secondary)
+                        else if (hits == null || navigation == null) Text("Buscando…", color = FolioPalette.Secondary)
+                        else if (hits.isEmpty()) Text("Nenhuma ocorrência encontrada.", color = FolioPalette.Secondary)
+                        else {
+                            val selected = search.selected.coerceIn(0, hits.lastIndex)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("${selected + 1} / ${hits.size}${if (hits.size == 500) "+" else ""}", Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink)
+                                GlassCircle({ search.selected = (selected - 1 + hits.size) % hits.size }, size = 40.dp,
+                                    label = "Ocorrência anterior") { Icon(Icons.Outlined.KeyboardArrowUp, null, tint = LocalGlassInk.current) }
+                                GlassCircle({ search.selected = (selected + 1) % hits.size }, size = 40.dp,
+                                    label = "Próxima ocorrência") { Icon(Icons.Outlined.KeyboardArrowDown, null, tint = LocalGlassInk.current) }
+                                GlassTextAction("Ir", { keyboard?.hide(); onJump(hits[selected].item, true, true) }, accent = FolioPalette.Olive)
+                            }
+                        }
+                        val results = matches.orEmpty()
+                        val listState = rememberLazyListState()
+                        LaunchedEffect(search.selected, results) {
+                            if (results.isNotEmpty()) listState.scrollToItem(search.selected.coerceIn(0, results.lastIndex))
+                        }
+                        LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentPadding = PaddingValues(top = 12.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(results.size) { index ->
+                                val hit = results[index]
+                                FolioSettingsCard {
+                                    val highlight = FolioPalette.OliveSoft
+                                    Text(buildAnnotatedString {
+                                        append(hit.text.substring(0, hit.start))
+                                        withStyle(SpanStyle(background = highlight, color = FolioPalette.Ink)) { append(hit.text.substring(hit.start, hit.end)) }
+                                        append(hit.text.substring(hit.end))
+                                    }, color = FolioPalette.Ink, style = MaterialTheme.typography.bodyMedium)
+                                    GlassTextAction(if (search.selected == index) "Ir para este trecho · selecionado" else "Ir para este trecho", {
+                                        search.selected = index; keyboard?.hide(); onJump(hit.item, true, true)
+                                    }, accent = FolioPalette.Olive)
+                                }
+                            }
+                        }
                     }
+                    // Exactly the same morphing glass search capsule used by the library dock.
+                    ReaderFloatingNavigationBar(
+                        items = emptyList(), selectedId = null, compact = false, query = query,
+                        searchExpanded = expanded, searchLabels = ReaderNavigationSearchLabels(
+                            search = "Buscar no artigo", placeholder = "Palavra ou frase", close = "Fechar busca",
+                            clear = "Limpar busca", backToTabs = "Voltar à leitura"),
+                        onSelect = {}, onQueryChange = { search.query = it.take(250); search.selected = 0 },
+                        onSearchOpen = { expanded = true }, onSearchClose = dismiss, onSearchCollapseToTabs = dismiss,
+                        modifier = Modifier.align(Alignment.BottomCenter), onSearchSubmit = { keyboard?.hide() },
+                        autoFocusSearch = requestKeyboard, imeAlreadyConsumed = true,
+                    )
                 }
-            }
-        }
-        // Exactly the same morphing glass search capsule used by the library dock.
-        ReaderFloatingNavigationBar(
-            items = emptyList(), selectedId = null, compact = false, query = query,
-            searchExpanded = expanded, searchLabels = ReaderNavigationSearchLabels(
-                search = "Buscar no artigo", placeholder = "Palavra ou frase", close = "Fechar busca",
-                clear = "Limpar busca", backToTabs = "Voltar à leitura"),
-            onSelect = {}, onQueryChange = { search.query = it.take(250); search.selected = 0 },
-            onSearchOpen = { expanded = true }, onSearchClose = dismiss, onSearchCollapseToTabs = dismiss,
-            modifier = Modifier.align(Alignment.BottomCenter), onSearchSubmit = { keyboard?.hide() },
-            autoFocusSearch = requestKeyboard, imeAlreadyConsumed = true,
+            },
         )
     }
 }
@@ -188,25 +198,48 @@ internal fun ReaderArticleSearchScreen(
 internal fun locateQuote(quote: String, block: Int?, navigation: ReaderNavigationContent?): Int? {
     if (quote.isBlank()) return null
     val normalized = quote.replace(Regex("""\s+"""), " ").trim()
-    val candidates = navigation?.blocks.orEmpty().filter { it.text.contains(normalized, ignoreCase = true) }
-    return candidates.firstOrNull { it.item == block }?.item ?: candidates.singleOrNull()?.item
+    val blocks = navigation?.blocks.orEmpty()
+    val candidates = blocks.filter { it.text.contains(normalized, ignoreCase = true) }
+    candidates.firstOrNull { it.item == block }?.let { return it.item }
+    candidates.singleOrNull()?.let { return it.item }
+    if (candidates.isNotEmpty() || !quote.contains('\n')) return null
+    val firstLine = quote.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: return null
+    val spanning = blocks.indices.filter { index ->
+        val first = blocks[index].text
+        val start = first.indexOf(firstLine, ignoreCase = true)
+        if (start < 0) false else {
+            val joined = buildString {
+                append(first.substring(start))
+                var i = index + 1
+                while (length < normalized.length && i < blocks.size) {
+                    append(' ').append(blocks[i++].text)
+                }
+            }
+            joined.startsWith(normalized, ignoreCase = true)
+        }
+    }.map { blocks[it].item }
+    return spanning.firstOrNull { it == block } ?: spanning.singleOrNull()
 }
 
 @Composable
 private fun ColumnScope.ReaderNotesContent(
     articleId: String, navigation: ReaderNavigationContent?, repository: ArticleRepository,
+    initialQuote: String?, onQuoteConsumed: () -> Unit,
     onJump: (Int) -> Unit,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val notes by remember(repository, articleId) { repository.observeAnnotations(articleId) }.collectAsState(emptyList())
-    var quote by remember(articleId) { mutableStateOf("") }
+    var quote by remember(articleId) { mutableStateOf(initialQuote.orEmpty()) }
+    var editing by remember(articleId) { mutableStateOf(initialQuote != null) }
     var draft by remember(articleId) { mutableStateOf("") }
     var editId by remember(articleId) { mutableStateOf<String?>(null) }
     var deletion by remember(articleId) { mutableStateOf<ReaderAnnotationEntity?>(null) }
     var filter by remember(articleId) { mutableIntStateOf(0) }
     var message by remember(articleId) { mutableStateOf<String?>(null) }
     var saving by remember(articleId) { mutableStateOf(false) }
+    LaunchedEffect(initialQuote) {
+        if (initialQuote != null) { quote = initialQuote; editing = true; onQuoteConsumed() }
+    }
     LaunchedEffect(repository, articleId) {
         try { repository.migrateLegacyNotes(articleId) }
         catch (cancelled: CancellationException) { throw cancelled }
@@ -223,18 +256,13 @@ private fun ColumnScope.ReaderNotesContent(
                 }
             }
         }
-        item {
+        if (editing) item {
             FolioSettingsCard {
-                Text(if (editId == null) "Novo destaque ou nota" else "Editar anotação",
+                Text(if (editId == null) "Salvar como nota" else "Editar anotação",
                     style = MaterialTheme.typography.titleMedium, color = FolioPalette.Ink)
-                Text("Selecione e copie um trecho no leitor; depois use Colar trecho.",
-                    style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary, modifier = Modifier.padding(vertical = 6.dp))
-                GlassTextField(quote, { quote = it.take(12000) }, "Trecho citado", singleLine = false, accent = FolioPalette.Olive)
-                GlassTextAction("Colar trecho", {
-                    val clipboard = context.getSystemService(ClipboardManager::class.java)
-                    val pasted = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-                    if (!pasted.isNullOrBlank()) quote = pasted.take(12000) else message = "Nenhum texto copiado."
-                }, accent = FolioPalette.Olive)
+                if (quote.isNotBlank()) Text(quote,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
+                    color = FolioPalette.Ink, modifier = Modifier.padding(vertical = 10.dp))
                 GlassTextField(draft, { draft = it.take(12000) }, "Sua anotação (opcional)", singleLine = false, accent = FolioPalette.Olive)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassTextAction("Salvar", {
@@ -242,18 +270,24 @@ private fun ColumnScope.ReaderNotesContent(
                         val q = quote.trim(); val n = draft.trim(); val id = editId
                         scope.launch {
                             try {
+                                if (q.length > 12000) { message = "Selecione um trecho de até 12.000 caracteres."; return@launch }
                                 repository.saveAnnotation(articleId, q, n, locateQuote(q, null, navigation), id)
-                                quote = ""; draft = ""; editId = null; message = null
+                                quote = ""; draft = ""; editId = null; editing = false; message = null
                             } catch (cancelled: CancellationException) { throw cancelled }
                             catch (_: Exception) { message = "Não foi possível salvar a anotação." }
                             finally { saving = false }
                         }
                     }, enabled = !saving && (quote.isNotBlank() || draft.isNotBlank()), primary = true, accent = FolioPalette.Olive)
-                    if (editId != null) GlassTextAction("Cancelar", { quote = ""; draft = ""; editId = null })
+                    GlassTextAction("Cancelar", { quote = ""; draft = ""; editId = null; editing = false })
                 }
-                message?.let { Text(it, color = FolioPalette.Secondary, style = MaterialTheme.typography.bodySmall) }
             }
         }
+        if (!editing) item {
+            Text("Selecione um trecho no artigo e toque em Salvar como nota.",
+                style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary,
+                modifier = Modifier.padding(8.dp))
+        }
+        message?.let { warning -> item { Text(warning, color = FolioPalette.Secondary, style = MaterialTheme.typography.bodySmall) } }
         if (filtered.isEmpty()) item { Text("Nenhuma anotação nesta categoria.", color = FolioPalette.Secondary, modifier = Modifier.padding(8.dp)) }
         items(filtered, key = { it.id }) { note ->
             FolioSettingsCard {
@@ -262,7 +296,7 @@ private fun ColumnScope.ReaderNotesContent(
                 val anchor = locateQuote(note.quote, note.block, navigation)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (anchor != null) GlassTextAction("Ir ao trecho", { onJump(anchor) }, accent = FolioPalette.Olive)
-                    GlassTextAction("Editar", { quote = note.quote; draft = note.note; editId = note.id })
+                    GlassTextAction("Editar", { quote = note.quote; draft = note.note; editId = note.id; editing = true })
                     GlassTextAction("Excluir", { deletion = note }, accent = FolioPalette.Clay)
                 }
             }

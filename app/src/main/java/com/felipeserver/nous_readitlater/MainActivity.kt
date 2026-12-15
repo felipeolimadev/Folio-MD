@@ -815,13 +815,18 @@ private fun ReaderApp(
             articleNotes.mapNotNull { locateQuote(it.quote, it.block, readerDocument?.navigation) }.toSet()
         }
     }
+    val jumpReduceMotion = LocalReduceMotion.current
+    val jumpTopClearance = with(LocalDensity.current) { 76.dp.roundToPx() }
+    var selectedQuote by remember(readingId) { mutableStateOf<String?>(null) }
     fun jumpToReaderItem(item: Int, highlight: Boolean = false, close: Boolean = true) {
         val index = readerDocument?.index ?: return
         if (item !in 0 until index.itemCount) return
         readerFocusItem = item.takeIf { highlight }
         if (close) { readerActionPanel = null; readerActionsExpanded = false }
         scope.launch {
-            readerListState.scrollToItem(item)
+            val offset = if (item == 0) 0 else -jumpTopClearance
+            if (jumpReduceMotion) readerListState.scrollToItem(item, offset)
+            else readerListState.animateScrollToItem(item, offset)
         }
     }
 
@@ -835,7 +840,7 @@ private fun ReaderApp(
     }
 
     BackHandler(enabled = readerActionsExpanded || readerActionPanel != null) {
-        if (readerActionPanel != null) readerActionPanel = null else readerActionsExpanded = false
+        if (readerActionPanel != null) { readerActionPanel = null; selectedQuote = null } else readerActionsExpanded = false
     }
     val persistedReadingProgress = remember(readingId) { mutableStateOf((article?.saved?.readProgress ?: 0f) * 100f) }
     androidx.compose.runtime.SideEffect {
@@ -1010,6 +1015,11 @@ private fun ReaderApp(
                     externalDocument = readerDocument,
                     focusItem = readerFocusItem,
                     savedHighlightItems = savedHighlightItems,
+                    onQuoteSelected = { quote ->
+                        selectedQuote = quote
+                        readerActionPanel = ReaderActionPanel.Notes
+                        readerActionsExpanded = false
+                    },
                     statusBarInset = topInset,
                     selectedProcessorId = selectedProcessorId,
                     selectedMarkdownRenderer = selectedMarkdownRenderer,
@@ -1209,8 +1219,10 @@ private fun ReaderApp(
                 navigation = readerDocument?.navigation,
                 currentItem = readerListState.firstVisibleItemIndex,
                 speech = speech, repository = repository, search = readerSearch,
+                initialQuote = selectedQuote,
+                onQuoteConsumed = { selectedQuote = null },
                 onJump = ::jumpToReaderItem,
-                onDismiss = { readerActionPanel = null },
+                onDismiss = { readerActionPanel = null; selectedQuote = null },
             )
         }
         if (showManualLinkSheet && captureFeedback == null) {
@@ -1889,6 +1901,7 @@ private fun ArticleScreen(
     externalDocument: ReaderDocument? = null,
     focusItem: Int? = null,
     savedHighlightItems: Set<Int> = emptySet(),
+    onQuoteSelected: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
@@ -2122,6 +2135,7 @@ private fun ArticleScreen(
             lazyListState = scrollState,
             focusItem = focusItem,
             savedHighlightItems = savedHighlightItems,
+            onQuoteSelected = onQuoteSelected,
             header = readerHeader,
             articleId = article.saved?.id,
             renderer = MarkdownRenderer.fromStoredValue(selectedMarkdownRenderer),

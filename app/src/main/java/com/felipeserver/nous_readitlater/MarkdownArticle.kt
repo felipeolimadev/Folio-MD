@@ -40,6 +40,10 @@ import com.mikepenz.markdown.model.ImageData
 import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.State
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.rememberSelectionState
+import androidx.compose.foundation.text.selection.SelectionState
+import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
+import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -203,6 +207,8 @@ internal fun MarkdownArticle(
     focusItem: Int? = null,
     savedHighlightItems: Set<Int> = emptySet(),
     header: @Composable () -> Unit = {},
+    onQuoteSelected: ((String) -> Unit)? = null,
+    selectionState: SelectionState? = null,
 ) {
     val context = LocalContext.current
     val loadedDocument = if (managedDocument) document else rememberReaderDocument(markdown, articleId)
@@ -264,7 +270,20 @@ internal fun MarkdownArticle(
 
     }
     CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
-        SelectionContainer(modifier = modifier) {
+        val selection = selectionState ?: rememberSelectionState()
+        val menuModifier = if (onQuoteSelected == null) Modifier else Modifier.appendTextContextMenuComponents {
+            if (selection.selectedTexts.any { it.text.isNotBlank() }) {
+                item(key = SaveReaderQuoteMenuKey, label = "Salvar como nota") {
+                    val quote = selection.selectedTexts.joinToString("\n") { it.text }.trim()
+                    if (quote.isNotBlank()) {
+                        close()
+                        selection.clear()
+                        onQuoteSelected(quote)
+                    }
+                }
+            }
+        }
+        SelectionContainer(state = selection, modifier = modifier.then(menuModifier)) {
             Markdown(
                 state = parsed,
                 typography = markdownTypography(
@@ -350,6 +369,8 @@ internal fun MarkdownArticle(
         }
     }
 }
+
+private object SaveReaderQuoteMenuKey
 
 private object FolioArticleImageTransformer : ImageTransformer by Coil3ImageTransformerImpl {
     @Composable
