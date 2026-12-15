@@ -29,7 +29,23 @@ val googleWebClientId = providers.gradleProperty("NOUS_GOOGLE_WEB_CLIENT_ID")
 val ciSigningEnabled = listOf(ciKeystorePath, ciKeystorePassword, ciKeyAlias, ciKeyPassword)
     .all { !it.isNullOrBlank() }
 // CI may omit signing only for explicitly allowlisted JVM-only tasks.
-val requestedTasks = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
+// Gradle includes task options and their values in taskNames (e.g. --tests PATTERN).
+// Strip only the recognized test-filter option, not arbitrary arguments or tasks.
+val requestedTasks = buildList {
+    val args = gradle.startParameter.taskNames.iterator()
+    while (args.hasNext()) {
+        val arg = args.next()
+        if (arg == "--tests") {
+            require(args.hasNext()) { "--tests requires a pattern" }
+            val pattern = args.next()
+            require(!pattern.startsWith("-") && !pattern.contains(':')) { "Invalid test filter" }
+        } else if (arg.startsWith("--tests=")) {
+            require(arg.substringAfter('=').isNotBlank()) { "--tests requires a pattern" }
+        } else {
+            add(arg.substringAfterLast(':'))
+        }
+    }
+}
 val fastFeedbackTasks = setOf("compileDebugKotlin", "testDebugUnitTest",
     "recordRoborazziDebug", "verifyRoborazziDebug", "compareRoborazziDebug", "verifyAndRecordRoborazziDebug")
 val jvmOnly = requestedTasks.isNotEmpty() && requestedTasks.all { it in fastFeedbackTasks }
