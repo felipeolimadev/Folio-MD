@@ -1,7 +1,10 @@
 package com.felipeserver.nous_readitlater
 
 import android.content.ClipboardManager
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -11,9 +14,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.Dp
+import com.felipeserver.nous_readitlater.ui.components.ReaderFloatingNavigationBar
+import com.felipeserver.nous_readitlater.ui.components.ReaderNavigationSearchLabels
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -58,7 +66,7 @@ internal fun ReaderActionSheet(
     GlassSheet(onDismiss = onDismiss, title = sheetTitle, subtitle = title) {
         when (panel) {
             ReaderActionPanel.Index -> ReaderIndexContent(navigation, currentItem) { onJump(it, false, true) }
-            ReaderActionPanel.Search -> ReaderSearchContent(navigation, search, onJump)
+            ReaderActionPanel.Search -> Unit
             ReaderActionPanel.Notes -> ReaderNotesContent(articleId, navigation, repository) { onJump(it, true, true) }
             ReaderActionPanel.Speech -> ReaderSpeechContent(speech, currentItem)
         }
@@ -66,7 +74,7 @@ internal fun ReaderActionSheet(
 }
 
 @Composable
-private fun ColumnScope.ReaderIndexContent(navigation: ReaderNavigationContent?, currentItem: Int, onJump: (Int) -> Unit) {
+internal fun ColumnScope.ReaderIndexContent(navigation: ReaderNavigationContent?, currentItem: Int, onJump: (Int) -> Unit) {
     val headings = navigation?.headings.orEmpty()
     val active = headings.indexOfLast { it.item <= currentItem }
     LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 8.dp),
@@ -77,7 +85,7 @@ private fun ColumnScope.ReaderIndexContent(navigation: ReaderNavigationContent?,
         }
         if (navigation == null) item { Text("Preparando índice…", Modifier.padding(16.dp), color = FolioPalette.Secondary) }
         else if (headings.isEmpty()) item {
-            Text("Este artigo não contém títulos de seção no Markdown extraído.",
+            Text("Não foram encontrados títulos de seção identificáveis no conteúdo salvo.",
                 Modifier.padding(16.dp), color = FolioPalette.Secondary, style = MaterialTheme.typography.bodyMedium)
         }
         items(headings.size) { index ->
@@ -94,56 +102,86 @@ private fun ColumnScope.ReaderIndexContent(navigation: ReaderNavigationContent?,
     }
 }
 
+/** Full screen destination layered over the existing reader; retains its scroll/AST. */
 @Composable
-private fun ColumnScope.ReaderSearchContent(
-    navigation: ReaderNavigationContent?, search: ReaderSearchSession,
-    onJump: (Int, Boolean, Boolean) -> Unit,
+internal fun ReaderArticleSearchScreen(
+    title: String, navigation: ReaderNavigationContent?, search: ReaderSearchSession,
+    onJump: (Int, Boolean, Boolean) -> Unit, onDismiss: () -> Unit,
+    requestKeyboard: Boolean = true,
 ) {
+    var expanded by remember { mutableStateOf(!requestKeyboard) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { if (requestKeyboard) { withFrameNanos { }; expanded = true } }
+    val dismiss = { keyboard?.hide(); onDismiss() }
+    DisposableEffect(keyboard) { onDispose { keyboard?.hide() } }
     val query = search.query
     val matches by produceState<List<ReaderMatch>?>(null, navigation, query) {
         value = null
         if (query.isBlank()) value = emptyList()
-        else {
-            delay(120)
-            value = withContext(Dispatchers.Default) { navigation?.search(query).orEmpty() }
-        }
+        else { delay(120); value = withContext(Dispatchers.Default) { navigation?.search(query).orEmpty() } }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        GlassTextField(query, { search.query = it.take(250); search.selected = 0 }, "Palavra ou frase", accent = FolioPalette.Olive)
-        val hits = matches
-        if (query.isBlank()) Text("Digite um termo para encontrar trechos do artigo.", color = FolioPalette.Secondary)
-        else if (hits == null) Text("Buscando…", color = FolioPalette.Secondary)
-        else if (hits.isEmpty()) Text("Nenhuma ocorrência encontrada.", color = FolioPalette.Secondary)
-        else {
-            val selected = search.selected.coerceIn(0, hits.lastIndex)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${selected + 1} / ${hits.size}${if (hits.size == 500) "+" else ""}", Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink)
-                GlassCircle({ search.selected = (selected - 1 + hits.size) % hits.size; onJump(hits[search.selected].item, true, false) },
-                    size = 40.dp, label = "Ocorrência anterior") { Icon(Icons.Outlined.KeyboardArrowUp, null, tint = LocalGlassInk.current) }
-                GlassCircle({ search.selected = (selected + 1) % hits.size; onJump(hits[search.selected].item, true, false) },
-                    size = 40.dp, label = "Próxima ocorrência") { Icon(Icons.Outlined.KeyboardArrowDown, null, tint = LocalGlassInk.current) }
-                GlassTextAction("Ir", { onJump(hits[selected].item, true, true) }, accent = FolioPalette.Olive)
+    Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent() } } }.imePadding().systemBarsPadding()) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassCircle(dismiss, size = 44.dp, label = "Fechar busca no artigo") {
+                    Icon(Icons.Outlined.Close, null, tint = LocalGlassInk.current)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Buscar no artigo", style = MaterialTheme.typography.headlineSmall, color = FolioPalette.Ink)
+                    Text(title, style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary, maxLines = 2)
+                }
+            }
+            val hits = matches
+            if (query.isBlank()) Text("Digite uma palavra ou frase para encontrar trechos.", color = FolioPalette.Secondary)
+            else if (hits == null || navigation == null) Text("Buscando…", color = FolioPalette.Secondary)
+            else if (hits.isEmpty()) Text("Nenhuma ocorrência encontrada.", color = FolioPalette.Secondary)
+            else {
+                val selected = search.selected.coerceIn(0, hits.lastIndex)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${selected + 1} / ${hits.size}${if (hits.size == 500) "+" else ""}", Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink)
+                    GlassCircle({ search.selected = (selected - 1 + hits.size) % hits.size }, size = 40.dp,
+                        label = "Ocorrência anterior") { Icon(Icons.Outlined.KeyboardArrowUp, null, tint = LocalGlassInk.current) }
+                    GlassCircle({ search.selected = (selected + 1) % hits.size }, size = 40.dp,
+                        label = "Próxima ocorrência") { Icon(Icons.Outlined.KeyboardArrowDown, null, tint = LocalGlassInk.current) }
+                    GlassTextAction("Ir", { keyboard?.hide(); onJump(hits[selected].item, true, true) }, accent = FolioPalette.Olive)
+                }
+            }
+            val results = matches.orEmpty()
+            val listState = rememberLazyListState()
+            LaunchedEffect(search.selected, results) {
+                if (results.isNotEmpty()) listState.scrollToItem(search.selected.coerceIn(0, results.lastIndex))
+            }
+            LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(top = 12.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(results.size) { index ->
+                    val hit = results[index]
+                    FolioSettingsCard {
+                        val highlight = FolioPalette.OliveSoft
+                        Text(buildAnnotatedString {
+                            append(hit.text.substring(0, hit.start))
+                            withStyle(SpanStyle(background = highlight, color = FolioPalette.Ink)) { append(hit.text.substring(hit.start, hit.end)) }
+                            append(hit.text.substring(hit.end))
+                        }, color = FolioPalette.Ink, style = MaterialTheme.typography.bodyMedium)
+                        GlassTextAction(if (search.selected == index) "Ir para este trecho · selecionado" else "Ir para este trecho", {
+                            search.selected = index; keyboard?.hide(); onJump(hit.item, true, true)
+                        }, accent = FolioPalette.Olive)
+                    }
+                }
             }
         }
-    }
-    val hits = matches.orEmpty()
-    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(hits.size) { index ->
-            val hit = hits[index]
-            FolioSettingsCard {
-                val highlight = FolioPalette.OliveSoft
-                Text(buildAnnotatedString {
-                    append(hit.text.substring(0, hit.start))
-                    withStyle(SpanStyle(background = highlight, color = FolioPalette.Ink)) { append(hit.text.substring(hit.start, hit.end)) }
-                    append(hit.text.substring(hit.end))
-                }, color = FolioPalette.Ink, style = MaterialTheme.typography.bodyMedium)
-                GlassTextAction(if (search.selected == index) "Ir para este trecho · selecionado" else "Ir para este trecho", {
-                    search.selected = index; onJump(hit.item, true, true)
-                }, accent = FolioPalette.Olive)
-            }
-        }
+        // Exactly the same morphing glass search capsule used by the library dock.
+        ReaderFloatingNavigationBar(
+            items = emptyList(), selectedId = null, compact = false, query = query,
+            searchExpanded = expanded, searchLabels = ReaderNavigationSearchLabels(
+                search = "Buscar no artigo", placeholder = "Palavra ou frase", close = "Fechar busca",
+                clear = "Limpar busca", backToTabs = "Voltar à leitura"),
+            onSelect = {}, onQueryChange = { search.query = it.take(250); search.selected = 0 },
+            onSearchOpen = { expanded = true }, onSearchClose = dismiss, onSearchCollapseToTabs = dismiss,
+            modifier = Modifier.align(Alignment.BottomCenter), onSearchSubmit = { keyboard?.hide() },
+            autoFocusSearch = requestKeyboard, imeAlreadyConsumed = true,
+        )
     }
 }
 
@@ -321,8 +359,8 @@ private fun ColumnScope.ReaderSpeechContent(speech: ReaderSpeechState, currentIt
 
 
 @Composable
-internal fun LibraryAnnotationsSheet(repository: ArticleRepository, articles: List<Article>,
-    onOpen: (Article) -> Unit, onDismiss: () -> Unit) {
+internal fun LibraryAnnotationsScreen(repository: ArticleRepository, articles: List<Article>,
+    listState: LazyListState, statusBarInset: Dp, onOpen: (Article) -> Unit) {
     val notes by remember(repository) { repository.observeAllAnnotations() }.collectAsState(emptyList())
     val titles = remember(articles) { articles.associateBy { it.id } }
     LaunchedEffect(repository, titles.keys) {
@@ -332,27 +370,36 @@ internal fun LibraryAnnotationsSheet(repository: ArticleRepository, articles: Li
             catch (_: Exception) { /* Old preferences remain intact; opening the article permits retry. */ }
         }
     }
+    LibraryAnnotationsContent(notes, articles, listState, statusBarInset, onOpen)
+}
+
+@Composable
+internal fun LibraryAnnotationsContent(notes: List<ReaderAnnotationEntity>, articles: List<Article>,
+    listState: LazyListState, statusBarInset: Dp, onOpen: (Article) -> Unit) {
+    val titles = remember(articles) { articles.associateBy { it.id } }
     var query by remember { mutableStateOf("") }
     val filtered = remember(notes, query, titles) {
         notes.filter { note -> titles.containsKey(note.articleId) &&
             (query.isBlank() || listOf(note.quote, note.note, titles[note.articleId]?.title.orEmpty()).any { it.contains(query, ignoreCase = true) }) }
     }
-    GlassSheet(onDismiss = onDismiss, title = "Anotações", subtitle = "Destaques e notas da sua biblioteca") {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp),
+        contentPadding = PaddingValues(top = statusBarInset + 68.dp, bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text("Anotações", style = MaterialTheme.typography.headlineLarge, color = FolioPalette.Ink)
+            Text("Destaques e notas da sua biblioteca", color = FolioPalette.Secondary, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(14.dp))
             GlassTextField(query, { query = it }, "Buscar nas anotações", accent = FolioPalette.Olive)
         }
-        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (filtered.isEmpty()) item {
-                Text("Nenhuma anotação encontrada.", color = FolioPalette.Secondary, modifier = Modifier.padding(8.dp))
-            }
-            items(filtered, key = { it.articleId + ":" + it.id }) { note ->
-                FolioSettingsCard {
-                    Text(titles[note.articleId]?.title.orEmpty(), color = FolioPalette.Olive, style = MaterialTheme.typography.labelMedium)
-                    if (note.quote.isNotBlank()) Text(note.quote, color = FolioPalette.Ink, style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic))
-                    if (note.note.isNotBlank()) Text(note.note, color = FolioPalette.Secondary, style = MaterialTheme.typography.bodyMedium)
-                    GlassTextAction("Abrir artigo e notas", { titles[note.articleId]?.let(onOpen) }, accent = FolioPalette.Olive)
-                }
+        if (filtered.isEmpty()) item {
+            Text("Nenhuma anotação encontrada.", color = FolioPalette.Secondary, modifier = Modifier.padding(8.dp))
+        }
+        items(filtered, key = { it.articleId + ":" + it.id }) { note ->
+            FolioSettingsCard {
+                Text(titles[note.articleId]?.title.orEmpty(), color = FolioPalette.Olive, style = MaterialTheme.typography.labelMedium)
+                if (note.quote.isNotBlank()) Text(note.quote, color = FolioPalette.Ink, style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic))
+                if (note.note.isNotBlank()) Text(note.note, color = FolioPalette.Secondary, style = MaterialTheme.typography.bodyMedium)
+                GlassTextAction("Abrir artigo e notas", { titles[note.articleId]?.let(onOpen) }, accent = FolioPalette.Olive)
             }
         }
     }

@@ -42,6 +42,9 @@ private val headingLevels = mapOf(E.ATX_1 to 1, E.ATX_2 to 2, E.ATX_3 to 3,
 
 private val inlineLink = Regex("""!?\[([^]]*)]\([^)]*\)|\[([^]]+)]\[[^]]*]""")
 private val markup = Regex("""(?m)^ {0,3}(#{1,6}\s+|>\s*|[-+*]\s+|\d+[.)]\s+)|[\x60*_~]+|<[^>]+>""")
+// Some publishers encode section titles as standalone styled paragraphs, not h1–h6.
+private val numberedSection = Regex("""(?i)^(?:part|chapter|section|parte|capítulo|seção)\s+(\d{1,3})([a-z]?)\s*[:.：–—-]\s+.{1,150}$""")
+private val fragmentLink = Regex("""\[([^]\n]+)]\((?:https?://[^\s)#]+)?#[^\s)]+\)""")
 private val whitespace = Regex("""\s+""")
 
 /** Build once from the exact parsed document used by the LazyColumn. Block numbers
@@ -50,6 +53,9 @@ private val whitespace = Regex("""\s+""")
 internal fun readerNavigationContent(state: State.Success): ReaderNavigationContent {
     val headings = mutableListOf<ReaderHeading>()
     val blocks = mutableListOf<ReaderTextBlock>()
+    val paragraphCandidates = mutableListOf<Pair<Int, String>>()
+    val tocLabels = mutableSetOf<String>()
+    val tocItems = mutableSetOf<Int>()
     fun raw(node: ASTNode) = state.content.substring(node.startOffset, node.endOffset)
     fun clean(text: String) = whitespace.replace(markup.replace(
         inlineLink.replace(text) { it.groupValues[1].ifEmpty { it.groupValues[2] } }, ""), " ").trim()
@@ -68,9 +74,33 @@ internal fun readerNavigationContent(state: State.Success): ReaderNavigationCont
         val item = index + 1
         val text = clean(if (node.type == E.SETEXT_1 || node.type == E.SETEXT_2) raw(node).lineSequence().dropLastLine() else raw(node))
         if (text.isNotBlank()) blocks.add(ReaderTextBlock(item, text))
+        val source = raw(node).trim()
+        if (node.type != E.CODE_FENCE && node.type != E.CODE_BLOCK && !source.startsWith("![")) {
+            val links = fragmentLink.findAll(source).toList()
+            if (links.isNotEmpty()) {
+                tocItems.add(item)
+                links.forEach { tocLabels.add(clean(it.groupValues[1]).lowercase()) }
+            }
+            if (node.type == E.PARAGRAPH && text.length in 3..170 && !text.contains('\n') &&
+                source.lineSequence().count { it.isNotBlank() } == 1) {
+                paragraphCandidates.add(item to text)
+            }
+        }
         visit(node, item)
     }
-    return ReaderNavigationContent(headings, blocks)
+    // Only add independently identifiable section labels, not arbitrary bold sentences.
+    // Prefer body occurrences over the linked TOC. Some converters strip links entirely;
+    // for repeated numbered labels, the later standalone paragraph is the body section.
+    val explicit = headings.map { it.title.lowercase() }.toSet()
+    val fallback = paragraphCandidates.filter { (item, title) ->
+        item !in tocItems && title.lowercase() !in explicit &&
+            (numberedSection.matches(title) || title.lowercase() in tocLabels)
+    }.groupBy { it.second.lowercase() }.values.map { candidates ->
+        val (item, title) = candidates.last()
+        val suffix = numberedSection.matchEntire(title)?.groupValues?.get(2).orEmpty()
+        ReaderHeading(item, if (suffix.isNotEmpty()) 2 else 1, title)
+    }
+    return ReaderNavigationContent((headings + fallback).distinctBy { it.item to it.title }.sortedBy { it.item }, blocks)
 }
 
 private fun Sequence<String>.dropLastLine() = toList().dropLastWhile { it.isBlank() }.dropLast(1).joinToString(" ")

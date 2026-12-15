@@ -24,6 +24,53 @@ class ReaderToolsTest {
         assertEquals(hits.first().item, locateQuote("Neuralink neuralink", null, index))
     }
 
+    @Test fun editorialParagraphHeadingsSkipLinkedContentsAndRetainBodyAnchors() {
+        val source = """
+            **Contents**
+
+            **[Part 1: The Human Colossus](#part1)**
+
+            **[Part 2: The Brain](https://example.com/article#part2)**
+
+            [A named section](#named)
+
+            ---
+
+            **Part 1: The Human Colossus**
+
+            An ordinary paragraph with words.
+
+            **Part 2: The Brain**
+
+            **Part 2A: A detail**
+
+            **A named section**
+
+            **Important but not a section.**
+
+            ~~~
+            Part 9: A fake heading
+            ~~~
+        """.trimIndent()
+        val parsed = parseMarkdown(source) as State.Success
+        val headings = readerNavigationContent(parsed).headings
+        assertEquals(listOf("Part 1: The Human Colossus", "Part 2: The Brain", "Part 2A: A detail", "A named section"), headings.map { it.title })
+        assertEquals(listOf(1, 1, 2, 1), headings.map { it.level })
+        for (heading in headings) {
+            val node = parsed.node.children[heading.item - 1]
+            assertFalse(source.substring(node.startOffset, node.endOffset).contains("](#"))
+            assertTrue(node.startOffset > source.indexOf("---"))
+        }
+    }
+
+    @Test fun numberedSectionsWithStrippedLinksPreferLaterBodyOccurrence() {
+        val source = "Part 1: Intro\n\nPart 2: Details\n\nOpening paragraph.\n\nPart 1: Intro\n\nBody.\n\nPart 2: Details"
+        val parsed = parseMarkdown(source) as State.Success
+        val headings = readerNavigationContent(parsed).headings
+        assertEquals(2, headings.size)
+        assertTrue(parsed.node.children[headings.first().item - 1].startOffset > source.indexOf("Opening paragraph"))
+    }
+
     @Test fun speechSplitsAtWordsAndPreservesUnicodeAndAnchors() {
         val blocks = listOf(ReaderTextBlock(2, "Alpha beta gamma delta"), ReaderTextBlock(7, "🧠abcde"))
         val chunks = speechChunks(blocks, 8)

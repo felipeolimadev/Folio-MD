@@ -91,6 +91,8 @@ fun ReaderFloatingNavigationBar(
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
     onSearchSubmit: (String) -> Unit = {},
+    autoFocusSearch: Boolean = true,
+    imeAlreadyConsumed: Boolean = false,
 ) {
     val fieldFocus = remember { FocusRequester() }
     val buttonFocus = remember { FocusRequester() }
@@ -116,7 +118,7 @@ fun ReaderFloatingNavigationBar(
     val compactProgress = compactAnimation.value.coerceIn(0f, 1f)
     val height = (64f - 12f * compactProgress).dp
     GlassPerformanceMotion { kotlin.math.abs(compactAnimation.value - if (compact && !searchExpanded) 1f else 0f) > 0.001f }
-    val ime = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+    val ime = if (imeAlreadyConsumed) 0.dp else with(density) { WindowInsets.ime.getBottom(this).toDp() }
     val expansion by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (searchExpanded) 1f else 0f,
         animationSpec = if (LocalReaderReduceMotion.current || inspection) snap() else if (searchExpanded) GlassMotion.shape() else GlassMotion.shapeBack(),
@@ -158,6 +160,8 @@ fun ReaderFloatingNavigationBar(
                     selectedTintAlpha = 0.06f, opaqueSelection = selectedSurface,
                     selectedBlur = 20.dp, selectedRestingLens = 0.40f,
                 )
+            } else {
+                Spacer(Modifier.width((available - right).coerceAtLeast(0.dp)))
             }
             if (searchExpanded || fraction > 0.01f) {
                 Row(
@@ -189,8 +193,8 @@ fun ReaderFloatingNavigationBar(
                     }
                 }
                 // The field only exists once the new glass capsule is wide enough.
-                LaunchedEffect(searchExpanded, right >= 100.dp, inspection) {
-                    if (searchExpanded && right >= 100.dp && !inspection) {
+                LaunchedEffect(searchExpanded, right >= 100.dp, inspection, autoFocusSearch) {
+                    if (searchExpanded && right >= 100.dp && !inspection && autoFocusSearch) {
                         withFrameNanos { }
                         fieldFocus.requestFocus()
                         keyboard?.show()

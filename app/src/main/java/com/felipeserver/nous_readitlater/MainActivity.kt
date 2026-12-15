@@ -246,7 +246,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private enum class ReaderScreen { Library, Archive, Settings, Search, Article }
+internal enum class ReaderScreen { Library, Notes, Archive, Settings, Search, Article }
 private enum class AppThemeChoice(val label: String, val storedValue: String) {
     System("Sistema", "system"), Light("Claro", "light"), Dark("Escuro", "dark");
     companion object { fun from(value: String?) = entries.firstOrNull { it.storedValue == value } ?: System }
@@ -507,7 +507,6 @@ private fun ReaderApp(
     var query by rememberSaveable { mutableStateOf("") }
     var librarySearchExpanded by rememberSaveable { mutableStateOf(false) }
     var showManualLinkSheet by rememberSaveable { mutableStateOf(false) }
-    var showLibraryAnnotations by remember { mutableStateOf(false) }
     var openNotesFor by remember { mutableStateOf<String?>(null) }
     var selectedFilter by rememberSaveable { mutableStateOf(ReadingFilter.All) }
     var articleSort by rememberSaveable { mutableStateOf(ArticleSort.Newest) }
@@ -768,10 +767,10 @@ private fun ReaderApp(
         screen = settingsReturnScreen.takeUnless { it == ReaderScreen.Settings } ?: ReaderScreen.Library
     }
     BackHandler(enabled = screen == ReaderScreen.Settings, onBack = closeSettings)
-    BackHandler(enabled = screen == ReaderScreen.Article || screen == ReaderScreen.Search || screen == ReaderScreen.Archive) {
+    BackHandler(enabled = screen == ReaderScreen.Article || screen == ReaderScreen.Search || screen == ReaderScreen.Archive || screen == ReaderScreen.Notes) {
         screen = when (screen) {
             ReaderScreen.Article -> previousScreen
-            ReaderScreen.Search, ReaderScreen.Archive -> ReaderScreen.Library
+            ReaderScreen.Search, ReaderScreen.Archive, ReaderScreen.Notes -> ReaderScreen.Library
             else -> screen
         }
     }
@@ -877,11 +876,13 @@ private fun ReaderApp(
     val settingsScrollState = rememberScrollState()
     val libraryListState = rememberLazyListState()
     val archiveListState = rememberLazyListState()
+    val notesListState = rememberLazyListState()
     val searchListState = rememberLazyListState()
     GlassPerformanceMotion {
         when (screen) {
             ReaderScreen.Library -> libraryListState.isScrollInProgress
             ReaderScreen.Archive -> archiveListState.isScrollInProgress
+            ReaderScreen.Notes -> notesListState.isScrollInProgress
             ReaderScreen.Search -> searchListState.isScrollInProgress
             ReaderScreen.Settings -> settingsScrollState.isScrollInProgress
             else -> false
@@ -893,6 +894,7 @@ private fun ReaderApp(
     val navigationListState = when (screen) {
         ReaderScreen.Library -> libraryListState
         ReaderScreen.Archive -> archiveListState
+        ReaderScreen.Notes -> notesListState
         ReaderScreen.Search -> searchListState
         else -> null
     }
@@ -965,13 +967,16 @@ private fun ReaderApp(
                     sort = articleSort,
                     onFilter = { selectedFilter = it },
                     onSort = { articleSort = it },
-                    onOpenAnnotations = { showLibraryAnnotations = true },
                     query = query,
                     onQueryChange = { query = it },
                     onOpenArticle = onOpenArticle,
                     onArchiveArticle = archiveArticle,
                     onDeleteArticle = deleteArticle,
                 )
+                ReaderScreen.Notes -> LibraryAnnotationsScreen(repository, articles, notesListState, topInset, onOpen = { target ->
+                    openNotesFor = target.id
+                    onOpenArticle(target)
+                })
                 ReaderScreen.Search -> SearchScreen(
                     listState = searchListState,
                     onSearchFieldBounds = { searchFieldBounds = it },
@@ -1056,7 +1061,7 @@ private fun ReaderApp(
                 statusBarInset = topInset,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
-            if (!useHaze && screen in setOf(ReaderScreen.Library, ReaderScreen.Archive, ReaderScreen.Search)) {
+            if (!useHaze && screen in setOf(ReaderScreen.Library, ReaderScreen.Notes, ReaderScreen.Archive, ReaderScreen.Search)) {
                 CompactGlassHeader(
                     compact = compactNavigation,
                     syncing = driveSyncing && screen == ReaderScreen.Library,
@@ -1184,15 +1189,21 @@ private fun ReaderApp(
     }
 
     val readerOverlays: @Composable () -> Unit = {
-        if (showLibraryAnnotations && screen == ReaderScreen.Library && captureFeedback == null) {
-            LibraryAnnotationsSheet(repository, articles, onOpen = { target ->
-                showLibraryAnnotations = false
-                openNotesFor = target.id
-                onOpenArticle(target)
-            }, onDismiss = { showLibraryAnnotations = false })
-        }
         val panel = readerActionPanel
-        if (isReader && article != null && panel != null && captureFeedback == null) {
+        if (isReader && article != null && captureFeedback == null) {
+            AnimatedVisibility(
+                visible = panel == ReaderActionPanel.Search,
+                enter = if (reduceReaderMotion) EnterTransition.None else expandVertically(expandFrom = Alignment.Bottom, animationSpec = Fluid.rise()) + fadeIn(Fluid.fade()),
+                exit = if (reduceReaderMotion) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Bottom, animationSpec = Fluid.dismiss()) + fadeOut(Fluid.fade()),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                ReaderArticleSearchScreen(
+                    title = article.title, navigation = readerDocument?.navigation, search = readerSearch,
+                    onJump = ::jumpToReaderItem, onDismiss = { readerActionPanel = null },
+                )
+            }
+        }
+        if (isReader && article != null && panel != null && panel != ReaderActionPanel.Search && captureFeedback == null) {
             ReaderActionSheet(
                 panel = panel, articleId = article.id, title = article.title,
                 navigation = readerDocument?.navigation,
@@ -1326,7 +1337,7 @@ private fun ReaderApp(
                             )
                         }
                     } else {
-                        if (screen == ReaderScreen.Library || screen == ReaderScreen.Archive || screen == ReaderScreen.Search) {
+                        if (screen == ReaderScreen.Library || screen == ReaderScreen.Notes || screen == ReaderScreen.Archive || screen == ReaderScreen.Search) {
                             CompactGlassHeader(
                                 compact = compactNavigation,
                                 syncing = driveSyncing && screen == ReaderScreen.Library,
@@ -1553,7 +1564,6 @@ private fun LibraryScreen(
     onOpenArticle: (Article) -> Unit,
     onArchiveArticle: (Article) -> Unit,
     onDeleteArticle: (Article) -> Unit,
-    onOpenAnnotations: (() -> Unit)? = null,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val filtered = remember(articles, filter, sort, query) {
@@ -1661,9 +1671,6 @@ private fun LibraryScreen(
                         ArticleSort.entries.map { option ->
                             GlassMenuItem(option.label, if (sort == option) Icons.Outlined.Check else null, selected = sort == option) { onSort(option); sortMenuExpanded = false }
                         })
-                }
-                if (onOpenAnnotations != null) GlassCircle(onOpenAnnotations, size = 40.dp, label = "Anotações da biblioteca") {
-                    Icon(Icons.Outlined.EditNote, null, tint = FolioPalette.Ink, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -2889,13 +2896,14 @@ private fun ProgressBar(progress: () -> Float, modifier: Modifier = Modifier, tr
         })
 }
 
-private val readerNavigationItems = listOf(
+internal val readerNavigationItems = listOf(
     ReaderNavigationItem(ReaderScreen.Library.name, "Biblioteca", Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Filled.MenuBook),
+    ReaderNavigationItem(ReaderScreen.Notes.name, "Notas", Icons.Outlined.EditNote, Icons.Outlined.EditNote),
     ReaderNavigationItem(ReaderScreen.Archive.name, "Arquivo", Icons.Outlined.Archive, Icons.Filled.Archive),
 )
 
 @Composable
-private fun ReaderFloatingToolbar(
+internal fun ReaderFloatingToolbar(
     selected: ReaderScreen,
     bottomInset: Dp,
     onSelect: (ReaderScreen) -> Unit,
@@ -2911,7 +2919,7 @@ private fun ReaderFloatingToolbar(
     ReaderFloatingNavigationBar(
         items = readerNavigationItems,
         selectedId = when (selected) {
-            ReaderScreen.Library, ReaderScreen.Archive -> selected.name
+            ReaderScreen.Library, ReaderScreen.Notes, ReaderScreen.Archive -> selected.name
             else -> null
         },
         compact = compact,
