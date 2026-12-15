@@ -3,6 +3,7 @@ package com.felipeserver.nous_readitlater
 import com.mikepenz.markdown.model.State
 import org.intellij.markdown.MarkdownElementTypes as E
 import org.intellij.markdown.ast.ASTNode
+import org.intellij.markdown.MarkdownTokenTypes.Companion.HORIZONTAL_RULE
 
 internal data class ReaderHeading(val item: Int, val level: Int, val title: String)
 internal data class ReaderTextBlock(val item: Int, val text: String)
@@ -63,7 +64,7 @@ internal fun readerNavigationContent(state: State.Success): ReaderNavigationCont
         } else node.children.forEach { visit(it, item) }
     }
     state.node.children.forEachIndexed { index, node ->
-        if (node.type == E.LINK_DEFINITION || node.type == E.HORIZONTAL_RULE) return@forEachIndexed
+        if (node.type == E.LINK_DEFINITION || node.type == HORIZONTAL_RULE) return@forEachIndexed
         val item = index + 1
         val text = clean(if (node.type == E.SETEXT_1 || node.type == E.SETEXT_2) raw(node).lineSequence().dropLastLine() else raw(node))
         if (text.isNotBlank()) blocks.add(ReaderTextBlock(item, text))

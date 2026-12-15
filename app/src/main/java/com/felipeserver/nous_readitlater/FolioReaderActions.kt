@@ -148,7 +148,7 @@ private fun ColumnScope.ReaderSearchContent(
 
 internal fun locateQuote(quote: String, block: Int?, navigation: ReaderNavigationContent?): Int? {
     if (quote.isBlank()) return null
-    val normalized = quote.replace(Regex("\s+"), " ").trim()
+    val normalized = quote.replace(Regex("""\s+"""), " ").trim()
     val candidates = navigation?.blocks.orEmpty().filter { it.text.contains(normalized, ignoreCase = true) }
     return candidates.firstOrNull { it.item == block }?.item ?: candidates.singleOrNull()?.item
 }
