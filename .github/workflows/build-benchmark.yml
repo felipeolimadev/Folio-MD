@@ -2,24 +2,54 @@ name: NOUS app benchmarks
 on:
   workflow_dispatch:
     inputs:
-      mode:
-        type: choice
-        options: [benchmark, probe]
-        default: benchmark
+      release_tag:
+        description: Existing signed experimental APK release
+        required: true
+        default: artefact-ci-114-1
+        type: string
 permissions:
-  contents: write
-  packages: read
-  actions: read
-concurrency:
-  group: nous-app-benchmarks
-  cancel-in-progress: false
+  contents: read
 jobs:
-  benchmark:
-    uses: felipeolimadev/NOUS-Build-Infrastructure/.github/workflows/folio-pipeline.yml@e8264b75f34942063f74ef73772cf0db31cd4a90
-    with:
-      profile: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'benchmark' }}
-      sync: false
-    secrets:
-      BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
-      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-      NOUS_GOOGLE_WEB_CLIENT_ID: ${{ secrets.NOUS_GOOGLE_WEB_CLIENT_ID }}
+  runtime:
+    if: github.ref == 'refs/heads/experiment/artefact-foundation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download existing APK (no Gradle build)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          mkdir -p benchmark
+          gh release download "$RELEASE_TAG" --pattern '*.apk' --dir benchmark
+          gh release download "$RELEASE_TAG" --pattern SHA256SUMS.txt --dir benchmark
+          (cd benchmark && sha256sum -c SHA256SUMS.txt)
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure actual reader rendering on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: false
+          script: python3 tools/runtime_glass_benchmark.py benchmark
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: folio-runtime-glass
+          path: |
+            benchmark/*.json
+            benchmark/*.txt
+            benchmark/*.png
+            benchmark/*.perfetto-trace
+          if-no-files-found: warn
+          retention-days: 14
