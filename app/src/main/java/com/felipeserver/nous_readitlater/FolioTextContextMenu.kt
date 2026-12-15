@@ -254,17 +254,20 @@ internal fun FolioDockSelectionHost(selection: SelectionState, content: @Composa
 internal fun rememberFolioDockSelectionActions(
     selection: SelectionState,
     onNote: (String) -> Unit,
-    onHighlight: (String) -> Unit,
-    onSpeak: (String) -> Unit,
+    onHighlight: (String, Int?) -> Unit,
 ): List<FolioMenuAction> {
     val clipboard = LocalClipboardManager.current
     val active by remember(selection) { derivedStateOf { selection.selectedTexts.any { it.text.isNotBlank() } } }
     if (!active) return emptyList()
-    fun withQuote(action: (String) -> Unit) {
-        val quote = selection.selectedTexts.joinToString("\n") { it.text }.trim()
+    fun withQuote(action: (String, Int?) -> Unit) {
+        val parts = selection.selectedTexts
+        val quote = parts.joinToString("\n") { it.text }.trim()
+        val block = parts.firstNotNullOfOrNull {
+            it.getStringAnnotations(FOLIO_BLOCK_TAG, 0, it.length).firstOrNull()?.item?.toIntOrNull()
+        }
         if (quote.isNotBlank()) {
             selection.clear()
-            action(quote)
+            action(quote, block)
         }
     }
     return listOf(
@@ -272,16 +275,14 @@ internal fun rememberFolioDockSelectionActions(
             val text = androidx.compose.ui.text.buildAnnotatedString {
                 selection.selectedTexts.forEachIndexed { index, part ->
                     if (index > 0) append("\n")
-                    append(part)
+                    append(part.text)
                 }
             }
             if (text.isNotEmpty()) clipboard.setText(text)
             selection.clear()
         },
         FolioMenuAction("Destacar", "Salvar destaque", LucideIcons.Highlighter) { withQuote(onHighlight) },
-        FolioMenuAction("Nota", "Salvar como nota", LucideIcons.FilePenLine) { withQuote(onNote) },
-        FolioMenuAction("Ouvir", "Ouvir trecho", LucideIcons.Volume2) { withQuote(onSpeak) },
-        FolioMenuAction("Tudo", "Selecionar tudo", LucideIcons.TextCursorInput) { selection.selectAll() },
+        FolioMenuAction("Nota", "Salvar como nota", LucideIcons.FilePenLine) { withQuote { quote, _ -> onNote(quote) } },
         FolioMenuAction("Fechar", "Cancelar seleção", LucideIcons.X) { selection.clear() },
     )
 }

@@ -15,6 +15,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
+import com.nous.designsystem.ui.theme.FrauncesText
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -231,6 +236,13 @@ private fun ColumnScope.ReaderNotesContent(
     val notes by remember(repository, articleId) { repository.observeAnnotations(articleId) }.collectAsState(emptyList())
     var quote by remember(articleId) { mutableStateOf(initialQuote.orEmpty()) }
     var editing by remember(articleId) { mutableStateOf(initialQuote != null) }
+    val notesListState = rememberLazyListState()
+    val reduceMotion = LocalReduceMotion.current
+    LaunchedEffect(editing, initialQuote) {
+        if (editing) {
+            if (reduceMotion) notesListState.scrollToItem(0) else notesListState.animateScrollToItem(0)
+        }
+    }
     var draft by remember(articleId) { mutableStateOf("") }
     var editId by remember(articleId) { mutableStateOf<String?>(null) }
     var deletion by remember(articleId) { mutableStateOf<ReaderAnnotationEntity?>(null) }
@@ -245,8 +257,9 @@ private fun ColumnScope.ReaderNotesContent(
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { message = "Não foi possível migrar as notas antigas; elas continuam preservadas." }
     }
-    val filtered = notes.filter { when (filter) { 1 -> it.quote.isNotBlank(); 2 -> it.note.isNotBlank(); else -> true } }
-    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val filtered = notes.filter { when (filter) { 1 -> it.quote.isNotBlank() && it.note.isBlank(); 2 -> it.note.isNotBlank(); else -> true } }
+    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 16.dp),
+        state = notesListState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Todas", "Destaques", "Notas").forEachIndexed { i, label ->
@@ -271,7 +284,7 @@ private fun ColumnScope.ReaderNotesContent(
                         scope.launch {
                             try {
                                 if (q.length > 12000) { message = "Selecione um trecho de até 12.000 caracteres."; return@launch }
-                                repository.saveAnnotation(articleId, q, n, locateQuote(q, null, navigation), id)
+                                repository.saveAnnotation(articleId, q, n, locateQuote(q, notes.firstOrNull { it.id == id }?.block, navigation), id)
                                 quote = ""; draft = ""; editId = null; editing = false; message = null
                             } catch (cancelled: CancellationException) { throw cancelled }
                             catch (_: Exception) { message = "Não foi possível salvar a anotação." }
@@ -283,35 +296,118 @@ private fun ColumnScope.ReaderNotesContent(
             }
         }
         if (!editing) item {
-            Text("Selecione um trecho no artigo e toque em Salvar como nota.",
+            Text("Toque para editar. Mantenha pressionado para ir ao trecho; deslize para excluir.",
                 style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary,
                 modifier = Modifier.padding(8.dp))
         }
         message?.let { warning -> item { Text(warning, color = FolioPalette.Secondary, style = MaterialTheme.typography.bodySmall) } }
         if (filtered.isEmpty()) item { Text("Nenhuma anotação nesta categoria.", color = FolioPalette.Secondary, modifier = Modifier.padding(8.dp)) }
         items(filtered, key = { it.id }) { note ->
-            FolioSettingsCard {
-                if (note.quote.isNotBlank()) Text(note.quote, style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic), color = FolioPalette.Ink)
-                if (note.note.isNotBlank()) Text(note.note, style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(vertical = 6.dp))
-                val anchor = locateQuote(note.quote, note.block, navigation)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (anchor != null) GlassTextAction("Ir ao trecho", { onJump(anchor) }, accent = FolioPalette.Olive)
-                    GlassTextAction("Editar", { quote = note.quote; draft = note.note; editId = note.id; editing = true })
-                    GlassTextAction("Excluir", { deletion = note }, accent = FolioPalette.Clay)
-                }
-            }
+            val anchor = locateQuote(note.quote, note.block, navigation)
+            FolioAnnotationCard(
+                note = note,
+                onOpen = { quote = note.quote; draft = note.note; editId = note.id; editing = true; scope.launch { notesListState.scrollToItem(0) } },
+                onJump = anchor?.let { item -> { onJump(item) } },
+                onDeleteRequest = { deletion = note },
+            )
         }
     }
     deletion?.let { note ->
-        GlassDialog(onDismiss = { deletion = null }, title = "Excluir anotação?", confirm = "Excluir",
-            onConfirm = {
-                deletion = null
-                scope.launch {
-                    try { repository.deleteAnnotation(articleId, note.id) }
-                    catch (cancelled: CancellationException) { throw cancelled }
-                    catch (_: Exception) { message = "Não foi possível excluir a anotação." }
+        FolioAnnotationDeleteDialog(onDismiss = { deletion = null }, onConfirm = {
+            deletion = null
+            scope.launch {
+                try { repository.deleteAnnotation(articleId, note.id) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { message = "Não foi possível excluir a anotação." }
+            }
+        })
+    }
+}
+
+@Composable
+internal fun FolioAnnotationDeleteDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    GlassDialog(onDismiss = onDismiss, title = "Excluir anotação?", confirm = "Excluir",
+        onConfirm = onConfirm, dismiss = "Cancelar", destructive = true) {
+        Text("A exclusão também será sincronizada quando o Drive estiver conectado.",
+            color = FolioPalette.Secondary)
+    }
+}
+
+/** Editorial entry: no persistent action buttons. The swipe is a request,
+ * never a deletion; cancellation leaves the card and stored annotation intact. */
+@Composable
+internal fun FolioAnnotationCard(
+    note: ReaderAnnotationEntity,
+    onOpen: () -> Unit,
+    onJump: (() -> Unit)? = null,
+    onDeleteRequest: (() -> Unit)? = null,
+    articleTitle: String? = null,
+) {
+    val card: @Composable () -> Unit = {
+        GlassCard(
+            modifier = Modifier.fillMaxWidth()
+                .testTag("annotation-card-${note.id}")
+                .pressable(onClick = onOpen, onLongClick = onJump),
+            shape = FolioCardShape, wash = FolioPalette.Surface, blur = 0.dp,
+            styleOverride = GlassStyle.Lite.copy(tint = 1f, highlight = .25f, edgeStrength = 0f,
+                contour = LocalFolioContour.current),
+            solidSurface = FolioPalette.Surface,
+        ) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                articleTitle?.let { Text(it, color = FolioPalette.Olive, style = MaterialTheme.typography.labelMedium) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(if (note.note.isBlank()) Icons.Outlined.Highlight else Icons.Outlined.EditNote,
+                        null, tint = FolioPalette.Olive, modifier = Modifier.size(16.dp))
+                    Text(if (note.note.isBlank()) "Destaque" else "Nota",
+                        style = MaterialTheme.typography.labelMedium, color = FolioPalette.Secondary)
                 }
-            }, dismiss = "Cancelar") { Text("A exclusão também será sincronizada quando o Drive estiver conectado.") }
+                if (note.quote.isNotBlank()) Text(note.quote, color = FolioPalette.Ink,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FrauncesText, fontStyle = FontStyle.Normal))
+                if (note.note.isNotBlank()) Text(note.note, color = FolioPalette.Secondary,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+    if (onDeleteRequest == null) {
+        card()
+        return
+    }
+    val state = rememberSwipeToDismissBoxState()
+    val scope = rememberCoroutineScope()
+    SwipeToDismissBox(
+        state = state,
+        modifier = Modifier.semantics {
+            customActions = buildList {
+                add(CustomAccessibilityAction("Excluir anotação") { onDeleteRequest(); true })
+                onJump?.let { jump -> add(CustomAccessibilityAction("Ir ao trecho") { jump(); true }) }
+            }
+        },
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = true,
+        onDismiss = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart) {
+                scope.launch { state.snapTo(SwipeToDismissBoxValue.Settled); onDeleteRequest() }
+            }
+        },
+        backgroundContent = {
+            Box(Modifier.fillMaxSize().padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart && state.progress > .01f) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Outlined.DeleteOutline, null, tint = FolioPalette.Clay)
+                        Text("Excluir", color = FolioPalette.Clay, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        },
+    ) { card() }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(name = "Anotações — editorial", showBackground = true, widthDp = 393)
+@Composable
+private fun FolioAnnotationCardPreview() {
+    FolioTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme(), reduceTransparency = true, reduceMotion = true) {
+        FolioAnnotationCard(ReaderAnnotationEntity("sample", "preview", "A thought worth saving.", "", 1, 0),
+            onOpen = {}, onJump = {}, onDeleteRequest = {})
     }
 }
 
@@ -404,12 +500,28 @@ internal fun LibraryAnnotationsScreen(repository: ArticleRepository, articles: L
             catch (_: Exception) { /* Old preferences remain intact; opening the article permits retry. */ }
         }
     }
-    LibraryAnnotationsContent(notes, articles, listState, statusBarInset, onOpen)
+    val scope = rememberCoroutineScope()
+    var deletion by remember { mutableStateOf<ReaderAnnotationEntity?>(null) }
+    var error by remember { mutableStateOf(false) }
+    LibraryAnnotationsContent(notes, articles, listState, statusBarInset, onOpen, onDeleteRequest = { deletion = it })
+    deletion?.let { note ->
+        FolioAnnotationDeleteDialog(onDismiss = { deletion = null }, onConfirm = {
+            deletion = null
+            scope.launch {
+                try { repository.deleteAnnotation(note.articleId, note.id) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { error = true }
+            }
+        })
+    }
+    if (error) GlassDialog(onDismiss = { error = false }, title = "Não foi possível excluir a anotação",
+        confirm = "Fechar", onConfirm = { error = false }) {}
 }
 
 @Composable
 internal fun LibraryAnnotationsContent(notes: List<ReaderAnnotationEntity>, articles: List<Article>,
-    listState: LazyListState, statusBarInset: Dp, onOpen: (Article) -> Unit) {
+    listState: LazyListState, statusBarInset: Dp, onOpen: (Article) -> Unit,
+    onDeleteRequest: ((ReaderAnnotationEntity) -> Unit)? = null) {
     val titles = remember(articles) { articles.associateBy { it.id } }
     var query by remember { mutableStateOf("") }
     val filtered = remember(notes, query, titles) {
@@ -429,12 +541,9 @@ internal fun LibraryAnnotationsContent(notes: List<ReaderAnnotationEntity>, arti
             Text("Nenhuma anotação encontrada.", color = FolioPalette.Secondary, modifier = Modifier.padding(8.dp))
         }
         items(filtered, key = { it.articleId + ":" + it.id }) { note ->
-            FolioSettingsCard {
-                Text(titles[note.articleId]?.title.orEmpty(), color = FolioPalette.Olive, style = MaterialTheme.typography.labelMedium)
-                if (note.quote.isNotBlank()) Text(note.quote, color = FolioPalette.Ink, style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic))
-                if (note.note.isNotBlank()) Text(note.note, color = FolioPalette.Secondary, style = MaterialTheme.typography.bodyMedium)
-                GlassTextAction("Abrir artigo e notas", { titles[note.articleId]?.let(onOpen) }, accent = FolioPalette.Olive)
-            }
+            FolioAnnotationCard(note, onOpen = { titles[note.articleId]?.let(onOpen) },
+                articleTitle = titles[note.articleId]?.title,
+                onDeleteRequest = onDeleteRequest?.let { request -> { request(note) } })
         }
     }
 }

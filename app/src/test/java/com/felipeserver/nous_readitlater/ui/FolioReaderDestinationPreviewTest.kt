@@ -41,6 +41,65 @@ class FolioReaderDestinationPreviewTest {
     @Test fun light() = exercise(false, "light")
     @Test fun dark() = exercise(true, "dark")
 
+    @Test fun annotationCardsLight() = exerciseAnnotationCards(false, "light")
+    @Test fun annotationCardsDark() = exerciseAnnotationCards(true, "dark")
+
+    private fun exerciseAnnotationCards(dark: Boolean, suffix: String) {
+        val entries = mutableStateListOf(
+            ReaderAnnotationEntity("sample", "a1", "Seeing vague edges and shapes and patterns of light and dark sure beats seeing nothing at all.", "", 12, 1),
+            ReaderAnnotationEntity("sample", "a2", "Brain-machine interfaces connect us in new ways.", "Revisitar este argumento.", 35, 2),
+        )
+        var opened = 0
+        var jumped = 0
+        var deleting by mutableStateOf<ReaderAnnotationEntity?>(null)
+        compose.setContent {
+            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+                Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("preview-root")) {
+                    GlassSheet(onDismiss = {}, title = "Anotações", subtitle = article.title) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Todas", "Destaques", "Notas").forEachIndexed { index, label ->
+                                    FolioChoice(index == 0, {}, Modifier.weight(1f)) {
+                                        androidx.compose.material3.Text(label, color = FolioPalette.Ink)
+                                    }
+                                }
+                            }
+                            androidx.compose.material3.Text("Toque para editar. Mantenha pressionado para ir ao trecho; deslize para excluir.",
+                                color = FolioPalette.Secondary, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                            entries.forEach { note ->
+                                key(note.id) { FolioAnnotationCard(note, { opened++ }, { jumped++ }, { deleting = note }) }
+                            }
+                        }
+                    }
+                    deleting?.let { note ->
+                        FolioAnnotationDeleteDialog(onDismiss = { deleting = null }, onConfirm = {
+                            entries.remove(note); deleting = null
+                        })
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Editar", substring = false).assertDoesNotExist()
+        compose.onNodeWithText("Excluir", substring = false).assertDoesNotExist()
+        capture("annotation-sheet-$suffix")
+        val card = compose.onNodeWithTag("annotation-card-a1")
+        card.performTouchInput { click(center) }
+        compose.runOnIdle { assertEquals(1, opened) }
+        card.performTouchInput { longClick(center) }
+        compose.runOnIdle { assertEquals(1, jumped) }
+        card.performTouchInput { swipeLeft(startX = width * .95f, endX = width * .05f, durationMillis = 250) }
+        compose.onNodeWithText("Excluir anotação?").assertExists()
+        compose.runOnIdle { assertEquals(2, entries.size) }
+        capture("annotation-delete-$suffix")
+        compose.onNodeWithText("Cancelar").performClick()
+        card.assertExists()
+        card.performTouchInput { swipeLeft(startX = width * .95f, endX = width * .05f, durationMillis = 250) }
+        compose.onNodeWithText("Excluir", substring = false).performClick()
+        compose.runOnIdle { assertEquals(1, entries.size) }
+        card.assertDoesNotExist()
+    }
+
     // New candidate previews are output artifacts, never replacements for existing goldens.
     private fun capture(name: String) {
         val file = File("build/outputs/roborazzi/previews/$name.png").absoluteFile

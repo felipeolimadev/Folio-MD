@@ -47,7 +47,8 @@ class FolioMarkdownSelectionTest {
     private fun exercise(dark: Boolean, suffix: String) {
         var quote: String? = null
         var highlight: String? = null
-        var spoken: String? = null
+        var block: Int? = null
+        val saved = mutableStateOf<Map<Int, List<String>>>(emptyMap())
         val markdown = "# Neuralink\n\nA thought worth saving.\n\n**Extensions** of the mind."
         val document = ReaderDocument(parseMarkdown(markdown), null)
         val progress = mutableStateOf(61f)
@@ -55,12 +56,12 @@ class FolioMarkdownSelectionTest {
             val selection = remember { SelectionState() }
             FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
                 val actions = rememberFolioDockSelectionActions(selection,
-                    onNote = { quote = it }, onHighlight = { highlight = it }, onSpeak = { spoken = it })
+                    onNote = { quote = it }, onHighlight = { text, item -> highlight = text; block = item; if (item != null) saved.value = mapOf(item to listOf(text)) })
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("selection-preview-root")) {
                     Column(Modifier.fillMaxSize()) {
                         Spacer(Modifier.height(150.dp))
                         MarkdownArticle(markdown, MarkdownRenderer.MIKEPENZ, Modifier.fillMaxSize().padding(horizontal = 20.dp),
-                            document = document, managedDocument = true, selectionState = selection)
+                            document = document, managedDocument = true, selectionState = selection, savedHighlightFragments = saved.value)
                     }
                     ReadingProgressIndicator(progress.value, 189, 0.dp, useHaze = false,
                         modifier = Modifier.align(Alignment.BottomCenter), selectionActions = actions)
@@ -78,7 +79,8 @@ class FolioMarkdownSelectionTest {
         select()
         val dockBounds = compose.onNodeWithTag("folio-selection-dock").getUnclippedBoundsInRoot()
         assertTrue("Contextual dock must remain at the bottom: $dockBounds", dockBounds.bottom.value > 600f)
-        compose.onNodeWithContentDescription("Selecionar tudo").assertHasClickAction()
+        compose.onNodeWithContentDescription("Selecionar tudo").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Ouvir trecho").assertDoesNotExist()
         val file = File("build/outputs/roborazzi/previews/selection-$suffix.png").absoluteFile
         file.parentFile.mkdirs()
         compose.onNodeWithTag("selection-preview-root").captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
@@ -93,10 +95,10 @@ class FolioMarkdownSelectionTest {
         compose.runOnIdle { progress.value = 61f }
         select()
         compose.onNodeWithContentDescription("Salvar destaque").performClick()
-        compose.runOnIdle { assertEquals("Neuralink", highlight) }
-        select()
-        compose.onNodeWithContentDescription("Ouvir trecho").performClick()
-        compose.runOnIdle { assertEquals("Neuralink", spoken) }
+        compose.runOnIdle { assertEquals("Neuralink", highlight); assertTrue("Selection carries the actual block", block != null) }
+        compose.onNodeWithTag("folio-selection-dock").assertDoesNotExist()
+        val highlightedFile = File("build/outputs/roborazzi/previews/highlight-$suffix.png").absoluteFile
+        compose.onNodeWithTag("selection-preview-root").captureRoboImage(highlightedFile, RoborazziOptions(taskType = RoborazziTaskType.Record))
         select()
         compose.onNodeWithContentDescription("Copiar").performClick()
         compose.runOnIdle {

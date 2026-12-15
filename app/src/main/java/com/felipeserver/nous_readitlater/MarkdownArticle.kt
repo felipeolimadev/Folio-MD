@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.mikepenz.markdown.compose.MarkdownElement
-import com.mikepenz.markdown.compose.MarkdownSuccess
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -205,7 +204,7 @@ internal fun MarkdownArticle(
     managedDocument: Boolean = false,
     lazyListState: LazyListState? = null,
     focusItem: Int? = null,
-    savedHighlightItems: Set<Int> = emptySet(),
+    savedHighlightFragments: Map<Int, List<String>> = emptyMap(),
     header: @Composable () -> Unit = {},
     onQuoteSelected: ((String) -> Unit)? = null,
     selectionState: SelectionState? = null,
@@ -343,7 +342,13 @@ internal fun MarkdownArticle(
                     imageTransformer = FolioArticleImageTransformer,
                     success = { state, components, contentModifier ->
                         if (lazyListState == null) {
-                            MarkdownSuccess(state = state, components = components, modifier = contentModifier)
+                            Column(contentModifier) {
+                                state.node.children.forEachIndexed { index, node ->
+                                    FolioHighlightBlock(index + 1, savedHighlightFragments[index + 1].orEmpty()) {
+                                        MarkdownElement(node, components, state.content)
+                                    }
+                                }
+                            }
                         } else {
                             LazyColumn(
                                 modifier = contentModifier,
@@ -357,10 +362,11 @@ internal fun MarkdownArticle(
                                     contentType = { _, node -> node.type },
                                 ) { index, node ->
                                     val highlighted = focusItem == index + 1
-                                    val annotated = index + 1 in savedHighlightItems
                                     Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 24.dp)
-                                        .then(if (highlighted || annotated) Modifier.background(colorScheme.primary.copy(alpha = if (highlighted) .20f else .10f), RoundedCornerShape(8.dp)) else Modifier)) {
-                                        MarkdownElement(node, components, state.content)
+                                        .then(if (highlighted) Modifier.background(colorScheme.primary.copy(alpha = .20f), RoundedCornerShape(8.dp)) else Modifier)) {
+                                        FolioHighlightBlock(index + 1, savedHighlightFragments[index + 1].orEmpty()) {
+                                            MarkdownElement(node, components, state.content)
+                                        }
                                     }
                                 }
                                 item(key = "reader-bottom", contentType = "reserve") { Spacer(Modifier.height(108.dp)) }

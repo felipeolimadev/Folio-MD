@@ -76,3 +76,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 
 - [folio-reader-tools-010] [experiment/artefact-foundation] **Design:** A barra inferior de progresso assume as ações contextuais de seleção do Markdown, sem menu sobre o texto; mantém progresso, alças, copiar, destacar, nota, ouvir, seleção e cancelamento. Transição no mesmo cartão de vidro, respeitando movimento reduzido.
 - [folio-nous-main-001] [experiment/artefact-foundation] **Melhorias:** Folio passa a consumir a fundação Artefact oficial da main do NOUS, versão imutável .13; a verificação mantém a proveniência da publicação original e compara as árvores da biblioteca promovida.
+
+- [folio-reader-tools-011] [experiment/artefact-foundation] **Design:** Barra contextual simplificada para Copiar, Destacar, Nota e Fechar. Destaques persistentes usam o caminho dos caracteres renderizados, sem fundo de parágrafo e sem marcar notas com comentário; anotações têm cards editoriais, toque para editar, pressão longa para ir ao trecho e gesto de excluir com confirmação. Preserva armazenamento e sincronização existentes.

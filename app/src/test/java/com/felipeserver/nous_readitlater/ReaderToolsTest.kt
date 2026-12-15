@@ -80,6 +80,20 @@ class ReaderToolsTest {
         assertNull(locateQuote("First sentence.\nThird sentence.", null, navigation))
     }
 
+    @Test fun highlightMatchesExactCharactersAndRejectsAmbiguity() {
+        assertEquals(6..15, highlightTextRange("Alpha beta   end.", "beta end"))
+        assertNull(highlightTextRange("word word", "word"))
+        assertNull(highlightTextRange("one two", "three"))
+        assertEquals(2..3, highlightTextRange("a 🧠 z", "🧠"))
+        val nav = ReaderNavigationContent(emptyList(), listOf(
+            ReaderTextBlock(1, "First sentence."), ReaderTextBlock(3, "Second sentence."),
+            ReaderTextBlock(5, "Third sentence.")))
+        val highlight = ReaderAnnotationEntity("a", "h", "sentence.\nSecond", "", 1, 0)
+        val note = ReaderAnnotationEntity("a", "n", "Third", "Comentário", 5, 0)
+        assertEquals(mapOf(1 to listOf("sentence."), 3 to listOf("Second")),
+            readerHighlightFragments(listOf(highlight, note), nav))
+    }
+
     @Test fun speechSplitsAtWordsAndPreservesUnicodeAndAnchors() {
         val blocks = listOf(ReaderTextBlock(2, "Alpha beta gamma delta"), ReaderTextBlock(7, "🧠abcde"))
         val chunks = speechChunks(blocks, 8)

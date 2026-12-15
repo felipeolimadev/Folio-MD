@@ -813,9 +813,9 @@ private fun ReaderApp(
     val articleNotes by remember(readingId, repository) {
         readingId?.let { repository.observeAnnotations(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsState(initial = emptyList())
-    val savedHighlightItems by produceState<Set<Int>>(emptySet(), readerDocument?.navigation, articleNotes) {
+    val savedHighlightFragments by produceState<Map<Int, List<String>>>(emptyMap(), readerDocument?.navigation, articleNotes) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            articleNotes.mapNotNull { locateQuote(it.quote, it.block, readerDocument?.navigation) }.toSet()
+            readerHighlightFragments(articleNotes, readerDocument?.navigation)
         }
     }
     val jumpReduceMotion = LocalReduceMotion.current
@@ -834,36 +834,23 @@ private fun ReaderApp(
     }
 
     var speechActivated by remember(readingId) { mutableStateOf(false) }
-    var speechSelection by remember(readingId) { mutableStateOf<String?>(null) }
-    var speechSelectionRequest by remember(readingId) { mutableIntStateOf(0) }
-    val speechNavigation = remember(speechSelection, readerDocument?.navigation) {
-        speechSelection?.let { ReaderNavigationContent(emptyList(), listOf(ReaderTextBlock(0, it))) }
-            ?: readerDocument?.navigation
-    }
-    val speech = rememberReaderSpeech(speechNavigation, readingId, speechActivated, autoPlay = speechSelection != null, request = speechSelectionRequest)
+    val speech = rememberReaderSpeech(readerDocument?.navigation, readingId, speechActivated)
     val selectionActions = rememberFolioDockSelectionActions(readerSelection,
         onNote = { quote ->
             selectedQuote = quote
             readerActionPanel = ReaderActionPanel.Notes
             readerActionsExpanded = false
         },
-        onHighlight = { quote ->
+        onHighlight = { quote, block ->
             if (quote.length > 12000) {
                 showMessage = "Selecione um trecho de até 12.000 caracteres."
             } else readingId?.let { id -> scope.launch {
                 try {
-                    repository.saveAnnotation(id, quote, "", locateQuote(quote, null, readerDocument?.navigation))
+                    repository.saveAnnotation(id, quote, "", locateQuote(quote, block, readerDocument?.navigation) ?: block)
                     snackbarHostState.showSnackbar("Destaque salvo", duration = SnackbarDuration.Short)
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                 catch (_: Exception) { showMessage = "Não foi possível salvar o destaque." }
             } }
-        },
-        onSpeak = { quote ->
-            speechSelection = quote
-            speechSelectionRequest++
-            speechActivated = true
-            readerActionPanel = ReaderActionPanel.Speech
-            readerActionsExpanded = false
         },
     )
     LaunchedEffect(selectionActions.isNotEmpty()) {
@@ -1054,7 +1041,7 @@ private fun ReaderApp(
                     externalScrollState = readerListState,
                     externalDocument = readerDocument,
                     focusItem = readerFocusItem,
-                    savedHighlightItems = savedHighlightItems,
+                    savedHighlightFragments = savedHighlightFragments,
                     selectionState = readerSelection,
                     statusBarInset = topInset,
                     selectedProcessorId = selectedProcessorId,
@@ -1178,7 +1165,7 @@ private fun ReaderApp(
                             articleMinutes = article.minutes,
                             expanded = readerActionsExpanded,
                             onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
-                            speechPlaying = speech.playing, onSpeech = { speechSelection = null; speechActivated = true; readerActionPanel = ReaderActionPanel.Speech },
+                            speechPlaying = speech.playing, onSpeech = { speechActivated = true; readerActionPanel = ReaderActionPanel.Speech },
                             onPanel = { readerActionPanel = it },
                             bottomInset = navigation.calculateBottomPadding(),
                             useHaze = false,
@@ -1376,7 +1363,7 @@ private fun ReaderApp(
                                 articleMinutes = article.minutes,
                             expanded = readerActionsExpanded,
                             onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
-                            speechPlaying = speech.playing, onSpeech = { speechSelection = null; speechActivated = true; readerActionPanel = ReaderActionPanel.Speech },
+                            speechPlaying = speech.playing, onSpeech = { speechActivated = true; readerActionPanel = ReaderActionPanel.Speech },
                             onPanel = { readerActionPanel = it },
                                 bottomInset = navigation.calculateBottomPadding(),
                                 useHaze = true,
@@ -1938,7 +1925,7 @@ private fun ArticleScreen(
     externalScrollState: androidx.compose.foundation.lazy.LazyListState? = null,
     externalDocument: ReaderDocument? = null,
     focusItem: Int? = null,
-    savedHighlightItems: Set<Int> = emptySet(),
+    savedHighlightFragments: Map<Int, List<String>> = emptyMap(),
     onQuoteSelected: ((String) -> Unit)? = null,
     onHighlightSelected: ((String) -> Unit)? = null,
     onSpeakSelected: ((String) -> Unit)? = null,
@@ -2175,7 +2162,7 @@ private fun ArticleScreen(
             managedDocument = true,
             lazyListState = scrollState,
             focusItem = focusItem,
-            savedHighlightItems = savedHighlightItems,
+            savedHighlightFragments = savedHighlightFragments,
             onQuoteSelected = onQuoteSelected,
             onHighlightSelected = onHighlightSelected,
             onSpeakSelected = onSpeakSelected,
