@@ -29,3 +29,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-artefact-022] [experiment/artefact-foundation] **Motion:** dock do leitor usa GlassMotion.shape/shapeBack e Fluid.rise/dismiss/fade; respeita redução de movimento e limita raio/rotação ao intervalo válido. Corrigido escape Kotlin inválido no texto TTS. Menu contextual customizado fora do escopo por decisão do proprietário.
 
 - [folio-fast-feedback-001] [experiment/artefact-foundation] **Desempenho:** Separada a validação Kotlin/JVM da entrega APK, com cache Gradle, Robolectric/Roborazzi e teste visual e interativo do seletor de desempenho; assinatura permanece obrigatória para distribuição.
+
+- [folio-visual-artifacts-001] [experiment/artefact-foundation] **Melhorias:** Entrega obrigatória de previews reais como arquivos anexados à conversa para facilitar a inspeção no celular.
