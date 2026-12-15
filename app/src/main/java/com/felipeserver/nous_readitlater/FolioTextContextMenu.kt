@@ -43,7 +43,7 @@ internal object SpeakReaderQuoteMenuKey
 
 // Session lifetime is owned by Compose selection. Cancellation (drag, scroll,
 // disposal) removes the menu; a completed old session cannot clear a new one.
-private class FolioMenuSession(val data: TextContextMenuDataProvider) : TextContextMenuSession {
+private class FolioMenuSession(val data: TextContextMenuDataProvider, val toolbar: Boolean) : TextContextMenuSession {
     val closed = CompletableDeferred<Unit>()
     override fun close() { closed.complete(Unit) }
 }
@@ -53,9 +53,12 @@ private class FolioMenuProvider : TextContextMenuProvider {
     var session by mutableStateOf<FolioMenuSession?>(null)
         private set
 
-    override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
+    override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) =
+        show(dataProvider, toolbar = true)
+
+    suspend fun show(dataProvider: TextContextMenuDataProvider, toolbar: Boolean) {
         mutex.mutate {
-            val opened = FolioMenuSession(dataProvider)
+            val opened = FolioMenuSession(dataProvider, toolbar)
             session = opened
             try { opened.closed.await() }
             finally { if (session === opened) session = null }
@@ -70,11 +73,17 @@ internal fun FolioTextContextMenuHost(
     content: @Composable () -> Unit,
 ) {
     val provider = remember { FolioMenuProvider() }
+    val dropdown = remember(provider) {
+        object : TextContextMenuProvider {
+            override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) =
+                provider.show(dataProvider, toolbar = false)
+        }
+    }
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
     Box(modifier.onGloballyPositioned { coordinates = it }, propagateMinConstraints = true) {
         CompositionLocalProvider(
             LocalTextContextMenuToolbarProvider provides provider,
-            LocalTextContextMenuDropdownProvider provides provider,
+            LocalTextContextMenuDropdownProvider provides dropdown,
         ) { content() }
         val session = provider.session
         if (session != null) {
@@ -86,15 +95,15 @@ internal fun FolioTextContextMenuHost(
                 byKey[HighlightReaderQuoteMenuKey]?.let { FolioMenuAction("Destacar", "Salvar destaque", LucideIcons.Highlighter) { it.onClick(session) } },
                 byKey[SaveReaderQuoteMenuKey]?.let { FolioMenuAction("Nota", "Salvar como nota", LucideIcons.FilePenLine) { it.onClick(session) } },
                 byKey[SpeakReaderQuoteMenuKey]?.let { FolioMenuAction("Ouvir", "Ouvir trecho", LucideIcons.Volume2) { it.onClick(session) } },
+                byKey[TextContextMenuKeys.SelectAllKey]?.let { FolioMenuAction("Tudo", "Selecionar tudo", LucideIcons.TextCursorInput) { it.onClick(session) } },
             )
-            val selectAll = byKey[TextContextMenuKeys.SelectAllKey]
-            if (primary.isNotEmpty() || selectAll != null) {
+            if (primary.isNotEmpty()) {
                 // Same Compose window: do not steal focus or create an Android
                 // floating toolbar. Only the action surface receives touches.
                 Layout(
                     modifier = Modifier.matchParentSize(),
                     content = {
-                        FolioSelectionMenu(primary, selectAll?.let { { it.onClick(session) } })
+                        FolioSelectionMenu(primary)
                     },
                 ) { measurables, constraints ->
                     val size = IntSize(constraints.maxWidth, constraints.maxHeight)
@@ -110,9 +119,10 @@ internal fun FolioTextContextMenuHost(
                             val position = if (bounds == Rect.Zero) {
                                 val point = session.data.position(anchor)
                                 Rect(point.x, point.y, point.x, point.y)
-                            } else bounds
+                            } else if (session.toolbar) folioToolbarSelectionBounds(bounds) else bounds
                             val offset = folioSelectionMenuPosition(position, size,
-                                IntSize(placeable.width, placeable.height), margin, 14.dp.roundToPx())
+                                IntSize(placeable.width, placeable.height), margin, 8.dp.roundToPx(),
+                                handleClearance = if (session.toolbar) 25.dp.roundToPx() else 0)
                             if (offset != null) placeable.place(offset.x, offset.y)
                         }
                     }
@@ -122,10 +132,18 @@ internal fun FolioTextContextMenuHost(
     }
 }
 
+// Foundation 1.12.1 SelectionManager.getContentRect adds HandleHeight.value * 4
+// (100 raw pixels) to the bottom for the platform floating toolbar. Restore
+// the selected region here and reserve our own density-aware 25 dp for handles.
+// Recheck this adapter against the resolved Foundation source on upgrades.
+internal fun folioToolbarSelectionBounds(bounds: Rect): Rect =
+    bounds.copy(bottom = (bounds.bottom - 100f).coerceAtLeast(bounds.top))
+
 // Prefer above; flip below near the top, then clamp for multi-line selections.
 // Offscreen selection must not leave a floating menu over unrelated text.
 internal fun folioSelectionMenuPosition(
     bounds: Rect, viewport: IntSize, menu: IntSize, margin: Int, gap: Int,
+    handleClearance: Int = 0,
 ): IntOffset? {
     if (!bounds.left.isFinite() || !bounds.top.isFinite() ||
         !bounds.right.isFinite() || !bounds.bottom.isFinite() ||
@@ -134,7 +152,7 @@ internal fun folioSelectionMenuPosition(
     val maxX = (viewport.width - menu.width - margin).coerceAtLeast(margin)
     val maxY = (viewport.height - menu.height - margin).coerceAtLeast(margin)
     val above = bounds.top.roundToInt() - gap - menu.height
-    val below = bounds.bottom.roundToInt() + gap
+    val below = bounds.bottom.roundToInt() + gap + handleClearance
     val y = when {
         above >= margin -> above
         below <= maxY -> below
@@ -151,7 +169,7 @@ internal data class FolioMenuAction(
 )
 
 @Composable
-internal fun FolioSelectionMenu(actions: List<FolioMenuAction>, onSelectAll: (() -> Unit)? = null) {
+internal fun FolioSelectionMenu(actions: List<FolioMenuAction>) {
     val reduceMotion = LocalReduceMotion.current
     var appeared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appeared = true }
@@ -166,28 +184,28 @@ internal fun FolioSelectionMenu(actions: List<FolioMenuAction>, onSelectAll: (()
         shape = FolioCardShape, wash = FolioPalette.GlassVeilDense, blur = 24.dp,
         solidSurface = FolioPalette.Surface,
     ) {
-        if (actions.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                actions.forEach { action ->
-                    Column(
-                        Modifier.weight(1f).heightIn(min = 56.dp)
-                            .semantics { contentDescription = action.accessibilityLabel }
-                            .pressable(onClick = action.onClick),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(action.icon, null, tint = FolioPalette.Ink, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.height(3.dp))
-                        Text(action.label, style = MaterialTheme.typography.labelMedium,
-                            color = FolioPalette.Ink)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Wrap only on unusually narrow layouts or large font scales.
+            val perRow = (maxWidth / 62.dp).toInt().coerceIn(1, actions.size.coerceAtLeast(1))
+            Column {
+                actions.chunked(perRow).forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        row.forEach { action ->
+                            Column(
+                                Modifier.weight(1f).heightIn(min = 56.dp)
+                                    .semantics { contentDescription = action.accessibilityLabel }
+                                    .pressable(onClick = action.onClick),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(action.icon, null, tint = FolioPalette.Ink, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.height(3.dp))
+                                Text(action.label, style = MaterialTheme.typography.labelMedium,
+                                    color = FolioPalette.Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
+                        }
                     }
                 }
-            }
-        }
-        if (onSelectAll != null) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)
-                .heightIn(min = 48.dp).pressable(onClick = onSelectAll), contentAlignment = Alignment.Center) {
-                Text("Selecionar tudo", style = MaterialTheme.typography.labelMedium, color = FolioPalette.Ink)
             }
         }
     }
@@ -203,6 +221,7 @@ private fun FolioSelectionMenuPreview() {
             FolioMenuAction("Destacar", "Salvar destaque", LucideIcons.Highlighter) {},
             FolioMenuAction("Nota", "Salvar como nota", LucideIcons.FilePenLine) {},
             FolioMenuAction("Ouvir", "Ouvir trecho", LucideIcons.Volume2) {},
+            FolioMenuAction("Tudo", "Selecionar tudo", LucideIcons.TextCursorInput) {},
         ))
     }
 }

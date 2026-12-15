@@ -71,3 +71,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-reader-tools-007] [experiment/artefact-foundation] **Testes:** Isola somente a lupa óptica nativa no teste Robolectric de seleção, pois a superfície do Magnifier não é criada nesse ambiente. Mantém long press, menu contextual e asserção do texto real selecionado. Nenhuma alteração no comportamento da lupa em produção.
 
 - [folio-reader-tools-008] [experiment/artefact-foundation] **Design:** Menu contextual próprio do Folio sobre o Markdown, com primitivas Artefact, posicionamento adaptativo e ações Copiar, Destacar, Nota e Ouvir trecho; preserva seleção Compose e registro de anotações Room/Sync. Previews e testes JVM adicionados; validação física pendente.
+
+- [folio-reader-tools-009] [experiment/artefact-foundation] **Design:** Refina o menu contextual após revisão dos PNGs JVM: remove a folga de 100 px reservada pelo Compose ao toolbar nativo, usa distância própria das alças e reúne as ações em uma barra compacta que se adapta à largura. Teste de proximidade adicionado.

@@ -19,6 +19,7 @@ import com.github.takahirom.roborazzi.*
 import com.mikepenz.markdown.model.parseMarkdown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import java.io.File
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
@@ -63,6 +64,11 @@ class FolioMarkdownSelectionTest {
             compose.onNodeWithContentDescription("Salvar como nota").assertHasClickAction()
         }
         select()
+        val selectionBounds = compose.onNodeWithText("Neuralink").getUnclippedBoundsInRoot()
+        val menuBounds = compose.onNodeWithTag("folio-selection-menu").getUnclippedBoundsInRoot()
+        assertTrue("Menu must remain close to the selected word: $menuBounds / $selectionBounds",
+            (menuBounds.top - selectionBounds.bottom).value in 0f..65f)
+        compose.onNodeWithContentDescription("Selecionar tudo").assertHasClickAction()
         val file = File("build/outputs/roborazzi/previews/selection-$suffix.png").absoluteFile
         file.parentFile.mkdirs()
         compose.onNodeWithTag("selection-preview-root").captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
@@ -90,6 +96,9 @@ class FolioMarkdownSelectionTest {
         assertEquals(IntOffset(12, 54), folioSelectionMenuPosition(Rect(0f, 10f, 100f, 40f), viewport, menu, 12, 14))
         assertEquals(IntOffset(41, 522), folioSelectionMenuPosition(Rect(360f, 600f, 393f, 640f), viewport, menu, 12, 14))
         assertNull(folioSelectionMenuPosition(Rect(30f, 730f, 100f, 760f), viewport, menu, 12, 14))
+        assertEquals(Rect(0f, 10f, 100f, 40f), folioToolbarSelectionBounds(Rect(0f, 10f, 100f, 140f)))
+        assertEquals(IntOffset(12, 73), folioSelectionMenuPosition(Rect(0f, 10f, 100f, 40f),
+            viewport, menu, 12, 8, handleClearance = 25))
     }
 }
 
