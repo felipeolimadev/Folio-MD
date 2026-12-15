@@ -422,6 +422,20 @@ class ArticleRepository(
         }
     }
 
+    /** Remove only highlight records, atomically, preserving notes and Drive tombstones. */
+    suspend fun deleteHighlights(articleId: String, ids: List<String>) {
+        database.withTransaction {
+            val changes = mutableMapOf<String, String?>()
+            for (id in ids.distinct()) {
+                val old = annotationDao.get(articleId, id) ?: continue
+                if (old.deleted || old.note.isNotBlank()) continue
+                annotationDao.put(old.copy(deleted = true, quote = "", note = "", block = null))
+                changes[ANNOTATION_PREFIX + id] = null
+            }
+            if (changes.isNotEmpty()) currentSyncAccount()?.let { enqueueSync(it, articleId, changes) }
+        }
+    }
+
     /** One-time migration from the old local notes, with deterministic IDs so retries are safe.
      * Keep the old preferences intact; mark only after the Room transaction commits.
      */

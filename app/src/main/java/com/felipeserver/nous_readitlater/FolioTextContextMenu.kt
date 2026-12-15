@@ -255,19 +255,27 @@ internal fun rememberFolioDockSelectionActions(
     selection: SelectionState,
     onNote: (String) -> Unit,
     onHighlight: (String, Int?) -> Unit,
+    highlightMatches: (String, Int?) -> List<String> = { _, _ -> emptyList() },
+    onRemoveHighlight: (List<String>) -> Unit = {},
 ): List<FolioMenuAction> {
     val clipboard = LocalClipboardManager.current
     val active by remember(selection) { derivedStateOf { selection.selectedTexts.any { it.text.isNotBlank() } } }
     if (!active) return emptyList()
-    fun withQuote(action: (String, Int?) -> Unit) {
+    fun selectedQuote(): Pair<String, Int?> {
         val parts = selection.selectedTexts
         val quote = parts.joinToString("\n") { it.text }.trim()
         val block = parts.firstNotNullOfOrNull {
             it.getStringAnnotations(FOLIO_BLOCK_TAG, 0, it.length).firstOrNull()?.item?.toIntOrNull()
         }
-        if (quote.isNotBlank()) {
+        return quote to block
+    }
+    val (quote, block) = selectedQuote()
+    val removing = highlightMatches(quote, block).isNotEmpty()
+    fun withQuote(action: (String, Int?) -> Unit) {
+        val (text, item) = selectedQuote()
+        if (text.isNotBlank()) {
             selection.clear()
-            action(quote, block)
+            action(text, item)
         }
     }
     return listOf(
@@ -281,7 +289,18 @@ internal fun rememberFolioDockSelectionActions(
             if (text.isNotEmpty()) clipboard.setText(text)
             selection.clear()
         },
-        FolioMenuAction("Destacar", "Salvar destaque", LucideIcons.Highlighter) { withQuote(onHighlight) },
+        if (removing) FolioMenuAction("Remover", "Remover destaque", LucideIcons.X) {
+            withQuote { text, item ->
+                val ids = highlightMatches(text, item)
+                if (ids.isNotEmpty()) onRemoveHighlight(ids)
+            }
+        } else FolioMenuAction("Destacar", "Salvar destaque", LucideIcons.Highlighter) {
+            withQuote { text, item ->
+                // A Room observation can arrive between composition and tap.
+                val ids = highlightMatches(text, item)
+                if (ids.isEmpty()) onHighlight(text, item)
+            }
+        },
         FolioMenuAction("Nota", "Salvar como nota", LucideIcons.FilePenLine) { withQuote { quote, _ -> onNote(quote) } },
         FolioMenuAction("Fechar", "Cancelar seleção", LucideIcons.X) { selection.clear() },
     )

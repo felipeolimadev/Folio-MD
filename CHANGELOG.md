@@ -80,3 +80,6 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-reader-tools-011] [experiment/artefact-foundation] **Design:** Barra contextual simplificada para Copiar, Destacar, Nota e Fechar. Destaques persistentes usam o caminho dos caracteres renderizados, sem fundo de parágrafo e sem marcar notas com comentário; anotações têm cards editoriais, toque para editar, pressão longa para ir ao trecho e gesto de excluir com confirmação. Preserva armazenamento e sincronização existentes.
 
 - [folio-reader-tools-012] [experiment/artefact-foundation] **Testes:** Monta a folha de anotações e o diálogo no FolioScene, reproduzindo o host óptico real para os testes de gestos e capturas.
+
+- [folio-reader-tools-013] [experiment/artefact-foundation] **Correções:** Corrige snackbar com altura excessiva, usa o destaque visual como confirmação e permite remover marcações pela seleção com exclusão sincronizada, preservando notas com comentário.
+- [folio-reader-dock-morph-001] [experiment/artefact-foundation] **Design:** Unifica o host inferior entre biblioteca e artigo; largura, altura e margem da cápsula interpolam enquanto a busca se contrai, e as ações de leitura assumem o espaço. Mantém abas Artefact, progresso e redução de movimento. Testes de geometria e capturas intermediárias adicionados.

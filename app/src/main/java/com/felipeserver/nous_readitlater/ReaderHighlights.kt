@@ -90,6 +90,30 @@ internal fun readerHighlightFragments(
     return result.mapValues { (_, fragments) -> fragments.distinct() }
 }
 
+/** Exact reselection, or an unambiguous subsection of a saved mark.
+ * Never remove a note with a comment or a mark in a different block.
+ */
+internal fun matchingReaderHighlightIds(
+    quote: String, block: Int?, notes: List<ReaderAnnotationEntity>, navigation: ReaderNavigationContent?,
+): List<String> {
+    val needle = normalizeText(quote).text
+    val anchor = block ?: locateQuote(quote, null, navigation) ?: return emptyList()
+    if (needle.isBlank()) return emptyList()
+    val highlights = notes.filter { !it.deleted && it.note.isBlank() && it.quote.isNotBlank() }
+    val exact = highlights.filter {
+        normalizeText(it.quote).text == needle &&
+            (locateQuote(it.quote, it.block, navigation) ?: it.block) == anchor
+    }
+    if (exact.isNotEmpty()) return exact.map { it.id }
+    val candidates = highlights.filter { note ->
+        readerHighlightFragments(listOf(note), navigation)[anchor].orEmpty().any { fragment ->
+            highlightTextRange(fragment, quote) != null
+        }
+    }
+    // If overlapping highlights are ambiguous, do not delete either implicitly.
+    return candidates.singleOrNull()?.let { listOf(it.id) }.orEmpty()
+}
+
 /** Use the renderer's own text layout/path so wrapping, fonts, links, Markdown
  * styling and selection handles are unchanged. Updating Room observations
  * invalidates drawing, not the parser or the text layout. */

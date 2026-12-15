@@ -94,6 +94,23 @@ class ReaderToolsTest {
             readerHighlightFragments(listOf(highlight, note), nav))
     }
 
+    @Test fun highlightRemovalRespectsAnchorAndNeverRemovesWrittenNotes() {
+        val nav = ReaderNavigationContent(emptyList(), listOf(
+            ReaderTextBlock(1, "First sentence."), ReaderTextBlock(3, "First sentence.")))
+        val highlights = listOf(
+            ReaderAnnotationEntity("a", "one", "First sentence.", "", 1, 0),
+            ReaderAnnotationEntity("a", "other", "First sentence.", "", 3, 0),
+            ReaderAnnotationEntity("a", "note", "First sentence.", "Comment", 1, 0),
+        )
+        assertEquals(listOf("one"), matchingReaderHighlightIds("First sentence.", 1, highlights, nav))
+        assertEquals(listOf("one"), matchingReaderHighlightIds("sentence", 1, highlights, nav))
+        assertEquals(listOf("other"), matchingReaderHighlightIds("sentence", 3, highlights, nav))
+        assertTrue(matchingReaderHighlightIds("First sentence.", null, highlights, nav).isEmpty())
+        assertTrue(matchingReaderHighlightIds("First sentence.", 1, listOf(highlights[2]), nav).isEmpty())
+        val overlapping = highlights + ReaderAnnotationEntity("a", "overlap", "sentence.", "", 1, 0)
+        assertTrue(matchingReaderHighlightIds("sentence", 1, overlapping, nav).isEmpty())
+    }
+
     @Test fun speechSplitsAtWordsAndPreservesUnicodeAndAnchors() {
         val blocks = listOf(ReaderTextBlock(2, "Alpha beta gamma delta"), ReaderTextBlock(7, "🧠abcde"))
         val chunks = speechChunks(blocks, 8)

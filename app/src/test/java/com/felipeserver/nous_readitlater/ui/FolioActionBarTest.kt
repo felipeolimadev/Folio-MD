@@ -3,6 +3,15 @@ package com.felipeserver.nous_readitlater.ui
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.SnackbarVisuals
+import androidx.compose.material3.SnackbarDuration
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import java.io.File
+import org.junit.Assert.assertTrue
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.*
@@ -46,6 +55,81 @@ class FolioActionBarTest {
         compose.runOnIdle { progress.value = 100f }
         compose.onNodeWithText("100% lido").assertExists()
         compose.onNodeWithText("Concluído").assertExists()
+    }
+
+    @Test fun snackbarWrapsItsContentInsteadOfCoveringReader() {
+        val data = object : SnackbarData {
+            override val visuals = object : SnackbarVisuals {
+                override val message = "Artigo restaurado"
+                override val actionLabel: String? = null
+                override val withDismissAction = false
+                override val duration = SnackbarDuration.Short
+            }
+            override fun performAction() {}
+            override fun dismiss() {}
+        }
+        compose.setContent {
+            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+                Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
+                    GlassSnackbar(data, false, true, 35, 72,
+                        Modifier.align(Alignment.BottomCenter).testTag("compact-snackbar"))
+                }
+            }
+        }
+        val bounds = compose.onNodeWithTag("compact-snackbar").getUnclippedBoundsInRoot()
+        assertTrue("Snackbar must wrap message: $bounds", bounds.height.value <= 100f)
+    }
+
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    @Test fun dockMorphsBetweenScreensLight() = exerciseMorph(false, "light")
+
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    @Test fun dockMorphsBetweenScreensDark() = exerciseMorph(true, "dark")
+
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    private fun exerciseMorph(dark: Boolean, suffix: String) {
+        val reading = mutableStateOf(false)
+        val selected = mutableStateOf(ReaderScreen.Library)
+        compose.setContent {
+            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = false) {
+                Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("screen-morph-root")) {
+                    ReaderFloatingToolbar(selected.value, 0.dp, { selected.value = it },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        readerMode = reading.value,
+                        readingContent = { modifier, height, alpha ->
+                            ReadingProgressIndicator(61f, 189, 0.dp, useHaze = false,
+                                modifier = modifier.testTag("morph-reading"), embedded = true,
+                                collapsedHeight = height, contentAlpha = alpha)
+                        })
+                }
+            }
+        }
+        fun capture(state: String) {
+            val file = File("build/outputs/roborazzi/previews/dock-morph-$state-$suffix.png").absoluteFile
+            file.parentFile.mkdirs()
+            compose.onNodeWithTag("screen-morph-root").captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
+        }
+        compose.onNodeWithContentDescription("Biblioteca").assertIsDisplayed()
+        capture("navigation")
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { reading.value = true }
+        compose.mainClock.advanceTimeBy(192)
+        compose.waitForIdle()
+        val mid = compose.onNodeWithTag("morph-reading").getUnclippedBoundsInRoot()
+        assertTrue("Dock still expanding: $mid", mid.width.value < 353f)
+        capture("transition")
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        val end = compose.onNodeWithTag("morph-reading").getUnclippedBoundsInRoot()
+        assertTrue(end.width > mid.width)
+        compose.onNodeWithText("61% lido").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Biblioteca").assertDoesNotExist()
+        capture("reader")
+        compose.runOnIdle { reading.value = false }
+        compose.mainClock.advanceTimeBy(500)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithContentDescription("Biblioteca").assertIsDisplayed()
+        compose.onNodeWithTag("morph-reading").assertDoesNotExist()
     }
 
     private fun exercise(dark: Boolean, suffix: String) {

@@ -56,7 +56,10 @@ class FolioMarkdownSelectionTest {
             val selection = remember { SelectionState() }
             FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
                 val actions = rememberFolioDockSelectionActions(selection,
-                    onNote = { quote = it }, onHighlight = { text, item -> highlight = text; block = item; if (item != null) saved.value = mapOf(item to listOf(text)) })
+                    onNote = { quote = it },
+                    onHighlight = { text, item -> highlight = text; block = item; if (item != null) saved.value = mapOf(item to listOf(text)) },
+                    highlightMatches = { text, item -> if (saved.value[item]?.contains(text) == true) listOf("test") else emptyList() },
+                    onRemoveHighlight = { ids -> if ("test" in ids) saved.value = emptyMap() })
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("selection-preview-root")) {
                     Column(Modifier.fillMaxSize()) {
                         Spacer(Modifier.height(150.dp))
@@ -100,6 +103,14 @@ class FolioMarkdownSelectionTest {
         val highlightedFile = File("build/outputs/roborazzi/previews/highlight-$suffix.png").absoluteFile
         compose.onNodeWithTag("selection-preview-root").captureRoboImage(highlightedFile, RoborazziOptions(taskType = RoborazziTaskType.Record))
         select()
+        compose.onNodeWithContentDescription("Remover destaque").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Salvar destaque").assertDoesNotExist()
+        val removeFile = File("build/outputs/roborazzi/previews/highlight-remove-$suffix.png").absoluteFile
+        compose.onNodeWithTag("selection-preview-root").captureRoboImage(removeFile, RoborazziOptions(taskType = RoborazziTaskType.Record))
+        compose.onNodeWithContentDescription("Remover destaque").performTouchInput { click(center) }
+        compose.runOnIdle { assertTrue(saved.value.isEmpty()) }
+        select()
+        compose.onNodeWithContentDescription("Salvar destaque").assertIsDisplayed()
         compose.onNodeWithContentDescription("Copiar").performClick()
         compose.runOnIdle {
             val clipboard = ApplicationProvider.getApplicationContext<Context>().getSystemService(ClipboardManager::class.java)

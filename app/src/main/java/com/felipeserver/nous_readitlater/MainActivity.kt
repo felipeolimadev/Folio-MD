@@ -127,6 +127,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -847,9 +848,19 @@ private fun ReaderApp(
             } else readingId?.let { id -> scope.launch {
                 try {
                     repository.saveAnnotation(id, quote, "", locateQuote(quote, block, readerDocument?.navigation) ?: block)
-                    snackbarHostState.showSnackbar("Destaque salvo", duration = SnackbarDuration.Short)
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                 catch (_: Exception) { showMessage = "Não foi possível salvar o destaque." }
+            } }
+        },
+        highlightMatches = { quote, block ->
+            matchingReaderHighlightIds(quote, block, articleNotes, readerDocument?.navigation)
+        },
+        onRemoveHighlight = { ids ->
+            readingId?.let { id -> scope.launch {
+                try {
+                    repository.deleteHighlights(id, ids)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (_: Exception) { showMessage = "Não foi possível remover o destaque." }
             } }
         },
     )
@@ -941,6 +952,57 @@ private fun ReaderApp(
                 offset <= compactExitPx -> false
                 else -> compactNavigation
             }
+        }
+    }
+
+    val screenDock: @Composable (Modifier) -> Unit = { dockModifier ->
+        var lastMinutes by remember { mutableIntStateOf(0) }
+        var lastProgress by remember { mutableStateOf(0f) }
+        val minutes = if (isReader) article?.minutes ?: lastMinutes else lastMinutes
+        val progress = if (isReader) readerProgressDisplay.value else lastProgress
+        SideEffect {
+            if (isReader) { lastMinutes = minutes; lastProgress = progress }
+        }
+        AnimatedVisibility(
+            visible = !isReader || showReaderControls || selectionActions.isNotEmpty(),
+            enter = if (reduceReaderMotion) EnterTransition.None else fadeIn(),
+            exit = if (reduceReaderMotion) ExitTransition.None else fadeOut(),
+            modifier = dockModifier,
+        ) {
+            ReaderFloatingToolbar(
+                selected = if (isReader) previousScreen else screen,
+                bottomInset = dockBottomInset,
+                compact = compactNavigation,
+                query = query,
+                searchExpanded = librarySearchExpanded && screen == ReaderScreen.Library,
+                onQueryChange = { query = it },
+                onSearchOpen = {
+                    if (!isReader) {
+                        if (screen != ReaderScreen.Library) screen = ReaderScreen.Library
+                        librarySearchExpanded = true
+                    }
+                },
+                onSearchClose = { librarySearchExpanded = false; query = "" },
+                onSearchCollapseToTabs = { librarySearchExpanded = false },
+                onSelect = { destination ->
+                    if (!isReader) { librarySearchExpanded = false; screen = destination }
+                },
+                readerMode = isReader,
+                readingContent = { modifier, height, alpha ->
+                    ReadingProgressIndicator(
+                        progress = progress, articleMinutes = minutes, bottomInset = 0.dp,
+                        useHaze = useHaze, darkTheme = darkTheme,
+                        refractionPercent = glassRefractionPercent, readabilityPercent = glassReadabilityPercent,
+                        modifier = modifier, embedded = true, collapsedHeight = height, contentAlpha = alpha,
+                        expanded = isReader && readerActionsExpanded,
+                        selectionActions = if (isReader) selectionActions else emptyList(),
+                        onToggleExpanded = { if (isReader) readerActionsExpanded = !readerActionsExpanded },
+                        speechPlaying = speech.playing,
+                        onSpeech = { if (isReader) { speechActivated = true; readerActionPanel = ReaderActionPanel.Speech } },
+                        onPanel = { if (isReader) readerActionPanel = it },
+                    )
+                },
+            )
         }
     }
 
@@ -1153,55 +1215,8 @@ private fun ReaderApp(
                                 modifier = Modifier.padding(top = bars.calculateTopPadding()),
                             )
                         }
-                    AnimatedVisibility(
-                        visible = showReaderControls || selectionActions.isNotEmpty(),
-                        enter = if (reduceReaderMotion) EnterTransition.None else fadeIn(),
-                        exit = if (reduceReaderMotion) ExitTransition.None else fadeOut(),
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    ) {
-                        ReadingProgressIndicator(
-                            progress = readerProgressDisplay.value,
-                            selectionActions = selectionActions,
-                            articleMinutes = article.minutes,
-                            expanded = readerActionsExpanded,
-                            onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
-                            speechPlaying = speech.playing, onSpeech = { speechActivated = true; readerActionPanel = ReaderActionPanel.Speech },
-                            onPanel = { readerActionPanel = it },
-                            bottomInset = navigation.calculateBottomPadding(),
-                            useHaze = false,
-                            darkTheme = darkTheme,
-                            refractionPercent = glassRefractionPercent,
-                            readabilityPercent = glassReadabilityPercent,
-                            modifier = Modifier,
-                        )
-                    }
-                } else {
-                    ReaderFloatingToolbar(
-                        selected = when (screen) {
-                            ReaderScreen.Search -> ReaderScreen.Search
-                            else -> screen
-                        },
-                        bottomInset = dockBottomInset,
-                        compact = compactNavigation,
-                        query = query,
-                        searchExpanded = librarySearchExpanded && screen == ReaderScreen.Library,
-                        onQueryChange = { query = it },
-                        onSearchOpen = {
-                            if (screen != ReaderScreen.Library) screen = ReaderScreen.Library
-                            librarySearchExpanded = true
-                        },
-                        onSearchClose = {
-                            librarySearchExpanded = false
-                            query = ""
-                        },
-                        onSearchCollapseToTabs = { librarySearchExpanded = false },
-                        onSelect = { destination ->
-                            librarySearchExpanded = false
-                            screen = destination
-                        },
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
                 }
+                screenDock(Modifier.align(Alignment.BottomCenter))
             }
             if (!useHaze) pendingUndo?.takeIf { it.kind == UndoKind.Delete }?.let { action ->
                 UndoActionBar(
@@ -1351,28 +1366,6 @@ private fun ReaderApp(
                                 modifier = Modifier.padding(top = bars.calculateTopPadding()),
                             )
                         }
-                        AnimatedVisibility(
-                            visible = showReaderControls || selectionActions.isNotEmpty(),
-                            enter = if (reduceReaderMotion) EnterTransition.None else fadeIn(),
-                            exit = if (reduceReaderMotion) ExitTransition.None else fadeOut(),
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        ) {
-                            ReadingProgressIndicator(
-                                progress = readerProgressDisplay.value,
-                            selectionActions = selectionActions,
-                                articleMinutes = article.minutes,
-                            expanded = readerActionsExpanded,
-                            onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
-                            speechPlaying = speech.playing, onSpeech = { speechActivated = true; readerActionPanel = ReaderActionPanel.Speech },
-                            onPanel = { readerActionPanel = it },
-                                bottomInset = navigation.calculateBottomPadding(),
-                                useHaze = true,
-                                darkTheme = darkTheme,
-                                refractionPercent = glassRefractionPercent,
-                                readabilityPercent = glassReadabilityPercent,
-                                modifier = Modifier,
-                            )
-                        }
                     } else {
                         if (screen == ReaderScreen.Library || screen == ReaderScreen.Notes || screen == ReaderScreen.Archive || screen == ReaderScreen.Search) {
                             CompactGlassHeader(
@@ -1384,29 +1377,8 @@ private fun ReaderApp(
                                 modifier = Modifier.align(Alignment.TopCenter).padding(top = bars.calculateTopPadding() + 12.dp),
                             )
                         }
-                        ReaderFloatingToolbar(
-                            selected = if (screen == ReaderScreen.Search) ReaderScreen.Search else screen,
-                            bottomInset = dockBottomInset,
-                            compact = compactNavigation,
-                            query = query,
-                            searchExpanded = librarySearchExpanded && screen == ReaderScreen.Library,
-                            onQueryChange = { query = it },
-                            onSearchOpen = {
-                                if (screen != ReaderScreen.Library) screen = ReaderScreen.Library
-                                librarySearchExpanded = true
-                            },
-                            onSearchClose = {
-                                librarySearchExpanded = false
-                                query = ""
-                            },
-                            onSearchCollapseToTabs = { librarySearchExpanded = false },
-                            onSelect = { destination ->
-                                librarySearchExpanded = false
-                                screen = destination
-                            },
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
                     }
+                    screenDock(Modifier.align(Alignment.BottomCenter))
                     pendingUndo?.takeIf { it.kind == UndoKind.Delete }?.let { action ->
                         UndoActionBar(
                             message = if (action.kind == UndoKind.Delete) "Artigo removido" else "Artigo arquivado",
@@ -2854,6 +2826,9 @@ internal fun ReadingProgressIndicator(
     onSpeech: () -> Unit = {},
     onPanel: (ReaderActionPanel) -> Unit = {},
     selectionActions: List<FolioMenuAction> = emptyList(),
+    embedded: Boolean = false,
+    collapsedHeight: Dp = 48.dp,
+    contentAlpha: Float = 1f,
 ) {
     val animatedProgress = animateFloatAsState(
         targetValue = progress.coerceIn(0f, 100f),
@@ -2861,7 +2836,7 @@ internal fun ReadingProgressIndicator(
         label = "reading-progress",
     )
     Box(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp)
+        modifier = if (embedded) modifier else modifier.fillMaxWidth().padding(horizontal = 20.dp)
             .padding(bottom = maxOf(bottomInset, 12.dp)),
         contentAlignment = Alignment.Center,
     ) {
@@ -2873,13 +2848,14 @@ internal fun ReadingProgressIndicator(
         GlassPerformanceMotion { kotlin.math.abs(reveal - if (revealed) 1f else 0f) > 0.001f }
         GlassCard(
             modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp),
-            shape = RoundedCornerShape((24f - 4f * reveal.coerceIn(0f, 1f)).dp),
+            shape = RoundedCornerShape((collapsedHeight.value / 2f - 4f * reveal.coerceIn(0f, 1f)).dp),
             wash = clear.glass,
             solidSurface = FolioPalette.Surface,
         ) {
             val reduceSelectionMotion = LocalReduceMotion.current
             AnimatedContent(
                 targetState = contextual,
+                modifier = Modifier.graphicsLayer { alpha = contentAlpha },
                 transitionSpec = {
                     if (reduceSelectionMotion) (EnterTransition.None togetherWith ExitTransition.None) using null
                     else fadeIn(Fluid.fade()) togetherWith fadeOut(Fluid.fade())
@@ -2896,7 +2872,7 @@ internal fun ReadingProgressIndicator(
                     FolioSelectionDockContent(selectionActions.ifEmpty { lastActions }, enabled = contextual)
                 } else {
                     Column {
-                        Row(Modifier.fillMaxWidth().height(48.dp).pressable(onToggleExpanded, role = androidx.compose.ui.semantics.Role.Button, enabled = !contextual)
+                        Row(Modifier.fillMaxWidth().height(collapsedHeight).pressable(onToggleExpanded, role = androidx.compose.ui.semantics.Role.Button, enabled = !contextual)
                             .semantics { stateDescription = if (expanded) "Ações expandidas" else "Ações recolhidas"; contentDescription = "Ações de leitura" }
                             .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             ReaderProgressLabel(animatedProgress)
@@ -2985,6 +2961,8 @@ internal fun ReaderFloatingToolbar(
     onSearchClose: () -> Unit = {},
     onSearchCollapseToTabs: () -> Unit = {},
     modifier: Modifier = Modifier,
+    readerMode: Boolean = false,
+    readingContent: (@Composable (Modifier, Dp, Float) -> Unit)? = null,
 ) {
     ReaderFloatingNavigationBar(
         items = readerNavigationItems,
@@ -3009,6 +2987,8 @@ internal fun ReaderFloatingToolbar(
         onSearchCollapseToTabs = onSearchCollapseToTabs,
         bottomInset = bottomInset,
         modifier = modifier,
+        readerMode = readerMode,
+        readingContent = readingContent,
     )
 }
 
@@ -3487,7 +3467,7 @@ private fun GlassAction(
  * so it uses the dense L2 tint instead of sampling its own backdrop.
  */
 @Composable
-private fun GlassSnackbar(
+internal fun GlassSnackbar(
     data: SnackbarData,
     useHaze: Boolean,
     darkTheme: Boolean,
@@ -3495,16 +3475,12 @@ private fun GlassSnackbar(
     readabilityPercent: Int,
     modifier: Modifier = Modifier,
 ) {
-    FloatingGlassContainer(
-        useHaze = useHaze,
-        darkTheme = darkTheme,
-        refractionPercent = refractionPercent,
-        readabilityPercent = readabilityPercent,
-        level = GlassLevel.Translucent,
+    GlassCard(
         shape = RoundedCornerShape(16.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Polite },
+        wash = FolioPalette.GlassVeilDense,
+        blur = 0.dp,
+        solidSurface = FolioPalette.Surface,
+        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Row(
             modifier = Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
