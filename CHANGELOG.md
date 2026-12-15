@@ -73,3 +73,6 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-reader-tools-008] [experiment/artefact-foundation] **Design:** Menu contextual próprio do Folio sobre o Markdown, com primitivas Artefact, posicionamento adaptativo e ações Copiar, Destacar, Nota e Ouvir trecho; preserva seleção Compose e registro de anotações Room/Sync. Previews e testes JVM adicionados; validação física pendente.
 
 - [folio-reader-tools-009] [experiment/artefact-foundation] **Design:** Refina o menu contextual após revisão dos PNGs JVM: remove a folga de 100 px reservada pelo Compose ao toolbar nativo, usa distância própria das alças e reúne as ações em uma barra compacta que se adapta à largura. Teste de proximidade adicionado.
+
+- [folio-reader-tools-010] [experiment/artefact-foundation] **Design:** A barra inferior de progresso assume as ações contextuais de seleção do Markdown, sem menu sobre o texto; mantém progresso, alças, copiar, destacar, nota, ouvir, seleção e cancelamento. Transição no mesmo cartão de vidro, respeitando movimento reduzido.
+- [folio-nous-main-001] [experiment/artefact-foundation] **Melhorias:** Folio passa a consumir a fundação Artefact oficial da main do NOUS, versão imutável .13; a verificação mantém a proveniência da publicação original e compara as árvores da biblioteca promovida.

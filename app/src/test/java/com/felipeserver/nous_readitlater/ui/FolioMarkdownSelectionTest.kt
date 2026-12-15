@@ -6,6 +6,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
@@ -47,34 +50,47 @@ class FolioMarkdownSelectionTest {
         var spoken: String? = null
         val markdown = "# Neuralink\n\nA thought worth saving.\n\n**Extensions** of the mind."
         val document = ReaderDocument(parseMarkdown(markdown), null)
+        val progress = mutableStateOf(61f)
         compose.setContent {
+            val selection = remember { SelectionState() }
             FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
-                Column(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("selection-preview-root")) {
-                    Spacer(Modifier.height(150.dp))
-                    MarkdownArticle(markdown, MarkdownRenderer.MIKEPENZ, Modifier.fillMaxSize().padding(horizontal = 20.dp),
-                        document = document, managedDocument = true,
-                        onQuoteSelected = { quote = it }, onHighlightSelected = { highlight = it },
-                        onSpeakSelected = { spoken = it })
+                val actions = rememberFolioDockSelectionActions(selection,
+                    onNote = { quote = it }, onHighlight = { highlight = it }, onSpeak = { spoken = it })
+                Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("selection-preview-root")) {
+                    Column(Modifier.fillMaxSize()) {
+                        Spacer(Modifier.height(150.dp))
+                        MarkdownArticle(markdown, MarkdownRenderer.MIKEPENZ, Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                            document = document, managedDocument = true, selectionState = selection)
+                    }
+                    ReadingProgressIndicator(progress.value, 189, 0.dp, useHaze = false,
+                        modifier = Modifier.align(Alignment.BottomCenter), selectionActions = actions)
                 }
             }
         }
+        compose.onNodeWithText("61% lido").assertIsDisplayed()
         fun select() {
             compose.onNodeWithText("Neuralink").performTouchInput { longClick(center) }
-            compose.onNodeWithTag("folio-selection-menu").assertIsDisplayed()
+            compose.onNodeWithTag("folio-selection-dock").assertIsDisplayed()
+            compose.onNodeWithText("61% lido").assertDoesNotExist()
+            compose.onNodeWithTag("folio-selection-menu").assertDoesNotExist()
             compose.onNodeWithContentDescription("Salvar como nota").assertHasClickAction()
         }
         select()
-        val selectionBounds = compose.onNodeWithText("Neuralink").getUnclippedBoundsInRoot()
-        val menuBounds = compose.onNodeWithTag("folio-selection-menu").getUnclippedBoundsInRoot()
-        assertTrue("Menu must remain close to the selected word: $menuBounds / $selectionBounds",
-            (menuBounds.top - selectionBounds.bottom).value in 0f..65f)
+        val dockBounds = compose.onNodeWithTag("folio-selection-dock").getUnclippedBoundsInRoot()
+        assertTrue("Contextual dock must remain at the bottom: $dockBounds", dockBounds.bottom.value > 600f)
         compose.onNodeWithContentDescription("Selecionar tudo").assertHasClickAction()
         val file = File("build/outputs/roborazzi/previews/selection-$suffix.png").absoluteFile
         file.parentFile.mkdirs()
         compose.onNodeWithTag("selection-preview-root").captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
         compose.onNodeWithContentDescription("Salvar como nota").performTouchInput { click(center) }
         compose.runOnIdle { assertEquals("Neuralink", quote) }
-        compose.onNodeWithTag("folio-selection-menu").assertDoesNotExist()
+        compose.onNodeWithTag("folio-selection-dock").assertDoesNotExist()
+        compose.onNodeWithText("61% lido").assertIsDisplayed()
+        select()
+        compose.runOnIdle { progress.value = 62f }
+        compose.onNodeWithContentDescription("Cancelar seleção").performClick()
+        compose.onNodeWithText("62% lido").assertIsDisplayed()
+        compose.runOnIdle { progress.value = 61f }
         select()
         compose.onNodeWithContentDescription("Salvar destaque").performClick()
         compose.runOnIdle { assertEquals("Neuralink", highlight) }

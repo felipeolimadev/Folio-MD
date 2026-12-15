@@ -296,8 +296,8 @@ internal fun MarkdownArticle(
                 }
             }
         }
-        FolioTextContextMenuHost(modifier = modifier, onDismiss = { selection.clear() }) {
-            SelectionContainer(state = selection, modifier = menuModifier) {
+        val articleContent: @Composable () -> Unit = {
+            SelectionContainer(state = selection, modifier = if (selectionState == null) menuModifier else modifier) {
                 Markdown(
                     state = parsed,
                     typography = markdownTypography(
@@ -381,6 +381,11 @@ internal fun MarkdownArticle(
                     },
                 )
             }
+        }
+        if (selectionState == null) {
+            FolioTextContextMenuHost(modifier = modifier, onDismiss = { selection.clear() }, content = articleContent)
+        } else {
+            FolioDockSelectionHost(selection, content = articleContent)
         }
     }
 }

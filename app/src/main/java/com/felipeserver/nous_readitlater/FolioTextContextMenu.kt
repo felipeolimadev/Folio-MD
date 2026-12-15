@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatorMutex
+import androidx.compose.foundation.text.selection.SelectionState
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuItem
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
@@ -35,6 +37,7 @@ import com.nous.designsystem.ui.LucideIcons
 import com.nous.designsystem.ui.glass.GlassCard
 import com.nous.designsystem.ui.glass.pressable
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlin.math.roundToInt
 
 internal object SaveReaderQuoteMenuKey
@@ -223,5 +226,91 @@ private fun FolioSelectionMenuPreview() {
             FolioMenuAction("Ouvir", "Ouvir trecho", LucideIcons.Volume2) {},
             FolioMenuAction("Tudo", "Selecionar tudo", LucideIcons.TextCursorInput) {},
         ))
+    }
+}
+
+/** The reader dock is the only presentation of the selection actions in production.
+ * Keep Compose's selection/handles/keyboard gestures, but never open an OS toolbar.
+ */
+@Composable
+internal fun FolioDockSelectionHost(selection: SelectionState, content: @Composable () -> Unit) {
+    val silentProvider = remember {
+        object : TextContextMenuProvider {
+            override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
+                awaitCancellation()
+            }
+        }
+    }
+    BackHandler(enabled = selection.selectedTexts.any { it.text.isNotBlank() }) { selection.clear() }
+    CompositionLocalProvider(
+        LocalTextContextMenuToolbarProvider provides silentProvider,
+        LocalTextContextMenuDropdownProvider provides silentProvider,
+        content = content,
+    )
+}
+
+@Suppress("DEPRECATION")
+@Composable
+internal fun rememberFolioDockSelectionActions(
+    selection: SelectionState,
+    onNote: (String) -> Unit,
+    onHighlight: (String) -> Unit,
+    onSpeak: (String) -> Unit,
+): List<FolioMenuAction> {
+    val clipboard = LocalClipboardManager.current
+    val active by remember(selection) { derivedStateOf { selection.selectedTexts.any { it.text.isNotBlank() } } }
+    if (!active) return emptyList()
+    fun withQuote(action: (String) -> Unit) {
+        val quote = selection.selectedTexts.joinToString("\n") { it.text }.trim()
+        if (quote.isNotBlank()) {
+            selection.clear()
+            action(quote)
+        }
+    }
+    return listOf(
+        FolioMenuAction("Copiar", "Copiar", LucideIcons.Copy) {
+            val text = androidx.compose.ui.text.buildAnnotatedString {
+                selection.selectedTexts.forEachIndexed { index, part ->
+                    if (index > 0) append("\n")
+                    append(part)
+                }
+            }
+            if (text.isNotEmpty()) clipboard.setText(text)
+            selection.clear()
+        },
+        FolioMenuAction("Destacar", "Salvar destaque", LucideIcons.Highlighter) { withQuote(onHighlight) },
+        FolioMenuAction("Nota", "Salvar como nota", LucideIcons.FilePenLine) { withQuote(onNote) },
+        FolioMenuAction("Ouvir", "Ouvir trecho", LucideIcons.Volume2) { withQuote(onSpeak) },
+        FolioMenuAction("Tudo", "Selecionar tudo", LucideIcons.TextCursorInput) { selection.selectAll() },
+        FolioMenuAction("Fechar", "Cancelar seleção", LucideIcons.X) { selection.clear() },
+    )
+}
+
+@Composable
+internal fun FolioSelectionDockContent(actions: List<FolioMenuAction>, enabled: Boolean = true) {
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("folio-selection-dock")) {
+        val perRow = ((maxWidth - 8.dp) / (54.dp * fontScale.coerceAtLeast(1f))).toInt()
+            .coerceIn(1, actions.size.coerceAtLeast(1))
+        Column {
+            actions.chunked(perRow).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    row.forEach { action ->
+                        Column(
+                            Modifier.weight(1f).heightIn(min = 56.dp)
+                                .semantics { contentDescription = action.accessibilityLabel }
+                                .pressable(onClick = action.onClick, enabled = enabled).padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(action.icon, null, tint = FolioPalette.Ink, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.height(3.dp))
+                            Text(action.label, style = MaterialTheme.typography.labelSmall,
+                                color = FolioPalette.Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

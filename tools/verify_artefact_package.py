@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the exact experimental publication; no main resolution or local fallback."""
+"""Verify the exact immutable publication promoted to official main; no local fallback."""
 import argparse, base64, json, time, urllib.request, urllib.error
 from pathlib import Path
 from sync_design_system import credentials
@@ -19,18 +19,31 @@ deadline = time.monotonic()+args.wait_seconds
 while True:
     try:
         run = json.loads(read("https://api.github.com/repos/"+repo+"/actions/runs/"+str(pin["publication_run_id"]), "Bearer "+token))
-        assert run["head_sha"] == pin["publication_sha"] and run["head_branch"] == pin["branch"], "Publication provenance mismatch"
+        assert run["head_sha"] == pin["publication_sha"] and run["head_branch"] == pin["publication_branch"], "Publication provenance mismatch"
         if run["status"] != "completed":
-            if time.monotonic() >= deadline: raise RuntimeError("Experimental publication pending")
+            if time.monotonic() >= deadline: raise RuntimeError("NOUS publication pending")
             time.sleep(15); continue
-        assert run["conclusion"] == "success", "Experimental publication failed"
+        assert run["conclusion"] == "success", "NOUS publication failed"
+        assert pin["branch"] == "main", "Official source must be main"
+        api = "https://api.github.com/repos/" + repo
+        def api_json(path):
+            return json.loads(read(api + path, "Bearer " + token))
+        ancestry = api_json("/compare/" + pin["source_sha"] + "...main")
+        assert ancestry["status"] in ("identical", "ahead"), "Pinned source is not on official main"
+        def root_entries(sha):
+            commit = api_json("/git/commits/" + sha)
+            return {e["path"]: e["sha"] for e in api_json("/git/trees/" + commit["tree"]["sha"])["tree"]}
+        source = root_entries(pin["source_sha"])
+        published = root_entries(pin["publication_sha"])
+        for path in ("designsystem", "backdrop", "build.gradle.kts", "settings.gradle.kts", "gradle.properties", "gradle"):
+            assert source.get(path) is not None and source[path] == published.get(path), "Promoted library differs from immutable publication: " + path
         for artifact in ("designsystem","backdrop"):
             v=pin["version"]
             path=f"https://maven.pkg.github.com/{repo}/com/nous/{artifact}/{v}/{artifact}-{v}.pom"
             pom=read(path,"Basic "+basic)
             assert v.encode() in pom, "Maven POM version mismatch"
-        print("Verified experimental Maven version "+pin["version"]+" at "+pin["source_sha"])
+        print("Verified official main Maven version "+pin["version"]+" at "+pin["source_sha"])
         break
     except urllib.error.HTTPError as exc:
-        if time.monotonic() >= deadline: raise SystemExit(f"Experimental package verification HTTP {exc.code}")
+        if time.monotonic() >= deadline: raise SystemExit(f"NOUS package verification HTTP {exc.code}")
         time.sleep(15)

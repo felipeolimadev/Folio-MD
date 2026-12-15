@@ -1,8 +1,9 @@
 {
-  "version": "0.1.0-artefact.12",
-  "source_sha": "6c9b0c7e3517635657d90a55c9f0d6b9128ba73f",
-  "publication_sha": "6c9b0c7e3517635657d90a55c9f0d6b9128ba73f",
-  "publication_run_id": 49555189772,
-  "branch": "experiment/artefact-foundation",
-  "group": "com.nous"
+  "version": "0.1.0-artefact.13",
+  "source_sha": "065d848e9f11ee2d0ce22fec97cbe4725aacd61b",
+  "publication_sha": "097158f0967d7538a4457887cf110f4d040b15c9",
+  "publication_run_id": 49580875975,
+  "branch": "main",
+  "group": "com.nous",
+  "publication_branch": "experiment/artefact-foundation"
 }

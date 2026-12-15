@@ -122,6 +122,7 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.CompositionLocalProvider
@@ -800,6 +801,7 @@ private fun ReaderApp(
     val readerDocument = if (isReader && article != null) rememberReaderDocument(
         actionMarkdown, article.saved?.id, article.title, article.saved?.author,
     ) else null
+    val readerSelection = remember(readingId, readerDocument?.index?.identity) { SelectionState() }
     var readerFocusItem by remember(readingId, readerDocument?.index?.identity) { mutableStateOf<Int?>(null) }
     val readerSearch = remember(readingId) { ReaderSearchSession() }
     LaunchedEffect(readingId, openNotesFor) {
@@ -839,6 +841,37 @@ private fun ReaderApp(
             ?: readerDocument?.navigation
     }
     val speech = rememberReaderSpeech(speechNavigation, readingId, speechActivated, autoPlay = speechSelection != null, request = speechSelectionRequest)
+    val selectionActions = rememberFolioDockSelectionActions(readerSelection,
+        onNote = { quote ->
+            selectedQuote = quote
+            readerActionPanel = ReaderActionPanel.Notes
+            readerActionsExpanded = false
+        },
+        onHighlight = { quote ->
+            if (quote.length > 12000) {
+                showMessage = "Selecione um trecho de até 12.000 caracteres."
+            } else readingId?.let { id -> scope.launch {
+                try {
+                    repository.saveAnnotation(id, quote, "", locateQuote(quote, null, readerDocument?.navigation))
+                    snackbarHostState.showSnackbar("Destaque salvo", duration = SnackbarDuration.Short)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (_: Exception) { showMessage = "Não foi possível salvar o destaque." }
+            } }
+        },
+        onSpeak = { quote ->
+            speechSelection = quote
+            speechSelectionRequest++
+            speechActivated = true
+            readerActionPanel = ReaderActionPanel.Speech
+            readerActionsExpanded = false
+        },
+    )
+    LaunchedEffect(selectionActions.isNotEmpty()) {
+        if (selectionActions.isNotEmpty()) readerActionsExpanded = false
+    }
+    LaunchedEffect(readerActionPanel, showArticleMenu, showReaderTypography) {
+        if (readerActionPanel != null || showArticleMenu || showReaderTypography) readerSelection.clear()
+    }
     LaunchedEffect(speech, speech.playing, speech.follow, speech.currentItem) {
         if (speech.playing && speech.follow && speech.currentItem > 0) {
             readerFocusItem = speech.currentItem
@@ -1022,29 +1055,7 @@ private fun ReaderApp(
                     externalDocument = readerDocument,
                     focusItem = readerFocusItem,
                     savedHighlightItems = savedHighlightItems,
-                    onQuoteSelected = { quote ->
-                        selectedQuote = quote
-                        readerActionPanel = ReaderActionPanel.Notes
-                        readerActionsExpanded = false
-                    },
-                    onHighlightSelected = { quote ->
-                        if (quote.length > 12000) {
-                            showMessage = "Selecione um trecho de até 12.000 caracteres."
-                        } else scope.launch {
-                            try {
-                                repository.saveAnnotation(currentArticle.id, quote, "", locateQuote(quote, null, readerDocument?.navigation))
-                                snackbarHostState.showSnackbar("Destaque salvo", duration = SnackbarDuration.Short)
-                            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                            catch (_: Exception) { showMessage = "Não foi possível salvar o destaque." }
-                        }
-                    },
-                    onSpeakSelected = { quote ->
-                        speechSelection = quote
-                        speechSelectionRequest++
-                        speechActivated = true
-                        readerActionPanel = ReaderActionPanel.Speech
-                        readerActionsExpanded = false
-                    },
+                    selectionState = readerSelection,
                     statusBarInset = topInset,
                     selectedProcessorId = selectedProcessorId,
                     selectedMarkdownRenderer = selectedMarkdownRenderer,
@@ -1156,13 +1167,14 @@ private fun ReaderApp(
                             )
                         }
                     AnimatedVisibility(
-                        visible = showReaderControls,
+                        visible = showReaderControls || selectionActions.isNotEmpty(),
                         enter = if (reduceReaderMotion) EnterTransition.None else fadeIn(),
                         exit = if (reduceReaderMotion) ExitTransition.None else fadeOut(),
                         modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
                         ReadingProgressIndicator(
                             progress = readerProgressDisplay.value,
+                            selectionActions = selectionActions,
                             articleMinutes = article.minutes,
                             expanded = readerActionsExpanded,
                             onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
@@ -1353,13 +1365,14 @@ private fun ReaderApp(
                             )
                         }
                         AnimatedVisibility(
-                            visible = showReaderControls,
+                            visible = showReaderControls || selectionActions.isNotEmpty(),
                             enter = if (reduceReaderMotion) EnterTransition.None else fadeIn(),
                             exit = if (reduceReaderMotion) ExitTransition.None else fadeOut(),
                             modifier = Modifier.align(Alignment.BottomCenter),
                         ) {
                             ReadingProgressIndicator(
                                 progress = readerProgressDisplay.value,
+                            selectionActions = selectionActions,
                                 articleMinutes = article.minutes,
                             expanded = readerActionsExpanded,
                             onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
@@ -1929,6 +1942,7 @@ private fun ArticleScreen(
     onQuoteSelected: ((String) -> Unit)? = null,
     onHighlightSelected: ((String) -> Unit)? = null,
     onSpeakSelected: ((String) -> Unit)? = null,
+    selectionState: SelectionState? = null,
 ) {
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
@@ -2165,6 +2179,7 @@ private fun ArticleScreen(
             onQuoteSelected = onQuoteSelected,
             onHighlightSelected = onHighlightSelected,
             onSpeakSelected = onSpeakSelected,
+            selectionState = selectionState,
             header = readerHeader,
             articleId = article.saved?.id,
             renderer = MarkdownRenderer.fromStoredValue(selectedMarkdownRenderer),
@@ -2851,6 +2866,7 @@ internal fun ReadingProgressIndicator(
     speechPlaying: Boolean = false,
     onSpeech: () -> Unit = {},
     onPanel: (ReaderActionPanel) -> Unit = {},
+    selectionActions: List<FolioMenuAction> = emptyList(),
 ) {
     val animatedProgress = animateFloatAsState(
         targetValue = progress.coerceIn(0f, 100f),
@@ -2862,34 +2878,58 @@ internal fun ReadingProgressIndicator(
             .padding(bottom = maxOf(bottomInset, 12.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        val reveal by animateFloatAsState(if (expanded) 1f else 0f,
-            if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else if (expanded) GlassMotion.shape() else GlassMotion.shapeBack(),
+        val contextual = selectionActions.isNotEmpty()
+        val revealed = expanded || contextual
+        val reveal by animateFloatAsState(if (revealed) 1f else 0f,
+            if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else if (revealed) GlassMotion.shape() else GlassMotion.shapeBack(),
             label = "reader-actions-expand")
-        GlassPerformanceMotion { kotlin.math.abs(reveal - if (expanded) 1f else 0f) > 0.001f }
+        GlassPerformanceMotion { kotlin.math.abs(reveal - if (revealed) 1f else 0f) > 0.001f }
         GlassCard(
             modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp),
             shape = RoundedCornerShape((24f - 4f * reveal.coerceIn(0f, 1f)).dp),
             wash = clear.glass,
             solidSurface = FolioPalette.Surface,
         ) {
-            Row(Modifier.fillMaxWidth().height(48.dp).pressable(onToggleExpanded, role = androidx.compose.ui.semantics.Role.Button)
-                .semantics { stateDescription = if (expanded) "Ações expandidas" else "Ações recolhidas"; contentDescription = "Ações de leitura" }
-                .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                ReaderProgressLabel(animatedProgress)
-                ProgressBar({ animatedProgress.value / 100f }, Modifier.weight(1f).padding(horizontal = 12.dp))
-                ReaderRemainingLabel(animatedProgress, articleMinutes)
-                Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 4.dp).size(18.dp).graphicsLayer { rotationZ = 180f * (1f - reveal.coerceIn(0f, 1f)) }, tint = FolioPalette.Olive)
-            }
-            AnimatedVisibility(visible = expanded,
-                enter = if (LocalReduceMotion.current) EnterTransition.None else expandVertically(expandFrom = Alignment.Top, animationSpec = Fluid.rise()) + fadeIn(Fluid.fade()),
-                exit = if (LocalReduceMotion.current) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = Fluid.dismiss()) + fadeOut(Fluid.fade())) {
-                Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
-                    HorizontalDivider(color = FolioPalette.Border)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        ReaderQuickAction("Ouvir", Icons.Outlined.Headphones, onSpeech, Modifier.weight(1f))
-                        ReaderQuickAction("Índice", Icons.Outlined.FormatListBulleted, { onPanel(ReaderActionPanel.Index) }, Modifier.weight(1f))
-                        ReaderQuickAction("Notas", Icons.Outlined.EditNote, { onPanel(ReaderActionPanel.Notes) }, Modifier.weight(1f))
-                        ReaderQuickAction("Buscar", Icons.Outlined.Search, { onPanel(ReaderActionPanel.Search) }, Modifier.weight(1f))
+            val reduceSelectionMotion = LocalReduceMotion.current
+            AnimatedContent(
+                targetState = contextual,
+                transitionSpec = {
+                    if (reduceSelectionMotion) (EnterTransition.None togetherWith ExitTransition.None) using null
+                    else fadeIn(Fluid.fade()) togetherWith fadeOut(Fluid.fade())
+                },
+                contentAlignment = Alignment.BottomCenter,
+                label = "reader-selection-morph",
+            ) { selecting ->
+                if (selecting) {
+                    // Retain the exiting state's measured content while fading out.
+                    var lastActions by remember { mutableStateOf(selectionActions) }
+                    androidx.compose.runtime.SideEffect {
+                        if (selectionActions.isNotEmpty()) lastActions = selectionActions
+                    }
+                    FolioSelectionDockContent(selectionActions.ifEmpty { lastActions }, enabled = contextual)
+                } else {
+                    Column {
+                        Row(Modifier.fillMaxWidth().height(48.dp).pressable(onToggleExpanded, role = androidx.compose.ui.semantics.Role.Button, enabled = !contextual)
+                            .semantics { stateDescription = if (expanded) "Ações expandidas" else "Ações recolhidas"; contentDescription = "Ações de leitura" }
+                            .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ReaderProgressLabel(animatedProgress)
+                            ProgressBar({ animatedProgress.value / 100f }, Modifier.weight(1f).padding(horizontal = 12.dp))
+                            ReaderRemainingLabel(animatedProgress, articleMinutes)
+                            Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 4.dp).size(18.dp).graphicsLayer { rotationZ = 180f * (1f - reveal.coerceIn(0f, 1f)) }, tint = FolioPalette.Olive)
+                        }
+                        AnimatedVisibility(visible = expanded,
+                            enter = if (LocalReduceMotion.current) EnterTransition.None else expandVertically(expandFrom = Alignment.Top, animationSpec = Fluid.rise()) + fadeIn(Fluid.fade()),
+                            exit = if (LocalReduceMotion.current) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = Fluid.dismiss()) + fadeOut(Fluid.fade())) {
+                            Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
+                                HorizontalDivider(color = FolioPalette.Border)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                    ReaderQuickAction("Ouvir", Icons.Outlined.Headphones, onSpeech, Modifier.weight(1f))
+                                    ReaderQuickAction("Índice", Icons.Outlined.FormatListBulleted, { onPanel(ReaderActionPanel.Index) }, Modifier.weight(1f))
+                                    ReaderQuickAction("Notas", Icons.Outlined.EditNote, { onPanel(ReaderActionPanel.Notes) }, Modifier.weight(1f))
+                                    ReaderQuickAction("Buscar", Icons.Outlined.Search, { onPanel(ReaderActionPanel.Search) }, Modifier.weight(1f))
+                                }
+                            }
+                        }
                     }
                 }
             }
