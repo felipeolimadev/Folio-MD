@@ -77,7 +77,7 @@ class FolioActionBarTest {
             }
         }
         val bounds = compose.onNodeWithTag("compact-snackbar").getUnclippedBoundsInRoot()
-        assertTrue("Snackbar must wrap message: $bounds", bounds.height.value <= 100f)
+        assertTrue("Snackbar must wrap message: $bounds", (bounds.bottom - bounds.top) <= 100.dp)
     }
 
     @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
@@ -116,12 +116,12 @@ class FolioActionBarTest {
         compose.mainClock.advanceTimeBy(192)
         compose.waitForIdle()
         val mid = compose.onNodeWithTag("morph-reading").getUnclippedBoundsInRoot()
-        assertTrue("Dock still expanding: $mid", mid.width.value < 353f)
+        assertTrue("Dock still expanding: $mid", (mid.right - mid.left) < 353.dp)
         capture("transition")
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
         val end = compose.onNodeWithTag("morph-reading").getUnclippedBoundsInRoot()
-        assertTrue(end.width > mid.width)
+        assertTrue((end.right - end.left) > (mid.right - mid.left))
         compose.onNodeWithText("61% lido").assertIsDisplayed()
         compose.onNodeWithContentDescription("Biblioteca").assertDoesNotExist()
         capture("reader")
