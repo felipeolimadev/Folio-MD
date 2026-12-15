@@ -56,6 +56,10 @@ import androidx.compose.ui.unit.sp
 /** Application preference in addition to the platform animation duration scale. */
 val LocalReaderReduceMotion = compositionLocalOf { false }
 
+/** Deterministic frame sampling for design previews. Production leaves this null
+ * and uses the live Compose animation. */
+internal val LocalReaderDockPreviewFrame = compositionLocalOf<Float?> { null }
+
 /** One destination. IDs must be unique within the bar and stable across recompositions. */
 @Immutable
 data class ReaderNavigationItem(
@@ -126,7 +130,7 @@ fun ReaderFloatingNavigationBar(
         ),
         label = "FolioScreenDockMorph",
     )
-    val morph = morphState.value.coerceIn(0f, 1f)
+    val morph = (LocalReaderDockPreviewFrame.current ?: morphState.value).coerceIn(0f, 1f)
     val navigationHeight = (64f - 12f * compactProgress).dp
     val height = (navigationHeight.value * (1f - morph) + 48f * morph).dp
     GlassPerformanceMotion { kotlin.math.abs(morphState.value - if (readerMode) 1f else 0f) > .001f }

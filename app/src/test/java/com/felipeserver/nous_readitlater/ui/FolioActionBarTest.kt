@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.felipeserver.nous_readitlater.*
 import com.felipeserver.nous_readitlater.data.ProcessorId
+import com.felipeserver.nous_readitlater.ui.components.LocalReaderDockPreviewFrame
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -89,10 +90,12 @@ class FolioActionBarTest {
     @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
     private fun exerciseMorph(dark: Boolean, suffix: String) {
         val reading = mutableStateOf(false)
+        val previewFrame = mutableStateOf<Float?>(null)
         val selected = mutableStateOf(ReaderScreen.Library)
         compose.setContent {
             FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = false) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("screen-morph-root")) {
+                    CompositionLocalProvider(LocalReaderDockPreviewFrame provides previewFrame.value) {
                     ReaderFloatingToolbar(selected.value, 0.dp, { selected.value = it },
                         modifier = Modifier.align(Alignment.BottomCenter),
                         readerMode = reading.value,
@@ -101,6 +104,7 @@ class FolioActionBarTest {
                                 modifier = modifier.testTag("morph-reading"), embedded = true,
                                 collapsedHeight = height, contentAlpha = alpha)
                         })
+                    }
                 }
             }
         }
@@ -113,17 +117,17 @@ class FolioActionBarTest {
         capture("navigation")
         val capsule = compose.onNodeWithTag("folio-dock-main-capsule")
         val initial = capsule.getUnclippedBoundsInRoot()
-        compose.mainClock.autoAdvance = false
-        compose.runOnIdle { reading.value = true }
-        // First frame applies the state; subsequent frames advance the animation.
-        compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeBy(192)
+        // Sample the real layout at a deterministic fraction. Robolectric's
+        // paused frame clock does not reliably flush Android measure/layout.
+        compose.runOnIdle { previewFrame.value = .65f }
         compose.waitForIdle()
         val mid = capsule.getUnclippedBoundsInRoot()
         assertTrue("Dock starts expanding: $initial -> $mid", (mid.right - mid.left) > (initial.right - initial.left))
         assertTrue("Dock still expanding: $mid", (mid.right - mid.left) < 353.dp)
         capture("transition")
-        compose.mainClock.advanceTimeBy(500)
+        // Release the override, and check the real state transition with the
+        // normal auto-advancing clock, including both endpoints.
+        compose.runOnIdle { previewFrame.value = null; reading.value = true }
         compose.waitForIdle()
         val end = capsule.getUnclippedBoundsInRoot()
         assertTrue((end.right - end.left) > (mid.right - mid.left))
@@ -131,8 +135,7 @@ class FolioActionBarTest {
         compose.onNodeWithContentDescription("Biblioteca").assertDoesNotExist()
         capture("reader")
         compose.runOnIdle { reading.value = false }
-        compose.mainClock.advanceTimeBy(500)
-        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
         compose.onNodeWithContentDescription("Biblioteca").assertIsDisplayed()
         compose.onNodeWithTag("morph-reading").assertDoesNotExist()
         val returned = capsule.getUnclippedBoundsInRoot()

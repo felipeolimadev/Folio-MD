@@ -89,3 +89,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-ci-focused-001] [experiment/artefact-foundation] **Desempenho:** Adota feedback JVM por classes afetadas, com seleção automática conservadora e escopos manuais; mantém fallback completo para alterações amplas e exige suíte completa, Roborazzi e lint antes de publicar APK.
 
 - [folio-reader-dock-morph-003] [experiment/artefact-foundation] **Correções:** Mede a geometria da cápsula inferior persistente no teste intermediário de morph, sem depender da presença do conteúdo de leitura antes da troca. Verifica expansão, estado final e retorno.
+
+- [folio-reader-dock-morph-004] [experiment/artefact-foundation] **Correções:** Amostra determinística da geometria intermediária do dock no Roborazzi, independente do relógio pausado da JVM; mantém validação dos estados reais de entrada e retorno com o relógio normal.
