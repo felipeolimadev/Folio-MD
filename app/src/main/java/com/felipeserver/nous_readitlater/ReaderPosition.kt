@@ -10,6 +10,20 @@ internal data class ReaderPosition(val offset: Int, val range: Int, val layout: 
         else 0
 }
 
+internal data class LazyReaderPosition(
+    val document: String,
+    val layout: String,
+    val itemIndex: Int,
+    val itemOffset: Int,
+    val fraction: Float,
+) {
+    fun target(index: ReaderDocumentIndex, newLayout: String): Pair<Int, Int> {
+        if (document != index.identity) return index.itemAtFraction(fraction) to 0
+        val item = itemIndex.coerceIn(0, index.itemCount - 1)
+        return item to if (layout == newLayout) itemOffset.coerceAtLeast(0) else 0
+    }
+}
+
 internal class ReaderPositionStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("folio_reader_positions", Context.MODE_PRIVATE)
     fun activeArticle(): String? = prefs.getString("active", null)
@@ -20,6 +34,24 @@ internal class ReaderPositionStore(context: Context) {
         val offset = prefs.getInt("$id.offset", -1)
         if (offset < 0) return null
         return ReaderPosition(offset, prefs.getInt("$id.range", 0), prefs.getString("$id.layout", "").orEmpty())
+    }
+    fun loadLazy(id: String): LazyReaderPosition? {
+        val document = prefs.getString("$id.lazy.document", null) ?: return null
+        val item = prefs.getInt("$id.lazy.item", -1)
+        if (item < 0) return null
+        return LazyReaderPosition(
+            document, prefs.getString("$id.lazy.layout", "").orEmpty(), item,
+            prefs.getInt("$id.lazy.offset", 0), prefs.getFloat("$id.lazy.fraction", 0f),
+        )
+    }
+    fun saveLazy(id: String, position: LazyReaderPosition) {
+        if (loadLazy(id) == position) return
+        prefs.edit().putString("$id.lazy.document", position.document)
+            .putString("$id.lazy.layout", position.layout)
+            .putInt("$id.lazy.item", position.itemIndex)
+            .putInt("$id.lazy.offset", position.itemOffset)
+            .putFloat("$id.lazy.fraction", position.fraction)
+            .apply()
     }
     fun save(id: String, position: ReaderPosition) {
         if (load(id) == position) return

@@ -1820,72 +1820,64 @@ private fun ArticleScreen(
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
     val positionStore = remember(context) { ReaderPositionStore(context) }
-    val scrollState = key(article.id) { rememberScrollState() }
+    val scrollState = key(article.id) { rememberLazyListState() }
     GlassPerformanceMotion { scrollState.isScrollInProgress }
     val initialResumePercent = remember(article.id) { progress.coerceIn(0f, 100f) }
-    var restoredArticleId by remember(article.id) { mutableStateOf<String?>(null) }
     val contentMarkdown = articleDetails?.article?.takeIf { it.id == article.id }?.primaryMarkdown ?: article.saved?.primaryMarkdown.orEmpty()
-    val cleanedMarkdown = remember(contentMarkdown, article.title, article.saved?.author) {
-        stripRedundantArticleLead(
-            markdown = stripInlineSvg(contentMarkdown),
-            articleTitle = article.title,
-            articleAuthor = article.saved?.author,
-        )
-    }
-    var documentReady by remember(article.id, cleanedMarkdown) { mutableStateOf(false) }
-    val readerReservePx = with(LocalDensity.current) { 56.dp.roundToPx() }
+    val document = rememberReaderDocument(contentMarkdown, article.saved?.id, article.title, article.saved?.author)
+    val documentIndex = document?.index
+    var restored by remember(article.id, documentIndex?.identity) { mutableStateOf(false) }
     val controlsDirectionThresholdPx = with(LocalDensity.current) { 24.dp.roundToPx() }
-    val readProgress by remember(article.id, cleanedMarkdown, readerReservePx) {
-        derivedStateOf {
-            val articleScrollRange = (scrollState.maxValue - readerReservePx).coerceAtLeast(0)
-            if (articleScrollRange == 0) progress.coerceIn(0f, 100f)
-            else ((scrollState.value - readerReservePx).coerceAtLeast(0).toFloat() / articleScrollRange * 100f)
-                .coerceIn(0f, 100f)
-        }
-    }
     val density = LocalDensity.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val layoutKey = remember(cleanedMarkdown, selectedMarkdownRenderer, useSerif, fontSizeSp, lineSpacing, density, configuration.screenWidthDp, configuration.screenHeightDp) {
-        "${cleanedMarkdown.hashCode()}|compose-mp-editorial-v1|$useSerif|$fontSizeSp|$lineSpacing|${density.density}|${density.fontScale}|${configuration.screenWidthDp}|${configuration.screenHeightDp}"
+    val layoutKey = remember(useSerif, fontSizeSp, lineSpacing, density, configuration.screenWidthDp, configuration.screenHeightDp) {
+        "compose-mp-lazy-v1|$useSerif|$fontSizeSp|$lineSpacing|${density.density}|${density.fontScale}|${configuration.screenWidthDp}|${configuration.screenHeightDp}"
     }
-    LaunchedEffect(article.id, cleanedMarkdown, layoutKey, documentReady) {
-        if (isInspection || cleanedMarkdown.isBlank() || !documentReady) return@LaunchedEffect
-        snapshotFlow { scrollState.maxValue }.first { it != Int.MAX_VALUE }
-        withFrameNanos { }
-        withFrameNanos { }
-        if (restoredArticleId != article.id) {
-            val maxValue = scrollState.maxValue
-            val saved = positionStore.load(article.id)
-            if (saved != null && saved.layout == layoutKey && saved.offset > maxValue && saved.range > maxValue) {
-                kotlinx.coroutines.withTimeoutOrNull(1500L) { snapshotFlow { scrollState.maxValue }.first { it >= saved.offset } }
-            }
-            val resolvedRange = scrollState.maxValue
-            val target = saved?.target(resolvedRange, layoutKey)
-                ?: if (initialResumePercent > 0f) readerReservePx + (initialResumePercent / 100f * (resolvedRange - readerReservePx).coerceAtLeast(0)).roundToInt() else 0
-            scrollState.scrollTo(target.coerceIn(0, resolvedRange))
-            restoredArticleId = article.id
+    fun currentFraction(index: ReaderDocumentIndex): Float {
+        if (scrollState.layoutInfo.totalItemsCount == index.itemCount && scrollState.canScrollBackward && !scrollState.canScrollForward) return 1f
+        val item = scrollState.firstVisibleItemIndex
+        val size = scrollState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == item }?.size ?: 0
+        return index.fractionAt(item, scrollState.firstVisibleItemScrollOffset, size)
+    }
+    val readProgress by remember(documentIndex, scrollState) {
+        derivedStateOf { documentIndex?.let { currentFraction(it) * 100f } ?: initialResumePercent }
+    }
+    fun currentPosition(index: ReaderDocumentIndex) = LazyReaderPosition(
+        index.identity, layoutKey, scrollState.firstVisibleItemIndex,
+        scrollState.firstVisibleItemScrollOffset, currentFraction(index),
+    )
+
+    LaunchedEffect(article.id, documentIndex, layoutKey) {
+        val index = documentIndex ?: return@LaunchedEffect
+        if (isInspection || contentMarkdown.isBlank()) return@LaunchedEffect
+        snapshotFlow { scrollState.layoutInfo.totalItemsCount }.first { it == index.itemCount }
+        if (!restored) {
+            val saved = positionStore.loadLazy(article.id)
+            val legacy = positionStore.load(article.id)
+            val fraction = legacy?.takeIf { it.range > 0 }?.let { it.offset.toFloat() / it.range }
+                ?: initialResumePercent / 100f
+            val (item, offset) = saved?.target(index, layoutKey) ?: (index.itemAtFraction(fraction) to 0)
+            scrollState.scrollToItem(item, offset)
+            restored = true
         }
-        // Checkpoint while scrolling at most twice per second, and persist the exact
-        // final offset when the gesture/fling settles. Lifecycle/disposal still flush.
         var lastCheckpoint = 0L
-        var lastPosition: ReaderPosition? = null
-        snapshotFlow { Triple(scrollState.value, scrollState.maxValue, scrollState.isScrollInProgress) }
-            .collect { (offset, range, scrolling) ->
-                if (range == Int.MAX_VALUE) return@collect
+        var lastPosition: LazyReaderPosition? = null
+        snapshotFlow { currentPosition(index) to scrollState.isScrollInProgress }
+            .collect { (position, scrolling) ->
                 val now = android.os.SystemClock.elapsedRealtime()
-                val position = ReaderPosition(offset, range, layoutKey)
                 if (position != lastPosition && (!scrolling || now - lastCheckpoint >= 500L)) {
-                    positionStore.save(article.id, position)
+                    positionStore.saveLazy(article.id, position)
                     lastPosition = position
                     lastCheckpoint = now
                 }
             }
     }
     val positionLifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
-    DisposableEffect(article.id, scrollState, layoutKey, positionLifecycle) {
+    DisposableEffect(article.id, scrollState, documentIndex, layoutKey, positionLifecycle) {
         fun savePosition() {
-            if (!isInspection && documentReady && restoredArticleId == article.id && scrollState.maxValue != Int.MAX_VALUE) {
-                positionStore.save(article.id, ReaderPosition(scrollState.value, scrollState.maxValue, layoutKey))
+            if (!isInspection && restored && documentIndex != null &&
+                scrollState.layoutInfo.totalItemsCount == documentIndex.itemCount) {
+                positionStore.saveLazy(article.id, currentPosition(documentIndex))
             }
         }
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -1899,7 +1891,7 @@ private fun ArticleScreen(
     }
     val onControlsVisibilityChange by rememberUpdatedState(onReaderControlsVisibilityChange)
     val onScroll by rememberUpdatedState(onReaderScroll)
-    val readerControlsScroll = remember(article.id, scrollState, readerReservePx, controlsDirectionThresholdPx) {
+    val readerControlsScroll = remember(article.id, scrollState, controlsDirectionThresholdPx) {
         object : NestedScrollConnection {
             private var direction = 0
             private var distance = 0f
@@ -1907,7 +1899,7 @@ private fun ArticleScreen(
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.UserInput || consumed.y == 0f) return Offset.Zero
                 onScroll()
-                if (scrollState.value == 0 || scrollState.maxValue <= readerReservePx) {
+                if (!scrollState.canScrollBackward) {
                     onControlsVisibilityChange(true)
                     direction = 0
                     distance = 0f
@@ -1931,16 +1923,13 @@ private fun ArticleScreen(
         }
     }
     val publishProgress by rememberUpdatedState(onProgress)
-    LaunchedEffect(article.id, cleanedMarkdown, readerReservePx) {
-        snapshotFlow {
-            if (documentReady && scrollState.maxValue != Int.MAX_VALUE && restoredArticleId == article.id) readProgress else null
-        }.collect { progress -> if (progress != null) publishProgress(progress) }
+    LaunchedEffect(article.id, documentIndex) {
+        snapshotFlow { if (restored && documentIndex != null) readProgress else null }
+            .collect { value -> if (value != null) publishProgress(value) }
     }
-    LaunchedEffect(article.id, cleanedMarkdown) {
-        if (isInspection || article.saved == null || cleanedMarkdown.isBlank()) return@LaunchedEffect
-        withFrameNanos { }
-        withFrameNanos { }
-        androidx.compose.runtime.snapshotFlow { documentReady && restoredArticleId == article.id && readProgress >= 100f }.first { it }
+    LaunchedEffect(article.id, documentIndex) {
+        if (isInspection || article.saved == null || contentMarkdown.isBlank() || documentIndex == null) return@LaunchedEffect
+        snapshotFlow { restored && scrollState.layoutInfo.totalItemsCount == documentIndex.itemCount && scrollState.canScrollBackward && !scrollState.canScrollForward }.first { it }
         onReadToEnd()
     }
 
@@ -1961,119 +1950,111 @@ private fun ArticleScreen(
             ?: if (isLinkArticle) "Artigo salvo" else "Nota pessoal"
     }
 
-    Column(Modifier.fillMaxSize().background(FolioPalette.Canvas).padding(top = statusBarInset)) {
+    val readerHeader: @Composable () -> Unit = {
         Column(
-            modifier = Modifier.fillMaxWidth().weight(1f).nestedScroll(readerControlsScroll).verticalScroll(scrollState),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.Start,
         ) {
-            Spacer(Modifier.height(56.dp))
-            Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 620.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Spacer(Modifier.height(64.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp),
-                    horizontalAlignment = Alignment.Start,
+                Surface(
+                    onClick = { savedUrl?.let { openExternalUrl(context, it) } },
+                    enabled = isLinkArticle && savedUrl != null,
+                    shape = RoundedCornerShape(999.dp),
+                    color = FolioPalette.OliveSoft,
+                    border = BorderStroke(1.dp, FolioPalette.Olive.copy(alpha = 0.25f)),
                 ) {
                     Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Surface(
-                            onClick = { savedUrl?.let { openExternalUrl(context, it) } },
-                            enabled = isLinkArticle && savedUrl != null,
-                            shape = RoundedCornerShape(999.dp),
-                            color = FolioPalette.OliveSoft,
-                            border = BorderStroke(1.dp, FolioPalette.Olive.copy(alpha = 0.25f)),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(Icons.Outlined.Language, contentDescription = null, tint = FolioPalette.Olive, modifier = Modifier.size(13.dp))
-                                Text(
-                                    text = domainHost,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                    color = FolioPalette.Olive,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (isLinkArticle && savedUrl != null) {
-                                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Abrir link original", tint = FolioPalette.Olive, modifier = Modifier.size(12.dp))
-                                }
-                            }
-                        }
-                        if (article.saved != null) {
-                            Text(
-                                text = article.savedDate().format(articleDateFullFormatter),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = FolioPalette.Tertiary,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = article.title,
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontFamily = FrauncesDisplay,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 30.sp,
-                            lineHeight = 37.sp,
-                            letterSpacing = (-0.5).sp,
-                        ),
-                        color = FolioPalette.Ink,
-                        modifier = Modifier.padding(top = 14.dp),
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                        Icon(Icons.Outlined.Language, contentDescription = null, tint = FolioPalette.Olive, modifier = Modifier.size(13.dp))
                         Text(
-                            text = authorDisplay,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = FolioPalette.Secondary,
+                            text = domainHost,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                            color = FolioPalette.Olive,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
                         )
-                        Spacer(Modifier.weight(1f))
-                        Icon(Icons.Outlined.Schedule, contentDescription = null, tint = FolioPalette.Tertiary, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "${article.minutes} min de leitura",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = FolioPalette.Tertiary,
-                            maxLines = 1,
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.width(36.dp).height(2.dp).background(FolioPalette.Olive))
-                        HorizontalDivider(Modifier.weight(1f), color = FolioPalette.Border)
+                        if (isLinkArticle && savedUrl != null) {
+                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Abrir link original", tint = FolioPalette.Olive, modifier = Modifier.size(12.dp))
+                        }
                     }
                 }
-                MarkdownArticle(
-                    markdown = cleanedMarkdown,
-                    alreadyCleaned = true,
-                    onDocumentReady = { documentReady = it },
-                    articleId = article.saved?.id,
-                    renderer = MarkdownRenderer.fromStoredValue(selectedMarkdownRenderer),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(top = 8.dp, bottom = 108.dp),
-                    useSerif = useSerif,
-                    fontSizeSp = fontSizeSp,
-                    lineSpacing = lineSpacing,
+                if (article.saved != null) {
+                    Text(
+                        text = article.savedDate().format(articleDateFullFormatter),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = FolioPalette.Tertiary,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            Text(
+                text = article.title,
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontFamily = FrauncesDisplay,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 30.sp,
+                    lineHeight = 37.sp,
+                    letterSpacing = (-0.5).sp,
+                ),
+                color = FolioPalette.Ink,
+                modifier = Modifier.padding(top = 14.dp),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = authorDisplay,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = FolioPalette.Secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.Outlined.Schedule, contentDescription = null, tint = FolioPalette.Tertiary, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = "${article.minutes} min de leitura",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = FolioPalette.Tertiary,
+                    maxLines = 1,
                 )
             }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.width(36.dp).height(2.dp).background(FolioPalette.Olive))
+                HorizontalDivider(Modifier.weight(1f), color = FolioPalette.Border)
+            }
         }
+    }
+
+    Column(Modifier.fillMaxSize().background(FolioPalette.Canvas).padding(top = statusBarInset)) {
+        MarkdownArticle(
+            markdown = contentMarkdown,
+            document = document,
+            managedDocument = true,
+            lazyListState = scrollState,
+            header = readerHeader,
+            articleId = article.saved?.id,
+            renderer = MarkdownRenderer.fromStoredValue(selectedMarkdownRenderer),
+            modifier = Modifier.fillMaxWidth().weight(1f).nestedScroll(readerControlsScroll),
+            useSerif = useSerif,
+            fontSizeSp = fontSizeSp,
+            lineSpacing = lineSpacing,
+        )
     }
 
     if (showTypographySheet) {

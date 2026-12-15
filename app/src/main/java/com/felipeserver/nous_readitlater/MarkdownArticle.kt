@@ -3,17 +3,18 @@ package com.felipeserver.nous_readitlater
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.mikepenz.markdown.compose.MarkdownElement
+import com.mikepenz.markdown.compose.MarkdownSuccess
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
@@ -38,10 +38,6 @@ import com.mikepenz.markdown.model.markdownAnimations
 import com.mikepenz.markdown.model.ImageData
 import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.text.SpanStyle
@@ -55,7 +51,6 @@ import com.nous.designsystem.ui.theme.Outfit
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.felipeserver.nous_readitlater.sync.SyncMediaStore
 
 internal enum class MarkdownRenderer(val storedValue: String, val label: String) {
     MIKEPENZ("mikepenz", "Compose MP");
@@ -201,17 +196,14 @@ internal fun MarkdownArticle(
     fontSizeSp: Int = 17,
     lineSpacing: ReaderLineSpacing = ReaderLineSpacing.Comfortable,
     articleId: String? = null,
-    alreadyCleaned: Boolean = false,
-    onDocumentReady: (Boolean) -> Unit = {},
+    document: ReaderDocument? = null,
+    managedDocument: Boolean = false,
+    lazyListState: LazyListState? = null,
+    header: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val renderMarkdown = remember(context, articleId, markdown, alreadyCleaned) {
-        android.os.Trace.beginSection("Folio:prepareMarkdown")
-        try {
-            val prepared = if (alreadyCleaned) markdown else stripInlineSvg(markdown)
-            articleId?.let { SyncMediaStore(context).resolveMarkdown(it, prepared) } ?: prepared
-        } finally { android.os.Trace.endSection() }
-    }
+    val loadedDocument = if (managedDocument) document else rememberReaderDocument(markdown, articleId)
+    val parsed = loadedDocument?.state ?: remember { State.Loading() }
     val colorScheme = MaterialTheme.colorScheme
     val codeSurface = colorScheme.surfaceVariant
     val activeFontFamily = if (useSerif) FrauncesText else Outfit
@@ -268,111 +260,87 @@ internal fun MarkdownArticle(
     }
 
     }
-    val onLinkClick = remember(safeUriHandler) { { rawUrl: String -> safeUriHandler.openUri(rawUrl) } }
-    val isInspection = LocalInspectionMode.current
-
     CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
-        if (isInspection) {
-            val previewTag = "markdown-renderer-mikepenz"
-            val blocks = renderMarkdown.replace("\r\n", "\n")
-                .split(Regex("\n\\s*\n"))
-                .map(String::trim)
-                .filter(String::isNotBlank)
-            Column(
-                modifier = modifier.testTag(previewTag),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                blocks.forEach { block ->
-                    when {
-                        block.startsWith("# ") -> Text(
-                            text = block.removePrefix("# ").trim(),
-                            style = headingOneTypography,
-                        )
-                        block.startsWith("## ") -> Text(
-                            text = block.removePrefix("## ").trim(),
-                            style = headingTwoTypography,
-                        )
-                        block.startsWith(">") -> Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colorScheme.surfaceVariant)
-                                .border(1.dp, colorScheme.outline, RoundedCornerShape(12.dp))
-                                .padding(14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        SelectionContainer(modifier = modifier) {
+            Markdown(
+                state = parsed,
+                typography = markdownTypography(
+                    h1 = headingOneTypography,
+                    h2 = headingTwoTypography,
+                    h3 = headingThreeTypography,
+                    h4 = headingFourTypography,
+                    h5 = headingFiveTypography,
+                    h6 = headingSixTypography,
+                    text = bodyTypography,
+                    paragraph = bodyTypography,
+                    ordered = bodyTypography,
+                    bullet = bodyTypography,
+                    list = bodyTypography,
+                    table = bodyTypography,
+                    quote = bodyTypography.copy(fontStyle = FontStyle.Italic, color = colorScheme.onSurfaceVariant),
+                    code = bodyTypography.copy(fontFamily = FontFamily.Monospace, fontSize = (clampedFontSize - 2).sp),
+                    textLink = TextLinkStyles(style = SpanStyle(color = colorScheme.primary, textDecoration = TextDecoration.Underline)),
+                ),
+                colors = markdownColor(
+                    text = colorScheme.onSurface,
+                    codeBackground = codeSurface,
+                    inlineCodeBackground = codeSurface,
+                    dividerColor = colorScheme.outlineVariant,
+                    tableBackground = colorScheme.surfaceVariant,
+                ),
+                padding = markdownPadding(
+                    block = 8.dp,
+                    listIndent = 16.dp,
+                    codeBlock = PaddingValues(12.dp),
+                    blockQuote = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                ),
+                dimens = markdownDimens(
+                    dividerThickness = 1.dp,
+                    blockQuoteThickness = 3.dp,
+                    tableCellPadding = 10.dp,
+                    tableCornerSize = 8.dp,
+                    codeBackgroundCornerSize = 8.dp,
+                ),
+                animations = markdownAnimations(animateTextSize = { this }),
+                modifier = (if (lazyListState != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                    .testTag("markdown-renderer-mikepenz"),
+                imageTransformer = FolioArticleImageTransformer,
+                success = { state, components, contentModifier ->
+                    if (lazyListState == null) {
+                        MarkdownSuccess(state = state, components = components, modifier = contentModifier)
+                    } else {
+                        LazyColumn(
+                            modifier = contentModifier,
+                            state = lazyListState,
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Box(Modifier.width(3.dp).height(42.dp).clip(CircleShape).background(colorScheme.primary))
-                            Text(
-                                text = block.lines().joinToString(" ") { it.trimStart('>', ' ') },
-                                style = bodyTypography.copy(color = colorScheme.onSurfaceVariant),
-                            )
+                            item(key = "reader-header", contentType = "header") { header() }
+                            itemsIndexed(
+                                items = state.node.children,
+                                key = { index, node -> "body:$index:${node.startOffset}" },
+                                contentType = { _, node -> node.type },
+                            ) { _, node ->
+                                Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 24.dp)) {
+                                    MarkdownElement(node, components, state.content)
+                                }
+                            }
+                            item(key = "reader-bottom", contentType = "reserve") { Spacer(Modifier.height(108.dp)) }
                         }
-                        else -> Text(
-                            text = block.replace(Regex("\\[([^\\]]+)]\\([^)]*\\)"), "$1"),
-                            style = bodyTypography,
-                        )
                     }
-                }
-            }
-        } else {
-            key(renderMarkdown) {
-                val parsed by produceState<State>(
-                    initialValue = ReaderMarkdownCache.peek(renderMarkdown) ?: State.Loading(),
-                    key1 = renderMarkdown,
-                ) {
-                    value = ReaderMarkdownCache.getOrParse(renderMarkdown)
-                }
-                LaunchedEffect(parsed) {
-                    onDocumentReady(parsed is State.Success)
-                }
-                SelectionContainer {
-                    Markdown(
-                        state = parsed,
-                        typography = markdownTypography(
-                            h1 = headingOneTypography,
-                            h2 = headingTwoTypography,
-                            h3 = headingThreeTypography,
-                            h4 = headingFourTypography,
-                            h5 = headingFiveTypography,
-                            h6 = headingSixTypography,
-                            text = bodyTypography,
-                            paragraph = bodyTypography,
-                            ordered = bodyTypography,
-                            bullet = bodyTypography,
-                            list = bodyTypography,
-                            table = bodyTypography,
-                            quote = bodyTypography.copy(fontStyle = FontStyle.Italic, color = colorScheme.onSurfaceVariant),
-                            code = bodyTypography.copy(fontFamily = FontFamily.Monospace, fontSize = (clampedFontSize - 2).sp),
-                            textLink = TextLinkStyles(style = SpanStyle(color = colorScheme.primary, textDecoration = TextDecoration.Underline)),
-                        ),
-                        colors = markdownColor(
-                            text = colorScheme.onSurface,
-                            codeBackground = codeSurface,
-                            inlineCodeBackground = codeSurface,
-                            dividerColor = colorScheme.outlineVariant,
-                            tableBackground = colorScheme.surfaceVariant,
-                        ),
-                        padding = markdownPadding(
-                            block = 8.dp,
-                            listIndent = 16.dp,
-                            codeBlock = PaddingValues(12.dp),
-                            blockQuote = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        ),
-                        dimens = markdownDimens(
-                            dividerThickness = 1.dp,
-                            blockQuoteThickness = 3.dp,
-                            tableCellPadding = 10.dp,
-                            tableCornerSize = 8.dp,
-                            codeBackgroundCornerSize = 8.dp,
-                        ),
-                        animations = markdownAnimations(animateTextSize = { this }),
-                        modifier = modifier.testTag("markdown-renderer-mikepenz"),
-                        imageTransformer = FolioArticleImageTransformer,
-                        loading = { Text("Preparando artigo…", modifier = it, style = bodyTypography) },
-                        error = { Text("Não foi possível interpretar este artigo.", modifier = it, style = bodyTypography) },
-                    )
-                }
-            }
+                },
+                loading = { loadingModifier ->
+                    Column(loadingModifier) {
+                        if (lazyListState != null) header()
+                        Text("Preparando artigo…", modifier = Modifier.padding(24.dp), style = bodyTypography)
+                    }
+                },
+                error = { errorModifier ->
+                    Column(errorModifier) {
+                        if (lazyListState != null) header()
+                        Text("Não foi possível interpretar este artigo.", modifier = Modifier.padding(24.dp), style = bodyTypography)
+                    }
+                },
+            )
         }
     }
 }
