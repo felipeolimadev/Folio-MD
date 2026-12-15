@@ -1,6 +1,7 @@
 package com.felipeserver.nous_readitlater.ui
 
 import android.app.Application
+import android.widget.Magnifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuItem
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSession
@@ -21,9 +22,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "pt-rBR-w393dp-h700dp-mdpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "pt-rBR-w393dp-h700dp-mdpi", shadows = [SelectionTestMagnifierShadow::class])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FolioMarkdownSelectionTest {
     @get:Rule val compose = createComposeRule()
@@ -56,4 +59,15 @@ class FolioMarkdownSelectionTest {
             assertEquals("Neuralink", quote)
         }
     }
+}
+
+// Robolectric 4.18.1 has no Magnifier shadow. Its Android 35 implementation
+// creates a popup without a native Surface and throws on dismiss. Stub only
+// the optical popup; the long press, selection, toolbar and action stay real.
+@Implements(Magnifier::class)
+class SelectionTestMagnifierShadow {
+    @Implementation fun show(sourceCenterX: Float, sourceCenterY: Float) = Unit
+    @Implementation fun show(sourceCenterX: Float, sourceCenterY: Float, magnifierCenterX: Float, magnifierCenterY: Float) = Unit
+    @Implementation fun update() = Unit
+    @Implementation fun dismiss() = Unit
 }
