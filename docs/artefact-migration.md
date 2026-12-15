@@ -30,3 +30,11 @@ Corner scale supersedes proportional 16%: filter/sort 12 dp, grouped toolbar 16 
 Adaptive render budget: NOUS .8, GlassPerformanceHost scoped to the main window, motion signals from library/archive/search/settings and article reader scroll, scene position throttle, idle shader warmup, persisted three-profile picker. Adaptive is default; material palette, contours, and reduced transparency retained. Frame timing is a heuristic, not measured GPU load; physical benchmark pending.
 
 Typography .10: Outfit institutional UI; FrauncesDisplay for Folio wordmark (500), cards (600), article title (700); FrauncesText (400) editorial reading; Outfit (400) modern reading. Both Markdown renderers use the reader styles. Code remains monospace, unsupported glyphs use platform fallback. Existing fonts are reused without new assets. Physical typography/renderer validation pending.
+
+## Performance batch — 2026-12-15
+
+Reference: GitHub run 49440073549, signed APK artefact-ci-114-1, API35 Pixel 6 emulator, SwiftShader, 1080x2400 / 440 dpi. Full Quality P50 150 and 97 ms; P95 250 and 200 ms; P99 450 and 400 ms. Opaque/no-motion controls P50 85, 77 and 57 ms. Software GPU timings are not physical Mali measurements; repeated full runs vary substantially.
+
+Reader progress and exact-position checkpointing are changed locally; typography objects memoized. Progress fill is draw-phase, integer-rounded to match previous layout; text is derived independently. Existing screenshot goldens must remain unchanged, and label transitions have a regression test. Manual android-apk diagnostic profile preserves package verification and signing, skips release, and measures the exact APK digest in an independent emulator job. Never enable this benchmark on push.
+
+Pending: validated JVM results, emulator captures, benchmark comparison; actual device GPU and Baseline Profile measurement; lazy Markdown block layout preserving anchors, reference definitions, tables, nested lists and exact position restoration. No naive paragraph splitting: both renderers currently own the full Markdown tree. The immutable Artefact .10 library is not the Organic Spatial branch; optical changes in Organic Spatial cannot improve this APK directly. The local recorded-layer Artefact experiment remains separate and unvalidated; no source substitution.

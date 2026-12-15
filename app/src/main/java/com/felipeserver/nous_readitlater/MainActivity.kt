@@ -2839,7 +2839,7 @@ private fun ProgressBar(progress: () -> Float, modifier: Modifier = Modifier, tr
     val fill = FolioPalette.Olive
     Box(modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(trackColor)
         .drawBehind {
-            val width = size.width * progress().coerceIn(0f, 1f)
+            val width = (size.width * progress().coerceIn(0f, 1f)).roundToInt().toFloat()
             if (width > 0f) {
                 val radius = minOf(width, size.height) / 2f
                 drawRoundRect(fill, size = Size(width, size.height), cornerRadius = CornerRadius(radius))

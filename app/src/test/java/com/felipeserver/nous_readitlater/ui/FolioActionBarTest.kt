@@ -31,6 +31,23 @@ class FolioActionBarTest {
     @Test fun light() = exercise(false, "light")
     @Test fun dark() = exercise(true, "dark")
 
+    @Test fun progressLabelsFollowUpdatesWithReducedMotion() {
+        val progress = mutableStateOf(24f)
+        compose.setContent {
+            FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+                ReadingProgressIndicator(progress.value, 4, 0.dp, useHaze = false)
+            }
+        }
+        compose.onNodeWithText("24% lido").assertExists()
+        compose.onNodeWithText("3 min restantes").assertExists()
+        compose.runOnIdle { progress.value = 99f }
+        compose.onNodeWithText("99% lido").assertExists()
+        compose.onNodeWithText("Menos de 1 min").assertExists()
+        compose.runOnIdle { progress.value = 100f }
+        compose.onNodeWithText("100% lido").assertExists()
+        compose.onNodeWithText("Concluído").assertExists()
+    }
+
     private fun exercise(dark: Boolean, suffix: String) {
         var backClicks = 0
         var typographyClicks = 0
