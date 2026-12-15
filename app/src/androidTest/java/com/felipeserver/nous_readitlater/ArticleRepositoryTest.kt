@@ -296,6 +296,46 @@ class ArticleRepositoryTest {
     }
 
     @Test
+    fun starterArticlesRetryFailedSourcesAndDoNotResurrectDeletedSamples() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val seedPrefs = context.getSharedPreferences("starter-test-${UUID.randomUUID()}", Context.MODE_PRIVATE)
+        val accountPrefs = testPreferences(context)
+        val first = "https://example.com/starter"
+        val redirected = "https://example.com/redirected"
+        val second = "https://example.com/retry"
+        val attempts = mutableMapOf<String, Int>()
+        fun repository() = ArticleRepository(context, database.articleDao(),
+            listOf(RecordingProcessor(ProcessorId.KLEAD, mutableListOf())),
+            fetcher = object : HtmlFetcher {
+                override suspend fun fetch(url: String): FetchedHtml {
+                    val count = (attempts[url] ?: 0) + 1
+                    attempts[url] = count
+                    if (url == second && count == 1) throw java.io.IOException("Temporary failure")
+                    return FetchedHtml("<article>Readable sample</article>", if (url == first) redirected else url)
+                }
+            }, database = database, syncPreferences = accountPrefs, starterPreferences = seedPrefs)
+        val repo = repository()
+        try {
+            repo.seedArticles(listOf(first, second, first))
+            assertEquals(1, database.articleDao().allArticles().size)
+            val existing = database.articleDao().allArticles().single()
+            assertEquals(redirected, existing.url)
+            repo.delete(existing.id)
+            repository().seedArticles(listOf(first, second))
+            assertEquals(1, attempts[first])
+            assertEquals(2, attempts[second])
+            assertEquals(listOf(second), database.articleDao().allArticles().map { it.url })
+            repository().seedArticles(listOf(first, second))
+            assertEquals(2, attempts[second])
+        } finally {
+            database.articleDao().allArticles().forEach { repo.delete(it.id) }
+            seedPrefs.edit().clear().commit()
+            database.close()
+        }
+    }
+
+    @Test
     fun allProcessorsFailWithoutCommittingEmptyArticleOrOutbox() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()

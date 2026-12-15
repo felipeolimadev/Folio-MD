@@ -2,98 +2,141 @@ package com.felipeserver.nous_readitlater
 
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.felipeserver.nous.designsystem.materials.LocalReduceTransparency
-import com.felipeserver.nous.designsystem.components.NousButton
-import com.felipeserver.nous.designsystem.foundation.NousColors
+import coil3.compose.AsyncImage
+import com.felipeserver.nous_readitlater.data.ArticleRepository
 import com.felipeserver.nous_readitlater.data.SharedInputParser
-import com.felipeserver.nous.designsystem.foundation.NousTheme
+import com.nous.designsystem.ui.glass.*
+import com.nous.designsystem.ui.theme.FrauncesDisplay
+import java.io.File
+import java.net.URI
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val MAX_SHARED_TEXT_CHARS = 1_000_000
+internal const val EXTRA_CAPTURE_DESTINATION = "com.felipeserver.nous_readitlater.CAPTURE_DESTINATION"
 
-private sealed interface ShareCaptureState {
-    data object Saving : ShareCaptureState
-    data object Saved : ShareCaptureState
-    data class Failed(val message: String, val canRetry: Boolean = true) : ShareCaptureState
+internal data class CapturePresentation(
+    val title: String = "Link compartilhado",
+    val source: String = "",
+    val minutes: Int? = null,
+    val thumbnail: File? = null,
+)
+
+internal sealed interface ShareCaptureState {
+    val presentation: CapturePresentation
+    data class Saving(override val presentation: CapturePresentation) : ShareCaptureState
+    data class Saved(val articleId: String, override val presentation: CapturePresentation) : ShareCaptureState
+    data class Failed(val message: String, val canRetry: Boolean = true,
+        override val presentation: CapturePresentation = CapturePresentation()) : ShareCaptureState
 }
 
-private class ShareCaptureViewModel(
-    private val repository: com.felipeserver.nous_readitlater.data.ArticleRepository,
-) : ViewModel() {
-    private val _state = MutableStateFlow<ShareCaptureState>(ShareCaptureState.Saving)
+private class ShareCaptureViewModel(private val repository: ArticleRepository) : ViewModel() {
+    private val _state = MutableStateFlow<ShareCaptureState>(ShareCaptureState.Saving(CapturePresentation()))
     val state = _state.asStateFlow()
     private var sharedText: String? = null
+    private var initialPresentation = CapturePresentation()
     private var started = false
 
-    fun start(raw: String?) {
-        val text = raw?.takeIf { it.length <= MAX_SHARED_TEXT_CHARS && SharedInputParser.parse(it) != null }
-        if (text == null) {
-            _state.value = ShareCaptureState.Failed("Não foi possível ler o link compartilhado.", canRetry = false)
+    fun start(raw: String?, subject: String?) {
+        if (started) return
+        started = true
+        val text = raw?.takeIf { it.length <= MAX_SHARED_TEXT_CHARS }
+        val parsed = SharedInputParser.parse(text)
+        if (parsed == null || text == null) {
+            _state.value = ShareCaptureState.Failed("Não foi possível ler o conteúdo compartilhado.", canRetry = false)
             return
         }
-        if (started && sharedText == text) return
+        val host = parsed.url?.let { runCatching { URI(it).host?.removePrefix("www.") }.getOrNull() }
+        initialPresentation = CapturePresentation(
+            title = subject?.trim()?.take(160)?.takeIf { it.isNotBlank() }
+                ?: if (host != null) "Link compartilhado" else parsed.value.lineSequence().firstOrNull { it.isNotBlank() }?.take(120) ?: "Texto compartilhado",
+            source = host ?: "Texto compartilhado",
+        )
         sharedText = text
-        started = true
         save(text)
     }
 
     fun retry() {
-        sharedText?.let(::save)
+        if (_state.value is ShareCaptureState.Failed) sharedText?.let(::save)
     }
 
     private fun save(text: String) {
-        _state.value = ShareCaptureState.Saving
+        _state.value = ShareCaptureState.Saving(initialPresentation)
         viewModelScope.launch {
-            try {
+            val id = try {
                 repository.captureSharedContent(text)
-                _state.value = ShareCaptureState.Saved
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (exception: Exception) {
-                _state.value = ShareCaptureState.Failed(
-                    exception.message?.takeIf(String::isNotBlank) ?: "Confira sua conexão e tente novamente.",
-                )
+            } catch (_: Exception) {
+                _state.value = ShareCaptureState.Failed("Confira sua conexão e tente novamente.", presentation = initialPresentation)
+                return@launch
             }
+            // The commit is already successful. Metadata is best effort and
+            // must never turn a committed capture into an apparent failure/retry.
+            val details = try {
+                withTimeoutOrNull(1200L) { repository.observeArticleDetails(id).first() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) { null }
+            val article = details?.article
+            val metadata = if (article == null) initialPresentation else CapturePresentation(
+                title = article.title,
+                source = article.url?.let { runCatching { URI(it).host?.removePrefix("www.") }.getOrNull() }
+                    ?: initialPresentation.source,
+                minutes = (article.primaryMarkdown.split(Regex("\\s+")).size / 200).coerceAtLeast(1),
+                thumbnail = repository.previewFile(id),
+            )
+            _state.value = ShareCaptureState.Saved(id, metadata)
         }
     }
 }
@@ -108,23 +151,37 @@ class ShareOverlayActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 ShareCaptureViewModel((application as ReaderApplication).articleRepository) as T
         })[ShareCaptureViewModel::class.java]
-        captureModel.start(readSharedText(intent))
+        captureModel.start(readSharedText(intent), intent.getStringExtra(Intent.EXTRA_SUBJECT))
         setContent {
-            val dark = when (getSharedPreferences("nous_preferences", MODE_PRIVATE).getString("theme", "system")) {
+            val prefs = getSharedPreferences("nous_preferences", MODE_PRIVATE)
+            val dark = when (prefs.getString("theme", "system")) {
                 "dark" -> true
                 "light" -> false
                 else -> isSystemInDarkTheme()
             }
-            NousTheme(darkTheme = dark) {
-                val reduceTransparency = getSharedPreferences("nous_preferences", MODE_PRIVATE)
-                    .getBoolean("glass_reduce_transparency", false)
+            val reduceTransparency = prefs.getBoolean("glass_reduce_transparency", false)
+            val reduceMotion = remember { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+            FolioTheme(darkTheme = dark, reduceTransparency = reduceTransparency, reduceMotion = reduceMotion,
+                glass = FolioGlassStyle.copy(contour = readFolioContour(this@ShareOverlayActivity)),
+                performance = readFolioPerformance(this@ShareOverlayActivity), performanceWindow = window) {
                 val state by captureModel.state.collectAsState()
-                CompositionLocalProvider(LocalReduceTransparency provides reduceTransparency) {
-                    ShareOverlayContent(state, dark, captureModel::retry, ::finish)
-                }
+                var compact by remember(state) { mutableStateOf(false) }
+                ShareOverlayContent(
+                    state, compact, captureModel::retry, ::finish,
+                    onOpen = { openFolio(it) }, onLibrary = { openFolio("") },
+                )
                 LaunchedEffect(state) {
-                    if (state == ShareCaptureState.Saved) {
-                        kotlinx.coroutines.delay(1_200)
+                    if (state is ShareCaptureState.Saved) {
+                        // Allow reading and choosing an action before automatic dismissal.
+                        val accessibility = getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+                        val timeout = accessibility?.getRecommendedTimeoutMillis(6500,
+                            android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or
+                                android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS) ?: 6500
+                        delay(timeout.toLong())
+                        compact = true
+                        delay((accessibility?.getRecommendedTimeoutMillis(1800,
+                            android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or
+                                android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS) ?: 1800).toLong())
                         finish()
                     }
                 }
@@ -132,75 +189,121 @@ class ShareOverlayActivity : ComponentActivity() {
         }
     }
 
+    private fun openFolio(articleId: String) {
+        startActivity(Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(EXTRA_CAPTURE_DESTINATION, articleId)
+        })
+        finish()
+    }
+
     private fun readSharedText(source: Intent): String? =
         source.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             ?: source.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
 }
 
+/** Other apps' pixels are outside our window's Compose backdrop. Use the Folio
+ * material surface instead of a fake live refraction of the originating app. */
 @Composable
-private fun ShareOverlayContent(
+internal fun ShareOverlayContent(
     state: ShareCaptureState,
-    darkTheme: Boolean,
+    compact: Boolean = false,
     onRetry: () -> Unit,
     onClose: () -> Unit,
+    onOpen: (String) -> Unit,
+    onLibrary: () -> Unit,
 ) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.28f))
-            .clickable(onClick = {}),
-        contentAlignment = Alignment.Center,
+    val reduceMotion = LocalReduceMotion.current
+    val capsule = compact && state is ShareCaptureState.Saved
+    var entered by remember { mutableStateOf(reduceMotion) }
+    LaunchedEffect(Unit) { entered = true }
+    val entrance by animateFloatAsState(if (entered) 1f else 0f,
+        animationSpec = if (reduceMotion) snap() else tween(280), label = "capture-entrance")
+    val corner by animateDpAsState(if (capsule) 32.dp else 26.dp,
+        animationSpec = if (reduceMotion) snap() else tween(280), label = "capture-corner")
+    val shape = RoundedCornerShape(corner)
+    BoxWithConstraints(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 16.dp),
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        FloatingGlassContainer(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
-            shape = RoundedCornerShape(20.dp),
-            level = GlassLevel.Translucent,
-            useHaze = false,
-            darkTheme = darkTheme,
-            refractionPercent = 0,
-            readabilityPercent = 100,
-            shadowElevation = 8.dp,
+        val targetWidth = if (capsule) minOf(maxWidth, 292.dp) else minOf(maxWidth, 420.dp)
+        val width by animateDpAsState(targetWidth, animationSpec = if (reduceMotion) snap() else tween(300),
+            label = "capture-width")
+        FolioGlassSurface(
+            modifier = Modifier.width(width).graphicsLayer {
+                alpha = entrance
+                translationY = (1f - entrance) * 24.dp.toPx()
+                scaleX = .96f + .04f * entrance
+                scaleY = scaleX
+            }.shadow(16.dp, shape, clip = false)
+                .border(1.dp, FolioPalette.Border, shape)
+                .animateContentSize(animationSpec = if (reduceMotion) snap() else tween(300))
+                .testTag("share-capture-card"),
+            shape = shape, optical = false,
         ) {
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                ) {
-                    when (state) {
-                        ShareCaptureState.Saving -> CircularProgressIndicator(
-                            modifier = Modifier.size(28.dp), color = NousColors.Olive, strokeWidth = 3.dp,
-                        )
-                        ShareCaptureState.Saved -> Text("✓", color = NousColors.Olive, style = MaterialTheme.typography.headlineSmall)
-                        is ShareCaptureState.Failed -> Text("!", color = NousColors.Clay, style = MaterialTheme.typography.headlineSmall)
+            Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(rememberScrollState())
+                .padding(if (capsule) 14.dp else 20.dp),
+                verticalArrangement = Arrangement.spacedBy(if (capsule) 0.dp else 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth().then(if (capsule && state is ShareCaptureState.Saved)
+                        Modifier.clickable { onOpen(state.articleId) } else Modifier)
+                        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                    Box(Modifier.size(42.dp).clip(CircleShape)
+                        .background(if (state is ShareCaptureState.Failed) FolioPalette.Clay.copy(alpha = .15f) else FolioPalette.OliveSoft),
+                        contentAlignment = Alignment.Center) {
+                        when (state) {
+                            is ShareCaptureState.Saving -> GlassLoader(size = 24.dp, color = FolioPalette.Olive, label = "Salvando")
+                            is ShareCaptureState.Saved -> Icon(Icons.Outlined.Check, null, tint = FolioPalette.Olive)
+                            is ShareCaptureState.Failed -> Icon(Icons.Outlined.Info, null, tint = FolioPalette.Clay)
+                        }
                     }
-                    Spacer(Modifier.width(16.dp))
-                    Column {
-                        Text(
-                            text = when (state) {
-                                ShareCaptureState.Saving -> "Salvando artigo"
-                                ShareCaptureState.Saved -> "Artigo salvo"
-                                is ShareCaptureState.Failed -> "Não foi possível salvar"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = when (state) {
-                                ShareCaptureState.Saving -> "Capturando e preparando para leitura offline"
-                                ShareCaptureState.Saved -> "Disponível no Folio para ler mais tarde."
-                                is ShareCaptureState.Failed -> state.message
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(when (state) {
+                            is ShareCaptureState.Saving -> "Salvando no Folio"
+                            is ShareCaptureState.Saved -> "Artigo salvo"
+                            is ShareCaptureState.Failed -> "Não foi possível salvar"
+                        }, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FrauncesDisplay),
+                            color = FolioPalette.Ink)
+                        Text(when (state) {
+                            is ShareCaptureState.Saving -> "Capturando e preparando a leitura"
+                            is ShareCaptureState.Saved -> if (capsule) "Toque para abrir" else "Disponível na sua biblioteca"
+                            is ShareCaptureState.Failed -> state.message
+                        }, style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
                     }
                 }
-                if (state is ShareCaptureState.Failed) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onClose) { Text("Fechar") }
-                        if (state.canRetry) {
-                            NousButton(onClick = onRetry) { Text("Tentar novamente") }
+                if (!capsule) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(FolioPalette.Muted).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(FolioPalette.OliveSoft),
+                            contentAlignment = Alignment.Center) {
+                            val thumbnail = state.presentation.thumbnail
+                            if (thumbnail != null) AsyncImage(model = thumbnail, contentDescription = null,
+                                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            else Icon(if (state.presentation.source == "Texto compartilhado") Icons.Outlined.Description else Icons.Outlined.Link,
+                                null, tint = FolioPalette.Olive)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(state.presentation.title, fontFamily = FrauncesDisplay, style = MaterialTheme.typography.titleMedium,
+                                color = FolioPalette.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            val subtitle = listOfNotNull(state.presentation.source.takeIf { it.isNotBlank() },
+                                state.presentation.minutes?.let { "$it min de leitura" }).joinToString(" · ")
+                            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.labelSmall, color = FolioPalette.Secondary,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    when (state) {
+                        is ShareCaptureState.Saving -> Text("Aguarde a confirmação do salvamento.", style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
+                        is ShareCaptureState.Saved -> {
+                            FolioPrimaryAction(onClick = { onOpen(state.articleId) }, modifier = Modifier.fillMaxWidth()) { Text("Abrir agora") }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                GlassTextAction("Ver biblioteca", onLibrary, accent = FolioPalette.Olive)
+                                GlassTextAction("Fechar", onClose, accent = FolioPalette.Secondary)
+                            }
+                        }
+                        is ShareCaptureState.Failed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            GlassTextAction("Fechar", onClose, accent = FolioPalette.Secondary)
+                            if (state.canRetry) FolioPrimaryAction(onClick = onRetry, modifier = Modifier.weight(1f)) { Text("Tentar novamente") }
                         }
                     }
                 }
@@ -209,19 +312,13 @@ private fun ShareOverlayContent(
     }
 }
 
-@androidx.compose.ui.tooling.preview.Preview(
-    name = "Captura compartilhada — tentar novamente",
-    widthDp = 360,
-    heightDp = 480,
-)
+@Preview(name = "Captura — salvo", widthDp = 393, heightDp = 700)
 @Composable
-private fun ShareOverlayRetryPreview() {
-    NousTheme(darkTheme = false) {
-        ShareOverlayContent(
-            state = ShareCaptureState.Failed("Confira a conexão e tente novamente."),
-            darkTheme = false,
-            onRetry = {},
-            onClose = {},
-        )
+private fun ShareOverlayPreview() {
+    FolioTheme(darkTheme = false, reduceMotion = true, reduceTransparency = true) {
+        Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
+            ShareOverlayContent(ShareCaptureState.Saved("sample", CapturePresentation("The future of intelligence", "example.com", 8)),
+                onRetry = {}, onClose = {}, onOpen = {}, onLibrary = {})
+        }
     }
 }

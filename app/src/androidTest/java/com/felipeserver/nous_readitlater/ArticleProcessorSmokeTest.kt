@@ -2,7 +2,6 @@ package com.felipeserver.nous_readitlater
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.felipeserver.nous_readitlater.processing.KleadProcessor
-import com.felipeserver.nous_readitlater.processing.ReadabilityXbergProcessor
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,12 +19,9 @@ class ArticleProcessorSmokeTest {
     """.trimIndent()
 
     @Test
-    fun bothPipelinesExtractAndConvertTheArticle() = runBlocking {
+    fun kleadExtractsAndConvertsTheArticle() = runBlocking {
         val klead = KleadProcessor().process(html, "https://example.com/article")
-        val readabilityXberg = ReadabilityXbergProcessor().process(html, "https://example.com/article")
         assertTrue(klead.markdown.contains("article body", ignoreCase = true))
         assertFalse(klead.markdown.contains("MenuNoise"))
-        assertTrue(readabilityXberg.markdown.contains("article body", ignoreCase = true))
-        assertFalse(readabilityXberg.markdown.contains("MenuNoise"))
     }
 }

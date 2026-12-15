@@ -62,6 +62,35 @@ data class ProcessingResultEntity(
     val updatedAt: Long,
 )
 
+@Entity(
+    tableName = "reader_annotations",
+    primaryKeys = ["articleId", "id"],
+    foreignKeys = [ForeignKey(entity = ArticleEntity::class, parentColumns = ["id"], childColumns = ["articleId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("articleId")],
+)
+data class ReaderAnnotationEntity(
+    val articleId: String,
+    val id: String,
+    val quote: String,
+    val note: String,
+    val block: Int?,
+    val createdAt: Long,
+    val deleted: Boolean = false,
+)
+
+@Dao
+interface ReaderAnnotationDao {
+    @Query("SELECT * FROM reader_annotations WHERE articleId = :articleId AND deleted = 0 ORDER BY createdAt DESC")
+    fun observe(articleId: String): Flow<List<ReaderAnnotationEntity>>
+    @Query("SELECT * FROM reader_annotations WHERE deleted = 0 ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<ReaderAnnotationEntity>>
+    @Query("SELECT * FROM reader_annotations WHERE articleId = :articleId")
+    suspend fun all(articleId: String): List<ReaderAnnotationEntity>
+    @Query("SELECT * FROM reader_annotations WHERE articleId = :articleId AND id = :id LIMIT 1")
+    suspend fun get(articleId: String, id: String): ReaderAnnotationEntity?
+    @Upsert suspend fun put(annotation: ReaderAnnotationEntity)
+}
+
 @Dao
 interface ArticleDao {
     @Query("SELECT * FROM articles ORDER BY createdAt DESC")
@@ -107,7 +136,7 @@ interface ArticleDao {
     @Query("UPDATE articles SET isRead = :isRead WHERE id = :articleId")
     suspend fun setRead(articleId: String, isRead: Boolean)
 
-    @Query("UPDATE articles SET readProgress = :progress, lastOpenedAt = COALESCE(:openedAt, lastOpenedAt) WHERE id = :articleId")
+    @Query("UPDATE articles SET readProgress = MAX(readProgress, :progress), lastOpenedAt = COALESCE(:openedAt, lastOpenedAt) WHERE id = :articleId")
     suspend fun setReadingProgress(articleId: String, progress: Float, openedAt: Long?)
 
     @Query("DELETE FROM articles WHERE id = :articleId")
@@ -170,10 +199,11 @@ interface SyncDao {
     suspend fun putState(state: SyncFieldStateEntity)
 }
 
-@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class], version = 4, exportSchema = false)
+@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class], version = 5, exportSchema = false)
 abstract class ArticleDatabase : RoomDatabase() {
     abstract fun articleDao(): ArticleDao
     abstract fun syncDao(): SyncDao
+    abstract fun annotationDao(): ReaderAnnotationDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -227,6 +257,13 @@ abstract class ArticleDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS reader_annotations (articleId TEXT NOT NULL, id TEXT NOT NULL, quote TEXT NOT NULL, note TEXT NOT NULL, block INTEGER, createdAt INTEGER NOT NULL, deleted INTEGER NOT NULL, PRIMARY KEY(articleId, id), FOREIGN KEY(articleId) REFERENCES articles(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_reader_annotations_articleId ON reader_annotations(articleId)")
+            }
+        }
+
         @Volatile private var instance: ArticleDatabase? = null
 
         fun get(context: Context): ArticleDatabase = instance ?: synchronized(this) {
@@ -234,7 +271,7 @@ abstract class ArticleDatabase : RoomDatabase() {
                 context.applicationContext,
                 ArticleDatabase::class.java,
                 "nous-articles.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
         }
     }
 }

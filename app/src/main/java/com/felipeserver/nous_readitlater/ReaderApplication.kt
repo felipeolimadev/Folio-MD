@@ -3,8 +3,11 @@ package com.felipeserver.nous_readitlater
 import android.app.Application
 import com.felipeserver.nous_readitlater.data.ArticleDatabase
 import com.felipeserver.nous_readitlater.data.ArticleRepository
+import com.felipeserver.nous_readitlater.data.SavedArticle
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.CancellationException
 import com.felipeserver.nous_readitlater.processing.KleadProcessor
-import com.felipeserver.nous_readitlater.processing.ReadabilityXbergProcessor
 import com.felipeserver.nous_readitlater.sync.DriveSyncSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,16 +19,33 @@ import kotlinx.coroutines.launch
 class ReaderApplication : Application() {
     internal val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    private val readerPrewarm = Channel<SavedArticle>(2, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
     val articleRepository: ArticleRepository by lazy {
         ArticleRepository(
             context = this,
             dao = ArticleDatabase.get(this).articleDao(),
-            processors = listOf(KleadProcessor(), ReadabilityXbergProcessor()),
+            processors = listOf(KleadProcessor()),
+            onArticleCaptured = { readerPrewarm.trySend(it) },
         )
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) ReaderMarkdownCache.clear()
     }
 
     override fun onCreate() {
         super.onCreate()
+        backgroundScope.launch(Dispatchers.Default) {
+            for (article in readerPrewarm) {
+                try {
+                    prepareReaderDocument(this@ReaderApplication, article.id, article.primaryMarkdown, article.title, article.author)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) { /* reader will retry on demand */ }
+            }
+        }
         backgroundScope.launch {
             articleRepository.observeSyncAccount().collectLatest { accountId ->
                 if (accountId == null) return@collectLatest

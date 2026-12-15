@@ -8,19 +8,19 @@ apk="${2:?APK required}"
 [[ "${GITHUB_REPOSITORY:-}" == felipeolimadev/Folio-by-NOUS ]] || { echo "::error::Refusing CI release outside the official NOUS repository"; exit 1; }
 [[ "$app" == Folio ]] || { echo "::error::Unexpected application for this repository"; exit 1; }
 case "${GITHUB_EVENT_NAME:-}" in
-  push|workflow_dispatch|repository_dispatch) ;;
+  workflow_dispatch) ;;
   *) echo "::error::Refusing CI release for untrusted event"; exit 1 ;;
 esac
 test -s "$apk" || { echo "::error::APK missing or empty"; exit 1; }
 profile="${NOUS_VALIDATION_PROFILE:-validated}"
 case "$profile" in
-  fast) validation="APK built and signature verified; unit tests and lint pending or not run" ;;
+  fast) echo "::error::FAST is internal only"; exit 1 ;;
   validated) validation="Unit tests and lint passed; device tests not run" ;;
   full) validation="Unit tests, lint and instrumentation APK compilation passed; device tests not run" ;;
   *) echo "::error::Unknown validation profile"; exit 1 ;;
 esac
 sha="$(git rev-parse HEAD)"
-test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$sha" || { echo "::error::main advanced; refusing stale publication"; exit 1; }
+test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$sha" || { echo "::error::main advanced; refusing stale publication"; exit 1; }
 tag="main"
 out="$(mktemp -d "$RUNNER_TEMP/nous-release.XXXXXX")"
 trap 'rm -rf -- "$out"' EXIT

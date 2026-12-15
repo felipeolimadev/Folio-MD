@@ -1,5 +1,10 @@
 package com.felipeserver.nous_readitlater.ui.components
 
+import com.felipeserver.nous_readitlater.*
+import com.nous.designsystem.ui.glass.*
+import com.nous.designsystem.ui.theme.clear
+import com.nous.designsystem.ui.theme.Candy
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -17,6 +22,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +40,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -42,12 +52,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.felipeserver.nous.designsystem.foundation.NousColors
-import com.felipeserver.nous.designsystem.materials.NousGlassSurface
-import com.felipeserver.nous.designsystem.materials.NousMaterial
 
 /** Application preference in addition to the platform animation duration scale. */
 val LocalReaderReduceMotion = compositionLocalOf { false }
+
+/** Deterministic frame sampling for design previews. Production leaves this null
+ * and uses the live Compose animation. */
+internal val LocalReaderDockPreviewFrame = compositionLocalOf<Float?> { null }
 
 /** One destination. IDs must be unique within the bar and stable across recompositions. */
 @Immutable
@@ -85,6 +96,10 @@ fun ReaderFloatingNavigationBar(
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
     onSearchSubmit: (String) -> Unit = {},
+    autoFocusSearch: Boolean = true,
+    imeAlreadyConsumed: Boolean = false,
+    readerMode: Boolean = false,
+    readingContent: (@Composable (Modifier, Dp, Float) -> Unit)? = null,
 ) {
     val fieldFocus = remember { FocusRequester() }
     val buttonFocus = remember { FocusRequester() }
@@ -92,155 +107,134 @@ fun ReaderFloatingNavigationBar(
     val inspection = LocalInspectionMode.current
     var wasOpen by remember { mutableStateOf(false) }
     LaunchedEffect(searchExpanded, inspection) {
-        if (inspection) return@LaunchedEffect
-        if (searchExpanded) {
-            wasOpen = true
-            withFrameNanos { }
-            fieldFocus.requestFocus()
-            keyboard?.show()
-        } else if (wasOpen) {
-            wasOpen = false
-            keyboard?.hide()
-            withFrameNanos { }
-            buttonFocus.requestFocus()
+        if (!inspection) {
+            if (searchExpanded) wasOpen = true
+            else if (wasOpen) keyboard?.hide()
         }
     }
 
-    val motion = if (LocalReaderReduceMotion.current || inspection) snap<Dp>() else
-        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
     val density = LocalDensity.current
-    val reservedLabelHeight = with(density) { 18.sp.toDp() }
-    val targetHeight = when {
-        searchExpanded -> maxOf(56.dp, reservedLabelHeight + 24.dp)
-        compact -> 52.dp
-        else -> maxOf(64.dp, reservedLabelHeight + 44.dp)
-    }
-    val gap by animateDpAsState(if (compact && !searchExpanded) 10.dp else 12.dp, motion)
-    val height by animateDpAsState(targetHeight, motion)
-    val ime = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+    val reduceMotion = LocalReaderReduceMotion.current || inspection
+    val compactAnimation = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (compact && !searchExpanded) 1f else 0f,
+        animationSpec = if (reduceMotion) snap() else androidx.compose.animation.core.tween(
+            durationMillis = 280, easing = androidx.compose.animation.core.FastOutSlowInEasing,
+        ),
+        label = "FolioDockCompactMorph",
+    )
+    val compactProgress = compactAnimation.value.coerceIn(0f, 1f)
+    val morphState = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (readerMode && readingContent != null) 1f else 0f,
+        animationSpec = if (reduceMotion || LocalReduceMotion.current) snap() else androidx.compose.animation.core.tween(
+            durationMillis = 320, easing = androidx.compose.animation.core.FastOutSlowInEasing,
+        ),
+        label = "FolioScreenDockMorph",
+    )
+    val morph = (LocalReaderDockPreviewFrame.current ?: morphState.value).coerceIn(0f, 1f)
+    val navigationHeight = (64f - 12f * compactProgress).dp
+    val height = (navigationHeight.value * (1f - morph) + 48f * morph).dp
+    GlassPerformanceMotion { kotlin.math.abs(morphState.value - if (readerMode) 1f else 0f) > .001f }
+    GlassPerformanceMotion { kotlin.math.abs(compactAnimation.value - if (compact && !searchExpanded) 1f else 0f) > 0.001f }
+    val ime = if (imeAlreadyConsumed) 0.dp else with(density) { WindowInsets.ime.getBottom(this).toDp() }
+    val expansion by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (searchExpanded) 1f else 0f,
+        animationSpec = if (LocalReaderReduceMotion.current || inspection) snap() else if (searchExpanded) GlassMotion.shape() else GlassMotion.shapeBack(),
+        label = "ArtefactSearchMorph",
+    )
+    val fraction = expansion.coerceIn(0f, 1f)
+    val selected = items.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+    val accent = FolioPalette.Olive
+    val selectedSurface = FolioPalette.OliveSoft
+    val selectedInk = FolioPalette.Ink
+    val searchIcon = androidx.compose.material.icons.Icons.Outlined.Search
+    val closeIcon = androidx.compose.material.icons.Icons.Outlined.Close
+    val backIcon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ArrowBack
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth().padding(
-            start = 16.dp, end = 16.dp, bottom = maxOf(12.dp, bottomInset, ime),
+            start = (16f + 4f * morph).dp, end = (16f + 4f * morph).dp, bottom = maxOf(12.dp, bottomInset, ime),
         ),
         contentAlignment = Alignment.Center,
     ) {
+        val gap = (12f * (1f - morph)).dp
         val available = (maxWidth - gap).coerceAtLeast(0.dp)
-        val rightWidth by animateDpAsState(
-            when {
-                searchExpanded -> available - 52.dp
-                compact -> 52.dp
-                else -> 64.dp
-            }.coerceIn(0.dp, available), motion,
-        )
-        val right = rightWidth.coerceIn(0.dp, available)
-        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-            NavigationSurface(Modifier.width(available - right).height(height)) {
-                if (searchExpanded) {
-                    NavigationButton(searchLabels.backToTabs, DockGlyph.Back, onSearchCollapseToTabs, Modifier.fillMaxSize())
-                } else NavigationTabs(items, selectedId, compact, onSelect)
-            }
-            var fieldFocused by remember { mutableStateOf(false) }
-            NavigationSurface(Modifier.width(right).height(height), focused = searchExpanded && fieldFocused) {
-                if (searchExpanded) {
-                    Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BasicTextField(
-                            value = query,
-                            onValueChange = onQueryChange,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).focusRequester(fieldFocus)
-                                .onFocusChanged { fieldFocused = it.isFocused }
-                                .semantics { contentDescription = searchLabels.search },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = NousColors.Ink),
-                            cursorBrush = SolidColor(NousColors.Olive),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = {
-                                keyboard?.hide()
-                                onSearchSubmit(query)
-                            }),
-                            decorationBox = { inner ->
-                                Box(contentAlignment = Alignment.CenterStart) {
-                                    if (query.isEmpty()) Text(
-                                        searchLabels.placeholder, color = NousColors.Ink,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    )
-                                    inner()
-                                }
-                            },
-                        )
-                        if (query.isNotEmpty() && right >= 180.dp) {
-                            NavigationButton(searchLabels.clear, DockGlyph.Clear, onClick = { onQueryChange("") })
+        val right = ((navigationHeight + (available - navigationHeight * 2) * fraction) * (1f - morph)).coerceIn(0.dp, available)
+        val left = (available - right).coerceAtLeast(0.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(left).testTag("folio-dock-main-capsule"), contentAlignment = Alignment.Center) {
+                if (readingContent != null && morph >= .5f) {
+                    readingContent(Modifier.width(left), height, ((morph - .5f) * 2f).coerceIn(0f, 1f))
+                } else if (searchExpanded || fraction > 0.12f) {
+                    Box(Modifier.width((available - right).coerceAtLeast(0.dp)).height(height), contentAlignment = Alignment.Center) {
+                        GlassCircle(onClick = onSearchCollapseToTabs, size = minOf(height, (available - right).coerceAtLeast(0.dp)),
+                            label = searchLabels.backToTabs, surface = clear.glass) {
+                            Icon(backIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
                         }
-                        NavigationButton(searchLabels.close, DockGlyph.Close, onSearchClose)
                     }
-                } else NavigationButton(
-                    searchLabels.search, DockGlyph.Search, onSearchOpen,
-                    Modifier.fillMaxSize().focusRequester(buttonFocus),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NavigationSurface(modifier: Modifier, focused: Boolean = false, content: @Composable () -> Unit) {
-    NousGlassSurface(modifier, NousMaterial.Regular, RoundedCornerShape(50)) {
-        Surface(
-            shape = CircleShape,
-            color = Color.Transparent,
-            border = if (focused) BorderStroke(2.dp, NousColors.Olive) else null,
-            shadowElevation = 0.dp,
-        ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() } }
-    }
-}
-
-@Composable
-private fun NavigationTabs(items: List<ReaderNavigationItem>, selectedId: String?, compact: Boolean, onSelect: (String) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val scroll = maxWidth < (48 * items.size).dp
-        Row(
-            modifier = Modifier.fillMaxSize().selectableGroup()
-                .then(if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items.forEach { item -> key(item.id) {
-                val selected = item.id == selectedId
-                val color = if (selected) NousColors.Olive else NousColors.Secondary
-                Column(
-                    modifier = (if (scroll) Modifier.width(56.dp) else Modifier.weight(1f))
-                        .fillMaxHeight().clip(CircleShape).readerFocusOutline(CircleShape)
-                        .selectable(selected, role = Role.Tab, onClick = { onSelect(item.id) })
-                        .then(if (compact) Modifier.semantics { contentDescription = item.label } else Modifier),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(if (selected) item.selectedIcon else item.icon, null, Modifier.size(22.dp), color)
-                    if (!compact) Text(
-                        item.label, Modifier.padding(horizontal = 4.dp), color = NousColors.Ink,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (selected) FontWeight.SemiBold else null,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                } else if (items.isNotEmpty()) {
+                    GlassTabs(
+                        tabs = items.map { item -> GlassTab(item.label,
+                            if (item.id == selectedId) item.selectedIcon else item.icon, accent, item.label) },
+                        selected = selected, onSelect = { index -> if (!readerMode) items.getOrNull(index)?.let { onSelect(it.id) } },
+                        modifier = Modifier.width((available - right).coerceAtLeast(0.dp)),
+                        height = height, labelReveal = (1f - compactProgress) * (1f - 2f * morph).coerceIn(0f, 1f),
+                        selectedSurface = selectedSurface.copy(alpha = 0.35f), selectedInk = selectedInk,
+                        selectedTintAlpha = 0.06f, opaqueSelection = selectedSurface,
+                        selectedBlur = 20.dp, selectedRestingLens = 0.40f,
                     )
+                } else {
+                    Spacer(Modifier.width((available - right).coerceAtLeast(0.dp)))
                 }
-            } }
-        }
-    }
-}
-
-private enum class DockGlyph { Search, Back, Clear, Close }
-
-@Composable
-private fun NavigationButton(label: String, glyph: DockGlyph, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(onClick, modifier = modifier.size(48.dp).readerFocusOutline(CircleShape).semantics { contentDescription = label }) {
-        val color = NousColors.Ink
-        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-        Canvas(Modifier.size(22.dp)) {
-            val w = size.width; val h = size.height; val stroke = 2.dp.toPx()
-            fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(color, Offset(w*x1,h*y1), Offset(w*x2,h*y2), stroke, StrokeCap.Round)
-            when (glyph) {
-                DockGlyph.Search -> { drawCircle(color, w*.27f, Offset(w*.42f,h*.42f), style = Stroke(stroke)); line(.63f,.63f,.86f,.86f) }
-                DockGlyph.Back -> { val tip = if (rtl) .80f else .20f; line(.20f,.50f,.80f,.50f); line(.50f,.22f,tip,.50f); line(.50f,.78f,tip,.50f) }
-                DockGlyph.Close -> { line(.27f,.27f,.73f,.73f); line(.27f,.73f,.73f,.27f) }
-                DockGlyph.Clear -> { drawCircle(color,w*.40f,style=Stroke(stroke)); line(.33f,.33f,.67f,.67f); line(.33f,.67f,.67f,.33f) }
+            }
+            if (right >= 1.dp) {
+                if (searchExpanded || fraction > 0.01f) {
+                    Row(
+                        Modifier.width(right).height(height).glassBar(surface = clear.glass).padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (searchExpanded && right >= 100.dp) {
+                            GlassTextField(
+                                value = query, onValueChange = onQueryChange,
+                                placeholder = searchLabels.placeholder,
+                                modifier = Modifier.weight(1f).semantics { contentDescription = searchLabels.search },
+                                focus = fieldFocus, accent = FolioPalette.Olive, errorColor = FolioPalette.Clay,
+                                containerColor = Color.Transparent,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSearchSubmit(query) }),
+                            )
+                            if (query.isNotEmpty() && right >= 180.dp) {
+                                BarGlyphButton({ onQueryChange("") }, searchLabels.clear, size = 48.dp) {
+                                    Icon(closeIcon, null, tint = FolioPalette.Secondary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            BarGlyphButton(onSearchClose, searchLabels.close, size = 48.dp) {
+                                Icon(closeIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
+                            }
+                        } else {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(searchIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                    }
+                    // The field only exists once the new glass capsule is wide enough.
+                    LaunchedEffect(searchExpanded, right >= 100.dp, inspection, autoFocusSearch) {
+                        if (searchExpanded && right >= 100.dp && !inspection && autoFocusSearch) {
+                            withFrameNanos { }
+                            fieldFocus.requestFocus()
+                            keyboard?.show()
+                        }
+                    }
+                } else {
+                    // The detached search capsule contracts into the dock's right edge.
+                    Box(Modifier.width(right).height(height), contentAlignment = Alignment.Center) {
+                        GlassCircle(onClick = { if (!readerMode) onSearchOpen() }, modifier = Modifier.focusRequester(buttonFocus),
+                            size = minOf(height, right), label = if (readerMode) null else searchLabels.search, surface = clear.glass) {
+                            if (right >= 22.dp) Icon(searchIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
+                        }
+                    }
+                    LaunchedEffect(wasOpen, inspection) {
+                        if (wasOpen && !inspection) { withFrameNanos { }; buttonFocus.requestFocus() }
+                    }
+                }
             }
         }
     }

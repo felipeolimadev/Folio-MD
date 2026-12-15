@@ -1,0 +1,114 @@
+NOUS Design System / Backdrop	NOUS; upstream credits below	Ver licenças dos componentes	artefact-notice.txt	https://github.com/felipeolimadev/Design-System-NOUS
+Klead 1.0.2	Marco Gomiero (prof18) e colaboradores; inspiração Defuddle (kepano)	Apache-2.0	klead.txt	https://github.com/prof18/klead
+Compose MP Markdown 0.45.0	Mike Penz e colaboradores; partes de Erik Hellman (MarkdownComposer)	Apache-2.0; MIT (partes)	compose-mp.txt	https://github.com/mikepenz/multiplatform-markdown-renderer
+JetBrains Markdown 0.7.9	JetBrains e colaboradores	Apache-2.0	jetbrains-markdown.txt	https://github.com/JetBrains/markdown
+Ksoup 0.2.6	FLEEK SOFT; baseado no jsoup de Jonathan Hedley	MIT	ksoup.txt	https://github.com/fleeksoft/ksoup
+Fleeksoft IO / Charset	FLEEK SOFT e colaboradores (dependências de Ksoup)	Apache-2.0	apache-2.0.txt	https://github.com/fleeksoft
+Stately concurrency	Touchlab e colaboradores (dependência de Ksoup)	Apache-2.0	apache-2.0.txt	https://github.com/touchlab/Stately
+Coil 3.6.0	Coil contributors	Apache-2.0	coil.txt	https://github.com/coil-kt/coil
+OkHttp 4.12.0	Square / OkHttp contributors	Apache-2.0	okhttp.txt	https://github.com/square/okhttp
+Okio	Square / Okio contributors (transitiva de OkHttp e Coil)	Apache-2.0	okio.txt	https://github.com/square/okio
+Room 2.8.5	Android Open Source Project	Apache-2.0	apache-2.0.txt	https://developer.android.com/jetpack/androidx/releases/room
+WorkManager 2.11.1	Android Open Source Project	Apache-2.0	apache-2.0.txt	https://developer.android.com/jetpack/androidx/releases/work
+AndroidX Lifecycle / Credentials	Android Open Source Project; integração Credentials Play Services	Apache-2.0	apache-2.0.txt	https://github.com/androidx/androidx
+kotlinx.collections.immutable	JetBrains e colaboradores	Apache-2.0	collections.txt	https://github.com/Kotlin/kotlinx.collections.immutable
+kotlinx.serialization	JetBrains e colaboradores	Apache-2.0	serialization.txt	https://github.com/Kotlin/kotlinx.serialization
+kotlinx.atomicfu	JetBrains e colaboradores	Apache-2.0	apache-2.0.txt	https://github.com/Kotlin/kotlinx-atomicfu
+Google Identity (googleid 1.1.1)	Google LLC	Android SDK License (não OSS)	google-8598f4e111252d203df6.txt	https://developer.android.com/studio/terms
+Google Play services Auth 21.5.1	Google LLC	Android SDK License (não OSS)	google-8598f4e111252d203df6.txt	https://developer.android.com/studio/terms
+Google Drive API	Google LLC; serviço remoto	Termos do serviço, não biblioteca OSS	google-drive-service.txt	https://developers.google.com/workspace/drive/api/terms
+Artefact — código UI adaptado	Chethan616 / Artefact contributors; ArtCraft Team / PdfCraft contributors	MIT OR Apache-2.0	artefact-notice.txt	https://github.com/ArtefactApp/Artefact/tree/e6367a501728683c88e4838b10f0fcf2b1ad8afa
+Artefact — MIT	Chethan616 e colaboradores	MIT	artefact-mit.txt	https://github.com/ArtefactApp/Artefact
+Artefact — Apache	Chethan616 e colaboradores	Apache-2.0	apache-2.0.txt	https://github.com/ArtefactApp/Artefact
+AndroidLiquidGlass / Backdrop	Kyant0 e colaboradores; código adaptado	Apache-2.0	backdrop-apache.txt	https://github.com/Kyant0/AndroidLiquidGlass
+Kyant Shapes 1.0.0	Kyant0 e colaboradores	Apache-2.0	kyant-shapes.txt	https://github.com/Kyant0/Shapes
+AndroidLiquidGlassView / LiquidTracker	Donny Yang (QmDeve); técnica reimplementada	MIT	liquid-tracker.txt	https://github.com/QmDeve/AndroidLiquidGlassView
+bot-avatars	Jakub Antalik / Libraries.dev; contornos adaptados	MIT	bot-avatars.txt	https://github.com/Jakubantalik/Libraries.dev/tree/main/packages/bot-avatars
+Lucide / Feather	Lucide contributors; Cole Bemis	ISC; MIT (Feather)	lucide.txt	https://github.com/lucide-icons/lucide
+AndroidX / Jetpack Compose / Material 3	Android Open Source Project; UI, Foundation, Graphics, Activity, Core, Material Icons	Apache-2.0	apache-2.0.txt	https://github.com/androidx/androidx
+Kotlin stdlib	JetBrains e colaboradores	Apache-2.0	kotlin.txt	https://github.com/JetBrains/kotlin
+kotlinx.coroutines	JetBrains e colaboradores	Apache-2.0	coroutines.txt	https://github.com/Kotlin/kotlinx.coroutines
+Plus Jakarta Sans	The Plus Jakarta Sans Project Authors	OFL-1.1	OFL-PlusJakartaSans.txt	https://github.com/tokotype/PlusJakartaSans
+Outfit	The Outfit Project Authors	OFL-1.1	OFL-Outfit.txt	https://github.com/Outfitio/Outfit-Fonts
+Fraunces	The Fraunces Project Authors	OFL-1.1	OFL-Fraunces.txt	https://github.com/undercasetype/Fraunces
+Bricolage Grotesque	The Bricolage Grotesque Project Authors	OFL-1.1	OFL-BricolageGrotesque.txt	https://github.com/ateliertriay/bricolage
+Doto	The Doto Project Authors	OFL-1.1	OFL-Doto.txt	https://github.com/oliverlalan/Doto
+DM Serif Display (regular + italic)	Adobe / Google LLC (conforme OFL distribuída)	OFL-1.1	OFL-DMSerifDisplay.txt	https://github.com/google/fonts/tree/main/ofl/dmserifdisplay
+Android SDK Platforms	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8598f4e111252d203df6.txt	https://developers.google.com/android/guides/opensource
+AndroidX activity library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX animated vectordrawable library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX annotation experimental library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-0366083b9f13b07a2bbb.txt	https://developers.google.com/android/guides/opensource
+AndroidX annotation library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX appcompat library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX appcompat resources library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-91829f267b9311ecc8b9.txt	https://developers.google.com/android/guides/opensource
+AndroidX architecture core common library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-2f1aa69014fbe0b673f7.txt	https://developers.google.com/android/guides/opensource
+AndroidX architecture core runtime library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-2f1aa69014fbe0b673f7.txt	https://developers.google.com/android/guides/opensource
+AndroidX asynclayoutinflater library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-f01b55631ca239fda6f3.txt	https://developers.google.com/android/guides/opensource
+AndroidX biometric library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX collection library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX concurrent futures library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX coordinatorlayout library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX core ktx library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX core library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX credentials library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-4b8b44f689ed7e822a29.txt	https://developers.google.com/android/guides/opensource
+AndroidX cursoradapter library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX customview library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX documentfile library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX drawerlayout library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX emoji2 base library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-91829f267b9311ecc8b9.txt	https://developers.google.com/android/guides/opensource
+AndroidX emoji2 views_helper library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-91829f267b9311ecc8b9.txt	https://developers.google.com/android/guides/opensource
+AndroidX fragment library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX interpolator library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-91829f267b9311ecc8b9.txt	https://developers.google.com/android/guides/opensource
+AndroidX legacy coreui library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX legacy coreutils library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX legacy v4 library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX lifecycle common java8 library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-2f1aa69014fbe0b673f7.txt	https://developers.google.com/android/guides/opensource
+AndroidX lifecycle common library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-2f1aa69014fbe0b673f7.txt	https://developers.google.com/android/guides/opensource
+AndroidX lifecycle livedatacore library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-2f1aa69014fbe0b673f7.txt	https://developers.google.com/android/guides/opensource
+AndroidX lifecycle process g3 library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-2f1aa69014fbe0b673f7.txt	https://developers.google.com/android/guides/opensource
+AndroidX lifecycle runtime library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-2f1aa69014fbe0b673f7.txt	https://developers.google.com/android/guides/opensource
+AndroidX lifecycle viewmodel library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-2f1aa69014fbe0b673f7.txt	https://developers.google.com/android/guides/opensource
+AndroidX lifecycle viewmodel savedstate library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-91829f267b9311ecc8b9.txt	https://developers.google.com/android/guides/opensource
+AndroidX loader library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX localbroadcastmanager library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-91829f267b9311ecc8b9.txt	https://developers.google.com/android/guides/opensource
+AndroidX media base library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX print library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX savedstate library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-d01ce9a0672de1a11975.txt	https://developers.google.com/android/guides/opensource
+AndroidX startup runtime library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-91829f267b9311ecc8b9.txt	https://developers.google.com/android/guides/opensource
+AndroidX swiperefreshlayout library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX tracing library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-2f1aa69014fbe0b673f7.txt	https://developers.google.com/android/guides/opensource
+AndroidX v7 library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX vectordrawable base library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+AndroidX versionedparcelable library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-3c5edbd56525e321a53e.txt	https://developers.google.com/android/guides/opensource
+AndroidX viewpager library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
+Animal Sniffer	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-32d66e2183bf8e7435b7.txt	https://developers.google.com/android/guides/opensource
+Checker Framework Annotations	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-0a0d953557de1c47817d.txt	https://developers.google.com/android/guides/opensource
+Error Prone	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-c71d239df91726fc519c.txt	https://developers.google.com/android/guides/opensource
+Guava JDK5	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-cfc7749b96f63bd31c3c.txt	https://developers.google.com/android/guides/opensource
+Guava JDK7	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-01b4bb058a35cf06dde9.txt	https://developers.google.com/android/guides/opensource
+J2ObjC	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-22418fba3d2030cc2269.txt	https://developers.google.com/android/guides/opensource
+JSR 305	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-fb9bdee1ef51ee85a17d.txt	https://developers.google.com/android/guides/opensource
+JSpecify	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-cfc7749b96f63bd31c3c.txt	https://developers.google.com/android/guides/opensource
+JsInterop Annotations	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-b3e17cd48de9bfefe076.txt	https://developers.google.com/android/guides/opensource
+Kotlin	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-c15ad8d2096909c1116f.txt	https://developers.google.com/android/guides/opensource
+Kotlin coroutines	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-c71d239df91726fc519c.txt	https://developers.google.com/android/guides/opensource
+java_annotations	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-fa0c4e18606d2893cb6c.txt	https://developers.google.com/android/guides/opensource
+kotlinx_atomicfu	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-43070e2d4e532684de52.txt	https://developers.google.com/android/guides/opensource
+Dagger	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-cfc7749b96f63bd31c3c.txt	https://developers.google.com/android/guides/opensource
+Google Auto	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-cfc7749b96f63bd31c3c.txt	https://developers.google.com/android/guides/opensource
+HighwayHash	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-8c6db340475136df3c12.txt	https://developers.google.com/android/guides/opensource
+JSR 250	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-cfc7749b96f63bd31c3c.txt	https://developers.google.com/android/guides/opensource
+JSR 330	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-9cf3b8a82221b4a6382c.txt	https://developers.google.com/android/guides/opensource
+Jakarta Inject	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-58d1e17ffe5109a7ae29.txt	https://developers.google.com/android/guides/opensource
+Kotlin	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-986c0aa4841023c4c1fe.txt	https://developers.google.com/android/guides/opensource
+Protocol Buffers	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-31c7505c31a1ea8557a5.txt	https://developers.google.com/android/guides/opensource
+Protocol Buffers for Go v2	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-4835612df0098ca95f8e.txt	https://developers.google.com/android/guides/opensource
+Protocol Buffers for Java	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-6e5e117324afd944dcf6.txt	https://developers.google.com/android/guides/opensource
+SafeParcelable library	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-cfc7749b96f63bd31c3c.txt	https://developers.google.com/android/guides/opensource
+apksig	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-38751245389e1e23f73e.txt	https://developers.google.com/android/guides/opensource
+checker_framework_util	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-edad15df7d01516356d8.txt	https://developers.google.com/android/guides/opensource
+chrome_sync	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-3dbd2c90050b652d6365.txt	https://developers.google.com/android/guides/opensource
+gsfclient	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-cfc7749b96f63bd31c3c.txt	https://developers.google.com/android/guides/opensource
+kotlin	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-6e5e117324afd944dcf6.txt	https://developers.google.com/android/guides/opensource
+kotlinx_serialization	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-c5accbbd8546e94c34ae.txt	https://developers.google.com/android/guides/opensource
+mobiledatadownload	Aviso incluído em play-services-auth 21.5.1	Ver texto original do SDK	google-58d1e17ffe5109a7ae29.txt	https://developers.google.com/android/guides/opensource

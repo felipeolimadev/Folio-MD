@@ -12,7 +12,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -21,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.channels.awaitClose
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -42,12 +42,18 @@ class ArticleRepository(
     private val fetcher: HtmlFetcher = HttpHtmlFetcher(),
     private val database: ArticleDatabase = ArticleDatabase.get(context.applicationContext),
     private val syncPreferences: android.content.SharedPreferences = context.applicationContext.getSharedPreferences("account_sync", Context.MODE_PRIVATE),
+    private val starterPreferences: android.content.SharedPreferences = context.applicationContext.getSharedPreferences("starter_articles", Context.MODE_PRIVATE),
+    private val onArticleCaptured: (SavedArticle) -> Unit = {},
 ) {
     private val snapshotStore = HtmlSnapshotStore(File(context.applicationContext.filesDir, "capture-snapshots"))
     private val previewStore = ArticlePreviewStore(File(context.applicationContext.filesDir, "article-previews"))
     private val syncMediaStore = SyncMediaStore(context.applicationContext)
     private val syncDao = database.syncDao()
+    private val annotationDao = database.annotationDao()
+    private val legacyNotes = context.applicationContext.getSharedPreferences("folio_reader_notes", Context.MODE_PRIVATE)
+    private val migratedNotes = context.applicationContext.getSharedPreferences("folio_reader_notes_migrated", Context.MODE_PRIVATE)
     private val captureMutex = Mutex()
+    private val starterMutex = Mutex()
 
     fun currentSyncAccount(): String? = syncPreferences.getString("active_account", null)
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -71,10 +77,13 @@ class ArticleRepository(
             syncPreferences.edit().putString("active_account", accountId).commit()
             dao.allArticles().forEach { article ->
                 val states = syncDao.states(accountId, article.id).associateBy { it.field }
-                val fields = articleSyncFields(article).filterKeys { it !in states }
+                val annotationFields = annotationDao.all(article.id).associate { ANNOTATION_PREFIX + it.id to it.syncValue() }
+                val fields = (articleSyncFields(article) + annotationFields).filterKeys { it !in states }
                 if (fields.isNotEmpty()) enqueueSync(accountId, article.id, fields)
             }
         }
+        // Migrate legacy notes after binding the new account, never to a previous account.
+        dao.allArticles().forEach { migrateLegacyNotes(it.id) }
     }
 
     suspend fun disconnectSync(accountId: String) = withContext(Dispatchers.IO) {
@@ -140,6 +149,9 @@ class ArticleRepository(
                     // Metadata can arrive before the original save operation. Wait for its timestamp.
                     if (hasIdentity && (existing != null || accumulated["createdAt"]?.toLongOrNull() != null)) {
                         applyArticleFields(existing, change.articleId, accumulated)
+                        accumulated.forEach { (field, raw) ->
+                            decodeAnnotation(change.articleId, field, raw)?.let { annotationDao.put(it) }
+                        }
                     }
                 }
             }
@@ -166,16 +178,29 @@ class ArticleRepository(
         entities.map(ArticleEntity::toSavedArticle)
     }
 
+    /** Import each initial article once per installation, even with Google sign-in configured.
+     * Mark only successful captures (including an already saved or redirected URL).
+     * Failed URLs remain eligible on the next launch; deleted samples are not resurrected.
+     */
     suspend fun seedArticles(urls: List<String>) = withContext(Dispatchers.IO) {
-        val configuredUrls = urls.distinct()
-        val existingUrls = dao.observeArticles().first().mapNotNull { it.url }.toSet()
-        configuredUrls.filterNot { it in existingUrls }.forEach { url ->
-            try {
-                captureLink(url)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (exception: Exception) {
-                // Continue loading the remaining starter articles when one source is unavailable.
+        starterMutex.withLock {
+            val imported = starterPreferences.getStringSet("imported_urls", emptySet()).orEmpty().toMutableSet()
+            for (url in urls.distinct()) {
+                currentCoroutineContext().ensureActive()
+                if (url in imported) continue
+                try {
+                    captureLink(url)
+                    imported.add(url)
+                    // Persist after each success so interrupted launches resume where they stopped.
+                    check(starterPreferences.edit().putStringSet("imported_urls", imported.toSet()).commit()) {
+                        "Não foi possível persistir o progresso dos artigos iniciais."
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (exception: Exception) {
+                    // A failed source must not block the other articles.
+                    android.util.Log.w("FolioStarter", "Falha ao importar artigo inicial; será tentado novamente.", exception)
+                }
             }
         }
     }
@@ -210,6 +235,7 @@ class ArticleRepository(
             dao.upsertArticle(article)
             currentSyncAccount()?.let { account -> enqueueSync(account, id, articleSyncFields(article)) }
         }
+        notifyCaptured(article)
         return id
     }
 
@@ -270,7 +296,7 @@ class ArticleRepository(
                 failures.forEach { (processor, message) -> persistFailure(id, processor, message) }
                 currentSyncAccount()?.let { account -> enqueueSync(account, id, articleSyncFields(article)) }
                 id
-            }
+            }.also { if (it == id) notifyCaptured(article) }
         } finally {
             // Cancellation can arrive after a successful COMMIT. Never remove a snapshot
             // referenced by a committed row; an uncertain DB read leaves an orphan for GC.
@@ -280,6 +306,11 @@ class ArticleRepository(
                 }
             }
         }
+    }
+
+    private fun notifyCaptured(article: ArticleEntity) {
+        try { onArticleCaptured(article.toSavedArticle()) }
+        catch (_: Exception) { /* optional prewarming cannot invalidate a committed capture */ }
     }
 
     suspend fun reprocess(articleId: String, processorId: ProcessorId) = withContext(Dispatchers.IO) {
@@ -352,9 +383,9 @@ class ArticleRepository(
     }
 
     suspend fun setReadingProgress(articleId: String, fraction: Float, openedAt: Long? = null) {
-        val value = fraction.coerceIn(0f, 1f)
         database.withTransaction {
-            val before = dao.getArticle(articleId)
+            val before = dao.getArticle(articleId) ?: return@withTransaction
+            val value = com.felipeserver.nous_readitlater.maximumReadProgress(before.readProgress, fraction)
             dao.setReadingProgress(articleId, value, openedAt)
             currentSyncAccount()?.let { account ->
                 val fields = buildMap {
@@ -364,6 +395,72 @@ class ArticleRepository(
                 if (fields.isNotEmpty()) enqueueSync(account, articleId, fields)
             }
         }
+    }
+
+    fun observeAnnotations(articleId: String): Flow<List<ReaderAnnotationEntity>> = annotationDao.observe(articleId)
+    fun observeAllAnnotations(): Flow<List<ReaderAnnotationEntity>> = annotationDao.observeAll()
+
+    suspend fun saveAnnotation(articleId: String, quote: String, note: String, block: Int?, id: String? = null) {
+        require(quote.isNotBlank() || note.isNotBlank())
+        require(quote.length <= 12000 && note.length <= 12000)
+        database.withTransaction {
+            checkNotNull(dao.getArticle(articleId))
+            val key = id ?: UUID.randomUUID().toString()
+            val previous = annotationDao.get(articleId, key)
+            val annotation = ReaderAnnotationEntity(articleId, key, quote.trim(), note.trim(),
+                block?.takeIf { it > 0 }, previous?.createdAt ?: System.currentTimeMillis())
+            annotationDao.put(annotation)
+            currentSyncAccount()?.let { enqueueSync(it, articleId, mapOf(ANNOTATION_PREFIX + key to annotation.syncValue())) }
+        }
+    }
+
+    suspend fun deleteAnnotation(articleId: String, id: String) {
+        database.withTransaction {
+            val old = annotationDao.get(articleId, id) ?: return@withTransaction
+            annotationDao.put(old.copy(deleted = true, quote = "", note = "", block = null))
+            currentSyncAccount()?.let { enqueueSync(it, articleId, mapOf(ANNOTATION_PREFIX + id to null)) }
+        }
+    }
+
+    /** Remove only highlight records, atomically, preserving notes and Drive tombstones. */
+    suspend fun deleteHighlights(articleId: String, ids: List<String>) {
+        database.withTransaction {
+            val changes = mutableMapOf<String, String?>()
+            for (id in ids.distinct()) {
+                val old = annotationDao.get(articleId, id) ?: continue
+                if (old.deleted || old.note.isNotBlank()) continue
+                annotationDao.put(old.copy(deleted = true, quote = "", note = "", block = null))
+                changes[ANNOTATION_PREFIX + id] = null
+            }
+            if (changes.isNotEmpty()) currentSyncAccount()?.let { enqueueSync(it, articleId, changes) }
+        }
+    }
+
+    /** One-time migration from the old local notes, with deterministic IDs so retries are safe.
+     * Keep the old preferences intact; mark only after the Room transaction commits.
+     */
+    suspend fun migrateLegacyNotes(articleId: String) = withContext(Dispatchers.IO) {
+        if (migratedNotes.getBoolean(articleId, false)) return@withContext
+        val raw = legacyNotes.getString(articleId, null)
+        if (raw != null) {
+            val values = runCatching { JSONArray(raw) }.getOrNull() ?: return@withContext
+            database.withTransaction {
+                if (dao.getArticle(articleId) == null) return@withTransaction
+                val changes = linkedMapOf<String, String?>()
+                for (index in 0 until values.length()) {
+                    val note = values.getString(index).take(12000)
+                    if (note.isBlank()) continue
+                    val id = UUID.nameUUIDFromBytes("$articleId:legacy:$index".toByteArray(Charsets.UTF_8)).toString()
+                    if (annotationDao.get(articleId, id) == null) {
+                        val annotation = ReaderAnnotationEntity(articleId, id, "", note, null, System.currentTimeMillis())
+                        annotationDao.put(annotation)
+                        changes[ANNOTATION_PREFIX + id] = annotation.syncValue()
+                    }
+                }
+                currentSyncAccount()?.let { enqueueSync(it, articleId, changes) }
+            }
+        }
+        migratedNotes.edit().putBoolean(articleId, true).apply()
     }
 
     private suspend fun enqueueSync(accountId: String, articleId: String, fields: Map<String, String?>) {
@@ -414,7 +511,7 @@ class ArticleRepository(
             primaryProcessor = text("primaryProcessor", old.primaryProcessor),
             createdAt = number("createdAt", old.createdAt) ?: old.createdAt,
             archivedAt = number("archivedAt", old.archivedAt), isRead = flag("isRead", old.isRead),
-            readProgress = (fields["readProgress"]?.toFloatOrNull() ?: old.readProgress).coerceIn(0f, 1f),
+            readProgress = com.felipeserver.nous_readitlater.maximumReadProgress(old.readProgress, fields["readProgress"]?.toFloatOrNull() ?: old.readProgress),
             lastOpenedAt = number("lastOpenedAt", old.lastOpenedAt),
         ))
     }

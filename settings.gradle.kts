@@ -11,16 +11,14 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-}
+// CI provisions the required JDK explicitly; no remote toolchain resolver needed.
 // Fail closed before any dependency resolution; no stale cache or local shared library.
 val syncPython = providers.environmentVariable("NOUS_PYTHON").orElse(
     if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) "python" else "python3"
 )
 val verification = providers.exec {
     workingDir(rootDir)
-    commandLine(syncPython.get(), "tools/sync_design_system.py", "--verify-pinned")
+    commandLine(syncPython.get(), "tools/verify_artefact_package.py", "--verify-pinned")
     isIgnoreExitValue = true
 }
 check(verification.result.get().exitValue == 0) {
@@ -43,7 +41,7 @@ dependencyResolutionManagement {
                     }
                 }
             }
-            filter { includeGroup("com.felipeserver.nous") }
+            filter { includeGroup("com.nous") }
         }
     }
 }

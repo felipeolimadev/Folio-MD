@@ -3,17 +3,18 @@ package com.felipeserver.nous_readitlater
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.mikepenz.markdown.compose.MarkdownElement
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,28 +25,43 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.m3.Markdown
-import com.mikepenz.markdown.model.rememberMarkdownState
+import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.m3.markdownColor
+import com.mikepenz.markdown.model.markdownPadding
+import com.mikepenz.markdown.model.markdownDimens
+import com.mikepenz.markdown.model.markdownAnimations
+import com.mikepenz.markdown.model.ImageData
+import com.mikepenz.markdown.model.ImageTransformer
+import com.mikepenz.markdown.model.State
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.rememberSelectionState
+import androidx.compose.foundation.text.selection.SelectionState
+import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
+import androidx.compose.foundation.text.contextmenu.builder.item
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontFamily
+import com.nous.designsystem.ui.theme.FrauncesText
+import com.nous.designsystem.ui.theme.FrauncesDisplay
+import com.nous.designsystem.ui.theme.Outfit
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.swmansion.enriched.markdown.compose.EnrichedMarkdownText
-import com.swmansion.enriched.markdown.compose.material3.rememberMaterialMarkdownStyle
-import com.felipeserver.nous_readitlater.sync.SyncMediaStore
 
 internal enum class MarkdownRenderer(val storedValue: String, val label: String) {
-    ENRICHED("enriched", "Enriched"),
     MIKEPENZ("mikepenz", "Compose MP");
 
     companion object {
         fun fromStoredValue(value: String): MarkdownRenderer =
-            entries.firstOrNull { it.storedValue == value } ?: ENRICHED
+            entries.firstOrNull { it.storedValue == value } ?: MIKEPENZ
     }
 }
 
@@ -184,131 +200,65 @@ internal fun MarkdownArticle(
     fontSizeSp: Int = 17,
     lineSpacing: ReaderLineSpacing = ReaderLineSpacing.Comfortable,
     articleId: String? = null,
+    document: ReaderDocument? = null,
+    managedDocument: Boolean = false,
+    lazyListState: LazyListState? = null,
+    focusItem: Int? = null,
+    savedHighlightFragments: Map<Int, List<String>> = emptyMap(),
+    header: @Composable () -> Unit = {},
+    onQuoteSelected: ((String) -> Unit)? = null,
+    selectionState: SelectionState? = null,
+    onHighlightSelected: ((String) -> Unit)? = null,
+    onSpeakSelected: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val renderMarkdown = remember(articleId, markdown) {
-        articleId?.let { SyncMediaStore(context).resolveMarkdown(it, markdown) } ?: markdown
-    }
+    val loadedDocument = if (managedDocument) document else rememberReaderDocument(markdown, articleId)
+    val parsed = loadedDocument?.state ?: remember { State.Loading() }
     val colorScheme = MaterialTheme.colorScheme
     val codeSurface = colorScheme.surfaceVariant
-    val activeFontFamily = if (useSerif) FontFamily.Serif else FontFamily.SansSerif
+    val activeFontFamily = if (useSerif) FrauncesText else Outfit
+    val headingFontFamily = if (useSerif) FrauncesDisplay else Outfit
     val clampedFontSize = fontSizeSp.coerceIn(14, 22)
     val computedLineHeight = (clampedFontSize * lineSpacing.multiplier).sp
-    val bodyTypography = MaterialTheme.typography.bodyLarge.copy(
+    val typography = MaterialTheme.typography
+    val bodyTypography = remember(typography.bodyLarge, activeFontFamily, clampedFontSize, computedLineHeight, colorScheme.onSurface) { typography.bodyLarge.copy(
         fontFamily = activeFontFamily,
+        fontWeight = FontWeight.Normal,
         fontSize = clampedFontSize.sp,
         lineHeight = computedLineHeight,
         color = colorScheme.onSurface,
-    )
-    val headingOneTypography = MaterialTheme.typography.headlineLarge.copy(
-        fontFamily = activeFontFamily,
+    ) }
+    val headingOneTypography = remember(typography.headlineLarge, headingFontFamily, clampedFontSize, colorScheme.onSurface) { typography.headlineLarge.copy(
+        fontFamily = headingFontFamily,
         fontSize = (clampedFontSize + 9).sp,
         lineHeight = ((clampedFontSize + 9) * 1.28f).sp,
         fontWeight = FontWeight.SemiBold,
         color = colorScheme.onSurface,
-    )
-    val headingTwoTypography = MaterialTheme.typography.titleLarge.copy(
-        fontFamily = activeFontFamily,
+    ) }
+    val headingTwoTypography = remember(typography.titleLarge, headingFontFamily, clampedFontSize, colorScheme.onSurface) { typography.titleLarge.copy(
+        fontFamily = headingFontFamily,
         fontSize = (clampedFontSize + 5).sp,
         lineHeight = ((clampedFontSize + 5) * 1.32f).sp,
         fontWeight = FontWeight.SemiBold,
         color = colorScheme.onSurface,
-    )
-    val headingThreeTypography = MaterialTheme.typography.titleMedium.copy(
-        fontFamily = activeFontFamily,
+    ) }
+    val headingThreeTypography = remember(typography.titleMedium, headingFontFamily, clampedFontSize, colorScheme.onSurface) { typography.titleMedium.copy(
+        fontFamily = headingFontFamily,
         fontSize = (clampedFontSize + 2).sp,
         lineHeight = ((clampedFontSize + 2) * 1.36f).sp,
         fontWeight = FontWeight.SemiBold,
         color = colorScheme.onSurface,
-    )
-    val headingFourTypography = MaterialTheme.typography.titleSmall.copy(
-        fontFamily = activeFontFamily,
+    ) }
+    val headingFourTypography = remember(typography.titleSmall, headingFontFamily, clampedFontSize, colorScheme.onSurface) { typography.titleSmall.copy(
+        fontFamily = headingFontFamily,
         fontSize = (clampedFontSize + 1).sp,
         lineHeight = ((clampedFontSize + 1) * 1.36f).sp,
         color = colorScheme.onSurface,
-    )
-    val headingFiveTypography = bodyTypography.copy(fontWeight = FontWeight.SemiBold)
-    val headingSixTypography = bodyTypography.copy(fontWeight = FontWeight.Medium)
+    ) }
+    val headingFiveTypography = remember(bodyTypography) { bodyTypography.copy(fontWeight = FontWeight.SemiBold) }
+    val headingSixTypography = remember(bodyTypography) { bodyTypography.copy(fontWeight = FontWeight.Medium) }
 
-    val materialMarkdownBase = rememberMaterialMarkdownStyle(colorScheme)
-    val markdownStyle = materialMarkdownBase.merge {
-        paragraph {
-            fontSize = bodyTypography.fontSize
-            fontFamily = bodyTypography.fontFamily
-            fontWeight = bodyTypography.fontWeight
-            lineHeight = bodyTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        h1 {
-            fontSize = headingOneTypography.fontSize
-            fontFamily = headingOneTypography.fontFamily
-            fontWeight = headingOneTypography.fontWeight
-            lineHeight = headingOneTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        h2 {
-            fontSize = headingTwoTypography.fontSize
-            fontFamily = headingTwoTypography.fontFamily
-            fontWeight = headingTwoTypography.fontWeight
-            lineHeight = headingTwoTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        h3 {
-            fontSize = headingThreeTypography.fontSize
-            fontFamily = headingThreeTypography.fontFamily
-            fontWeight = headingThreeTypography.fontWeight
-            lineHeight = headingThreeTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        h4 {
-            fontSize = headingFourTypography.fontSize
-            fontFamily = headingFourTypography.fontFamily
-            fontWeight = headingFourTypography.fontWeight
-            lineHeight = headingFourTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        h5 {
-            fontSize = headingFiveTypography.fontSize
-            fontFamily = headingFiveTypography.fontFamily
-            fontWeight = headingFiveTypography.fontWeight
-            lineHeight = headingFiveTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        h6 {
-            fontSize = headingSixTypography.fontSize
-            fontFamily = headingSixTypography.fontFamily
-            fontWeight = headingSixTypography.fontWeight
-            lineHeight = headingSixTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        list {
-            fontSize = bodyTypography.fontSize
-            fontFamily = bodyTypography.fontFamily
-            fontWeight = bodyTypography.fontWeight
-            lineHeight = bodyTypography.lineHeight
-            color = colorScheme.onSurface
-            bulletColor = colorScheme.primary
-            markerColor = colorScheme.primary
-        }
-        blockquote {
-            fontSize = bodyTypography.fontSize
-            fontFamily = bodyTypography.fontFamily
-            lineHeight = bodyTypography.lineHeight
-            color = colorScheme.onSurfaceVariant
-            borderColor = colorScheme.primary
-            backgroundColor = colorScheme.surfaceVariant
-        }
-        code {
-            fontFamily = FontFamily.Monospace
-            color = colorScheme.onSurface
-            backgroundColor = codeSurface
-            borderColor = colorScheme.outline
-        }
-        image {
-            cornerRadius = 16.dp
-        }
-    }
-    val safeUriHandler = SafeArticleUriHandler { rawUrl ->
+    val safeUriHandler = remember(context) { SafeArticleUriHandler { rawUrl ->
         val uri = Uri.parse(rawUrl)
         if ((uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) && !uri.host.isNullOrBlank()) {
             try {
@@ -319,82 +269,137 @@ internal fun MarkdownArticle(
         }
     }
 
-    val isInspection = LocalInspectionMode.current
-
+    }
     CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
-        if (isInspection) {
-            val previewTag = if (renderer == MarkdownRenderer.ENRICHED) "markdown-renderer-enriched" else "markdown-renderer-mikepenz"
-            val blocks = renderMarkdown.replace("\r\n", "\n")
-                .split(Regex("\n\\s*\n"))
-                .map(String::trim)
-                .filter(String::isNotBlank)
-            Column(
-                modifier = modifier.testTag(previewTag),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                blocks.forEach { block ->
-                    when {
-                        block.startsWith("# ") -> Text(
-                            text = block.removePrefix("# ").trim(),
-                            style = headingOneTypography,
-                        )
-                        block.startsWith("## ") -> Text(
-                            text = block.removePrefix("## ").trim(),
-                            style = headingTwoTypography,
-                        )
-                        block.startsWith(">") -> Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colorScheme.surfaceVariant)
-                                .border(1.dp, colorScheme.outline, RoundedCornerShape(12.dp))
-                                .padding(14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Box(Modifier.width(3.dp).height(42.dp).clip(CircleShape).background(colorScheme.primary))
-                            Text(
-                                text = block.lines().joinToString(" ") { it.trimStart('>', ' ') },
-                                style = bodyTypography.copy(color = colorScheme.onSurfaceVariant),
-                            )
-                        }
-                        else -> Text(
-                            text = block.replace(Regex("\\[([^\\]]+)]\\([^)]*\\)"), "$1"),
-                            style = bodyTypography,
-                        )
+        val selection = selectionState ?: rememberSelectionState()
+        val menuModifier = Modifier.appendTextContextMenuComponents {
+            fun selectedQuote() = selection.selectedTexts.joinToString("\n") { it.text }.trim()
+            if (selection.selectedTexts.any { it.text.isNotBlank() }) {
+                onQuoteSelected?.let { action ->
+                    item(key = SaveReaderQuoteMenuKey, label = "Salvar como nota") {
+                        val quote = selectedQuote()
+                        if (quote.isNotBlank()) { close(); selection.clear(); action(quote) }
                     }
                 }
-            }
-        } else {
-            when (renderer) {
-                MarkdownRenderer.ENRICHED -> EnrichedMarkdownText(
-                    markdown = renderMarkdown,
-                    style = markdownStyle,
-                    modifier = modifier.testTag("markdown-renderer-enriched"),
-                    onLinkClick = { rawUrl -> safeUriHandler.openUri(rawUrl) },
-                )
-                MarkdownRenderer.MIKEPENZ -> {
-                    val mikepenzTypography = MaterialTheme.typography.copy(
-                        bodyLarge = bodyTypography,
-                        bodyMedium = bodyTypography,
-                        headlineLarge = headingOneTypography,
-                        headlineMedium = headingTwoTypography,
-                        titleLarge = headingTwoTypography,
-                        titleMedium = headingThreeTypography,
-                        titleSmall = headingFourTypography,
-                    )
-                    MaterialTheme(
-                        colorScheme = colorScheme,
-                        typography = mikepenzTypography,
-                    ) {
-                        Markdown(
-                            markdownState = rememberMarkdownState(renderMarkdown, retainState = true),
-                            modifier = modifier.testTag("markdown-renderer-mikepenz"),
-                            imageTransformer = Coil3ImageTransformerImpl,
-                        )
+                onHighlightSelected?.let { action ->
+                    item(key = HighlightReaderQuoteMenuKey, label = "Salvar destaque") {
+                        val quote = selectedQuote()
+                        if (quote.isNotBlank()) { close(); selection.clear(); action(quote) }
+                    }
+                }
+                onSpeakSelected?.let { action ->
+                    item(key = SpeakReaderQuoteMenuKey, label = "Ouvir trecho") {
+                        val quote = selectedQuote()
+                        if (quote.isNotBlank()) { close(); selection.clear(); action(quote) }
                     }
                 }
             }
         }
+        val articleContent: @Composable () -> Unit = {
+            SelectionContainer(state = selection, modifier = if (selectionState == null) menuModifier else modifier) {
+                Markdown(
+                    state = parsed,
+                    typography = markdownTypography(
+                        h1 = headingOneTypography,
+                        h2 = headingTwoTypography,
+                        h3 = headingThreeTypography,
+                        h4 = headingFourTypography,
+                        h5 = headingFiveTypography,
+                        h6 = headingSixTypography,
+                        text = bodyTypography,
+                        paragraph = bodyTypography,
+                        ordered = bodyTypography,
+                        bullet = bodyTypography,
+                        list = bodyTypography,
+                        table = bodyTypography,
+                        quote = bodyTypography.copy(fontStyle = FontStyle.Italic, color = colorScheme.onSurfaceVariant),
+                        code = bodyTypography.copy(fontFamily = FontFamily.Monospace, fontSize = (clampedFontSize - 2).sp),
+                        textLink = TextLinkStyles(style = SpanStyle(color = colorScheme.primary, textDecoration = TextDecoration.Underline)),
+                    ),
+                    colors = markdownColor(
+                        text = colorScheme.onSurface,
+                        codeBackground = codeSurface,
+                        inlineCodeBackground = codeSurface,
+                        dividerColor = colorScheme.outlineVariant,
+                        tableBackground = colorScheme.surfaceVariant,
+                    ),
+                    padding = markdownPadding(
+                        block = 8.dp,
+                        listIndent = 16.dp,
+                        codeBlock = PaddingValues(12.dp),
+                        blockQuote = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    ),
+                    dimens = markdownDimens(
+                        dividerThickness = 1.dp,
+                        blockQuoteThickness = 3.dp,
+                        tableCellPadding = 10.dp,
+                        tableCornerSize = 8.dp,
+                        codeBackgroundCornerSize = 8.dp,
+                    ),
+                    animations = markdownAnimations(animateTextSize = { this }),
+                    modifier = (if (lazyListState != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                        .testTag("markdown-renderer-mikepenz"),
+                    imageTransformer = FolioArticleImageTransformer,
+                    success = { state, components, contentModifier ->
+                        if (lazyListState == null) {
+                            Column(contentModifier) {
+                                state.node.children.forEachIndexed { index, node ->
+                                    FolioHighlightBlock(index + 1, savedHighlightFragments[index + 1].orEmpty()) {
+                                        MarkdownElement(node, components, state.content)
+                                    }
+                                }
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = contentModifier,
+                                state = lazyListState,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                item(key = "reader-header", contentType = "header") { header() }
+                                itemsIndexed(
+                                    items = state.node.children,
+                                    key = { index, node -> "body:$index:${node.startOffset}" },
+                                    contentType = { _, node -> node.type },
+                                ) { index, node ->
+                                    val highlighted = focusItem == index + 1
+                                    Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 24.dp)
+                                        .then(if (highlighted) Modifier.background(colorScheme.primary.copy(alpha = .20f), RoundedCornerShape(8.dp)) else Modifier)) {
+                                        FolioHighlightBlock(index + 1, savedHighlightFragments[index + 1].orEmpty()) {
+                                            MarkdownElement(node, components, state.content)
+                                        }
+                                    }
+                                }
+                                item(key = "reader-bottom", contentType = "reserve") { Spacer(Modifier.height(108.dp)) }
+                            }
+                        }
+                    },
+                    loading = { loadingModifier ->
+                        Column(loadingModifier) {
+                            if (lazyListState != null) header()
+                            Text("Preparando artigo…", modifier = Modifier.padding(24.dp), style = bodyTypography)
+                        }
+                    },
+                    error = { errorModifier ->
+                        Column(errorModifier) {
+                            if (lazyListState != null) header()
+                            Text("Não foi possível interpretar este artigo.", modifier = Modifier.padding(24.dp), style = bodyTypography)
+                        }
+                    },
+                )
+            }
+        }
+        if (selectionState == null) {
+            FolioTextContextMenuHost(modifier = modifier, onDismiss = { selection.clear() }, content = articleContent)
+        } else {
+            FolioDockSelectionHost(selection, content = articleContent)
+        }
+    }
+}
+
+private object FolioArticleImageTransformer : ImageTransformer by Coil3ImageTransformerImpl {
+    @Composable
+    override fun transform(link: String): ImageData = Coil3ImageTransformerImpl.transform(link).let {
+        it.copy(modifier = it.modifier.clip(RoundedCornerShape(8.dp)))
     }
 }
 

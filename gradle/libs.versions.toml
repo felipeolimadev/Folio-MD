@@ -11,18 +11,20 @@ composeBom = "2026.09.00"
 composeMaterial3 = "1.5.0"
 room = "2.8.5"
 klead = "1.0.2"
-readability4k = "0.3.2"
-xberg = "3.10.6"
 ksp = "2.3.6"
-enrichedMarkdown = "0.3.0"
 multiplatformMarkdown = "0.45.0"
 coil = "3.6.0"
 credentials = "1.5.0"
 googleid = "1.1.1"
 playServicesAuth = "21.5.1"
 work = "2.11.1"
+robolectric = "4.18.1"
+roborazzi = "1.82.0"
 
 [libraries]
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+roborazzi-core = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
@@ -43,9 +45,6 @@ room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 klead = { group = "com.prof18", name = "klead", version.ref = "klead" }
-readability4k = { group = "com.github.Sermilion.readability4k", name = "readability4k", version.ref = "readability4k" }
-xberg-html-to-markdown = { group = "io.xberg", name = "html-to-markdown-android", version.ref = "xberg" }
-enriched-markdown-compose = { group = "com.swmansion.enriched.markdown", name = "compose", version.ref = "enrichedMarkdown" }
 multiplatform-markdown-android = { group = "com.mikepenz", name = "multiplatform-markdown-renderer-android", version.ref = "multiplatformMarkdown" }
 multiplatform-markdown-m3 = { group = "com.mikepenz", name = "multiplatform-markdown-renderer-m3", version.ref = "multiplatformMarkdown" }
 multiplatform-markdown-coil3 = { group = "com.mikepenz", name = "multiplatform-markdown-renderer-coil3", version.ref = "multiplatformMarkdown" }
@@ -58,6 +57,7 @@ play-services-auth = { group = "com.google.android.gms", name = "play-services-a
 work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 
 [plugins]
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

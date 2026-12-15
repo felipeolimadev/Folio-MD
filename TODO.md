@@ -1,52 +1,58 @@
-# Folio — product roadmap
+# Folio — roadmap de produto
 
-Status: active development. The roadmap replaces the outdated backend-first proposals in Reference/ as the current implementation plan; those files remain historical. Do not mark work done until the relevant tests and device checks pass. Google sign-in is deferred by the owner; local-first work continues without requiring an account.
+**Branch única de desenvolvimento: main.**
 
-## P0 — Folio Core: reliability and offline reading
+**Visão:** biblioteca pessoal de conhecimento, local-first, editorial e imersiva. Capturar → Organizar → Ler → Aprender → Redescobrir. Ideias aprovadas por Felipe em 15/12/2026; aprovação do roadmap não equivale a implementação ou validação física. Este documento é o backlog ativo; Reference/ permanece histórico. Preservar dados, assinatura e NOUS Design System remoto.
 
-- [ ] P0.1 Reliable article capture
-  - [x] Capture URLs and shared text through Android share and manual input; two extraction engines.
-  - [x] Implement bounded retry for transient HTTP/network failures, propagate coroutine cancellation, reject empty extraction, and commit article, processor results and sync outbox atomically. Avoid exact local URL duplicates, including resolved redirect targets. Implementation only; validation below remains open.
-  - [ ] Run regression tests for retry policy, successful fallback, empty output, concurrent duplicate captures and cancellation on device.
-  - [ ] Persist a capture queue before network I/O; resume after process death/reboot, support offline submission and per-item retry/cancel/status.
-  - [ ] Add bounded rendered-page fallback for JavaScript-dependent websites; test dynamic pages, tables, code, redirects and malformed HTML. Do not bypass authentication or paywalls.
-- [ ] P0.2 Complete offline assets
-  - [ ] Discover/download article images at capture time with bounded size, concurrency and timeout; persistent app-private storage, integrity checks, deduplication, URL-to-local mapping and safe cleanup.
-  - [ ] Retry missing assets, expose completeness status, sync newly acquired assets, add storage usage and user controls.
-  - [ ] Verify airplane-mode reading, including images, after app restart and cache eviction.
-- [ ] P0.3 Data reliability and quality
-  - [ ] Test duplicate links, interrupted writes, failed extraction, process death, migrations, large libraries and concurrent changes.
-  - [ ] Add storage and snapshot recovery/cleanup, migration tests, instrumentation and performance evidence.
-- [ ] P0.4 Sync V2 real-world validation (blocked/deferred until Google OAuth is resolved)
-  - [ ] Two-device round trip, restore, conflicts, tombstones, interrupted uploads/downloads, media restoration, account isolation and measured latency/memory.
-- [ ] P0.5 Google OAuth (deferred by owner; capture actual provider error and verify Android/Web client configuration).
+## P0 — Folio Core
+- [x] Captura Android de links/texto e entrada manual; Klead como extrator atual; Markdown persistido, snapshots HTML, retry limitado, transação atômica e deduplicação exata local.
+- [ ] P0.1 Share Capture Sheet: superfície flutuante compacta, estados recebendo/processando/salvo/erro; metadados reais quando disponíveis; morph de confirmação para cápsula; Abrir agora, Ver biblioteca, Fechar; retry seguro. Sem inventar progresso, miniaturas ou disponibilidade integral offline. Implementação inicial b89f1ff; CI e APK 126.1 aprovados/publicados na antiga branch; validação física no app de origem pendente.
+- [ ] P0.2 Fila durável: captura offline, persistência antes de I/O, retomada após morte do processo/reboot, retry/cancelamento/status por item e captura em lote; conectar estados reais de download, extração, gravação e fila à UI.
+- [ ] P0.3 Fallback limitado para páginas JavaScript, tabelas, código, redirects e HTML malformado; não contornar autenticação/paywalls.
+- [ ] P0.4 Offline completo: descobrir e baixar imagens/assets, limites, integridade, deduplicação, mapeamento local, limpeza, retry de faltantes, sincronização e indicador de completude; testar modo avião após reinício/cache eviction.
+- [ ] P0.5 Robustez: duplicatas canônicas sem eliminar parâmetros significativos, escritas interrompidas, cancelamento, migrações, bibliotecas grandes, concorrência, recuperação de snapshots/órfãos e testes físicos.
+- [ ] P0.6 Sync V2 e OAuth: validar estado atual da autenticação; dois dispositivos, conflitos, tombstones, upload/download interrompido, isolamento de conta, restauração de mídia, latência/memória. Não apagar dados para testar.
 
 ## P1 — Folio Library
-- [ ] Persistent per-article favorites and sync.
-- [ ] Tags, collections and filters; multi-selection and bulk actions.
-- [ ] Advanced search and duplicate management.
+- [ ] Favoritos persistentes por artigo e sincronizados.
+- [ ] Coleções temáticas muitos-para-muitos; tags personalizadas e filtros combináveis.
+- [ ] Coleções inteligentes: não lidos, curtos, favoritos, anotados, autores.
+- [ ] Busca global de texto completo via SQLite FTS (artigos, notas, destaques), ranking, trechos e salto à ocorrência.
+- [ ] Seleção múltipla e arquivar/excluir/organizar/exportar em lote; gestão de duplicatas.
 
-## P2 — Folio Reader
-- [ ] Highlights and annotations with persistent anchors; index, in-article search and estimated reading time.
-- [ ] Text-to-speech with speed/voice/background controls.
-- [ ] More editorial typography options and reading profiles.
-- [ ] Fullscreen image viewer, zoom and sharing.
+## P1 — Folio Reader
+- [x] Leitor virtualizado Compose MP, cache AST em memória/disco, tipografia básica, restauração de posição; índice, busca interna, tempo estimado, TTS e controles contextuais implementados.
+- [ ] Modo imersivo com gesto de retorno dos controles; régua de leitura, marcadores em várias posições, presets de tipografia/margens/espaçamento e tema sépia.
+- [ ] Imagens em tela cheia, zoom, compartilhamento/salvamento; links internos contextuais e notas de rodapé.
+- [ ] Dicionário, tradução de seleção/artigo com original preservado, rolagem automática com velocidade ajustável.
+- [ ] Narração: miniplayer persistente, acompanhamento do trecho, MediaSession e controles Android/background; validar recursos atuais de voz/velocidade/temporizador.
 
-## P3 — Sync & Backup
-- [ ] Markdown export; independent full-library ZIP backup, encrypted backup and verified restore.
-- [ ] Import Pocket exports and HTML bookmarks; evaluate PDF/EPUB export.
-- [ ] Test restore independently of Drive sync.
+## P1 — Folio Knowledge
+- [x] Destaques inline, notas Room/Sync V2, seleção contextual, remoção, biblioteca de anotações e swipe com confirmação implementados.
+- [ ] Cores de destaque com significados personalizáveis, comentar sem perder destaque, tags de anotações, filtros artigo/data/cor/assunto.
+- [ ] Âncoras resistentes a trechos repetidos/reprocessamento; manter citações e sincronização; exportar com autor, título e URL; cartões editoriais compartilháveis.
+- [ ] Revisão periódica opcional e redescoberta de destaques esquecidos.
 
-## P4 — Folio Everywhere
-- [ ] Chrome/Firefox capture extension; integration with Orbit, NOUS Hub and Updates by NOUS.
-- [ ] Reuse shared NOUS Design System components; contribute missing reusable components upstream.
+## P2 — Folio Daily
+- [ ] Seleção editorial da própria biblioteca: leituras interrompidas, artigos esquecidos, destaque do dia e sugestões pelo tempo disponível.
+- [ ] Sem competição, sequências obrigatórias ou notificações excessivas; preferências e lembretes opt-in; não reintroduzir card de continuar leitura na biblioteca sem aprovação.
 
-## P5 — Folio Intelligence (after Core/Library stability)
-- [ ] Evaluate local-first summaries, tags, semantic search, translation, recommendations and article Q&A.
+## P2 — Folio Everywhere
+- [ ] Extensão Chrome/Firefox para capturar no computador; importação Pocket e favoritos HTML, vários links; avaliar PDF/EPUB como formatos de entrada.
+- [ ] Integração Orbit (salvar página), Lens (texto/OCR), Hub (leituras/coleções/destaques), Updates (distribuição). Sem builds cruzadas ou mudanças em outros repositórios sem autorização.
 
-## Cross-cutting UI and engineering
-- [ ] Verify compact navigation on scroll and hidden labels on device (implemented in code; original TODO not yet device-validated).
-- [ ] Fix clipped settings labels; improve glass legibility, loading/error/empty states, accessibility, font scaling, tablets and foldables.
-- [ ] Decompose MainActivity into product screens/state holders/ViewModels; expand automated tests.
-- [ ] Update current architecture and documentation; avoid introducing an unnecessary Go/S3 backend.
-- [ ] Final release gate: actual device tests, offline behavior, accessibility, performance, signing and reproducible releases.
+## P0/P1 — Propriedade e recuperação dos dados
+- [ ] Backup ZIP independente do Drive, Markdown compatível com Obsidian, exportação de artigos e citações, backup criptografado opcional e restauração verificada com anotações.
+- [ ] Controle de armazenamento, lixeira recuperável, diagnóstico transparente de sync; avaliar PDF/EPUB export; testar restore sem Drive.
+
+## P3 — Folio Intelligence (após Core e Library)
+- [ ] IA opcional: resumo, conceitos principais, perguntas fundamentadas e referenciadas no artigo, conexões entre ideias, busca semântica, tags/recomendações, tradução e explicação.
+- [ ] Local-first quando viável; serviço externo apenas opcional, consentimento explícito, privacidade, original preservado.
+
+## Engenharia e design transversal
+- [ ] Otimizar superfícies opacas, estados de progresso/scroll, Markdown e integração Morphing sem duplicar o motor óptico. Refatoração do motor na main do Design System por agente separado; não avançar pin automaticamente.
+- [ ] Decompor MainActivity gradualmente em telas, estado e ViewModels; acessibilidade, fontes ampliadas, layouts adaptativos, tablets/dobráveis, erros/vazios/loading, documentação atualizada.
+- [ ] Testes proporcionais e previews reais claro/escuro; gate de distribuição completo (JVM, Roborazzi, lint, assinatura e digest) encadeado em Actions; validar fluidez física, offline e restauração antes de marcar como concluído.
+- [ ] Sem backend Go/S3 desnecessário. Preservar arquitetura local-first, dados e ID do app.
+
+**Ordem de execução:** correção Share Capture Sheet; confiabilidade de captura/offline; coleções/tags e busca; evolução de destaques; leitura imersiva; propriedade dos dados; Daily/Everywhere; Intelligence. Ajustar prioridade conforme dependências sem apagar itens aprovados.
