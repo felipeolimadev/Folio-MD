@@ -46,9 +46,18 @@ val requestedTasks = buildList {
         }
     }
 }
-val fastFeedbackTasks = setOf("compileDebugKotlin", "testDebugUnitTest", "dependencies",
+val fastFeedbackTasks = setOf("compileDebugKotlin", "testDebugUnitTest",
     "recordRoborazziDebug", "verifyRoborazziDebug", "compareRoborazziDebug", "verifyAndRecordRoborazziDebug")
-val jvmOnly = requestedTasks.isNotEmpty() && requestedTasks.all { it in fastFeedbackTasks }
+// The dependency report is a single explicitly allowed invocation. Gradle retains
+// --configuration and its value in taskNames; do not strip arbitrary task options
+// or authorize a report mixed with any APK-producing task.
+val runtimeGraphOnly = gradle.startParameter.taskNames in listOf(
+    listOf(":app:dependencies", "--configuration", "debugRuntimeClasspath"),
+    listOf(":app:dependencies", "--configuration=debugRuntimeClasspath"),
+    listOf(":app:dependencies"),
+)
+val jvmOnly = runtimeGraphOnly ||
+    (requestedTasks.isNotEmpty() && requestedTasks.all { it in fastFeedbackTasks })
 val signingRequired = (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" && !jvmOnly) ||
     requestedTasks.any { it.startsWith("assemble") || it.startsWith("bundle") ||
         it.startsWith("install") || it.startsWith("package") || it == "build" }
