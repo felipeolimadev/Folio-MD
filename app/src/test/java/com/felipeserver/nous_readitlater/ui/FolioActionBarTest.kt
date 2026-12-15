@@ -111,16 +111,21 @@ class FolioActionBarTest {
         }
         compose.onNodeWithContentDescription("Biblioteca").assertIsDisplayed()
         capture("navigation")
+        val capsule = compose.onNodeWithTag("folio-dock-main-capsule")
+        val initial = capsule.getUnclippedBoundsInRoot()
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { reading.value = true }
+        // First frame applies the state; subsequent frames advance the animation.
+        compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(192)
         compose.waitForIdle()
-        val mid = compose.onNodeWithTag("morph-reading").getUnclippedBoundsInRoot()
+        val mid = capsule.getUnclippedBoundsInRoot()
+        assertTrue("Dock starts expanding: $initial -> $mid", (mid.right - mid.left) > (initial.right - initial.left))
         assertTrue("Dock still expanding: $mid", (mid.right - mid.left) < 353.dp)
         capture("transition")
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
-        val end = compose.onNodeWithTag("morph-reading").getUnclippedBoundsInRoot()
+        val end = capsule.getUnclippedBoundsInRoot()
         assertTrue((end.right - end.left) > (mid.right - mid.left))
         compose.onNodeWithText("61% lido").assertIsDisplayed()
         compose.onNodeWithContentDescription("Biblioteca").assertDoesNotExist()
@@ -130,6 +135,8 @@ class FolioActionBarTest {
         compose.mainClock.autoAdvance = true
         compose.onNodeWithContentDescription("Biblioteca").assertIsDisplayed()
         compose.onNodeWithTag("morph-reading").assertDoesNotExist()
+        val returned = capsule.getUnclippedBoundsInRoot()
+        assertEquals(initial.right - initial.left, returned.right - returned.left)
     }
 
     private fun exercise(dark: Boolean, suffix: String) {

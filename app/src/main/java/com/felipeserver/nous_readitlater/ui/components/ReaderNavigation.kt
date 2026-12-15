@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -155,28 +156,30 @@ fun ReaderFloatingNavigationBar(
         val right = ((navigationHeight + (available - navigationHeight * 2) * fraction) * (1f - morph)).coerceIn(0.dp, available)
         val left = (available - right).coerceAtLeast(0.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
-            if (readingContent != null && morph >= .5f) {
-                readingContent(Modifier.width(left), height, ((morph - .5f) * 2f).coerceIn(0f, 1f))
-            } else if (searchExpanded || fraction > 0.12f) {
-                Box(Modifier.width((available - right).coerceAtLeast(0.dp)).height(height), contentAlignment = Alignment.Center) {
-                    GlassCircle(onClick = onSearchCollapseToTabs, size = minOf(height, (available - right).coerceAtLeast(0.dp)),
-                        label = searchLabels.backToTabs, surface = clear.glass) {
-                        Icon(backIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
+            Box(Modifier.width(left).testTag("folio-dock-main-capsule"), contentAlignment = Alignment.Center) {
+                if (readingContent != null && morph >= .5f) {
+                    readingContent(Modifier.width(left), height, ((morph - .5f) * 2f).coerceIn(0f, 1f))
+                } else if (searchExpanded || fraction > 0.12f) {
+                    Box(Modifier.width((available - right).coerceAtLeast(0.dp)).height(height), contentAlignment = Alignment.Center) {
+                        GlassCircle(onClick = onSearchCollapseToTabs, size = minOf(height, (available - right).coerceAtLeast(0.dp)),
+                            label = searchLabels.backToTabs, surface = clear.glass) {
+                            Icon(backIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
+                        }
                     }
+                } else if (items.isNotEmpty()) {
+                    GlassTabs(
+                        tabs = items.map { item -> GlassTab(item.label,
+                            if (item.id == selectedId) item.selectedIcon else item.icon, accent, item.label) },
+                        selected = selected, onSelect = { index -> if (!readerMode) items.getOrNull(index)?.let { onSelect(it.id) } },
+                        modifier = Modifier.width((available - right).coerceAtLeast(0.dp)),
+                        height = height, labelReveal = (1f - compactProgress) * (1f - 2f * morph).coerceIn(0f, 1f),
+                        selectedSurface = selectedSurface.copy(alpha = 0.35f), selectedInk = selectedInk,
+                        selectedTintAlpha = 0.06f, opaqueSelection = selectedSurface,
+                        selectedBlur = 20.dp, selectedRestingLens = 0.40f,
+                    )
+                } else {
+                    Spacer(Modifier.width((available - right).coerceAtLeast(0.dp)))
                 }
-            } else if (items.isNotEmpty()) {
-                GlassTabs(
-                    tabs = items.map { item -> GlassTab(item.label,
-                        if (item.id == selectedId) item.selectedIcon else item.icon, accent, item.label) },
-                    selected = selected, onSelect = { index -> if (!readerMode) items.getOrNull(index)?.let { onSelect(it.id) } },
-                    modifier = Modifier.width((available - right).coerceAtLeast(0.dp)),
-                    height = height, labelReveal = (1f - compactProgress) * (1f - 2f * morph).coerceIn(0f, 1f),
-                    selectedSurface = selectedSurface.copy(alpha = 0.35f), selectedInk = selectedInk,
-                    selectedTintAlpha = 0.06f, opaqueSelection = selectedSurface,
-                    selectedBlur = 20.dp, selectedRestingLens = 0.40f,
-                )
-            } else {
-                Spacer(Modifier.width((available - right).coerceAtLeast(0.dp)))
             }
             if (right >= 1.dp) {
                 if (searchExpanded || fraction > 0.01f) {

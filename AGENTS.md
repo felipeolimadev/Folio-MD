@@ -284,3 +284,12 @@ Esta seção substitui instruções anteriores conflitantes APENAS para verifica
 - Não altere a versão do app a cada validação JVM; versionCode/versionName de CI por run continuam no caminho de APK. Não use assinatura unificada em testes JVM. Não publique APK em push/PR; distribuição somente quando solicitada, no workflow manual existente desta branch.
 
 - **Entrega visual obrigatória no chat:** baixe os PNGs reais do CI/VM, confira sua existência e legibilidade e exiba-os diretamente no chat pela execução Python visível ao usuário (PIL + IPython.display.display). Este método foi confirmado pelo proprietário no Android. Não use HTML, PDF, links externos ou ZIP como padrão de visualização; anexe arquivos apenas se solicitados ou se a renderização direta não estiver disponível, explicando a limitação. Nunca apresente mockups como evidência de teste.
+
+## Validação proporcional — decisão de Felipe, 15/12/2026
+
+Esta regra prevalece sobre FAST e instruções de suíte completa rotineira **nesta branch**.
+- Desenvolvimento: compile Kotlin e rode apenas testes JVM pertinentes. O Fast feedback seleciona classes por arquivos alterados (tools/select_jvm_tests.py); PR interno, histórico ausente, alterações de infraestrutura, temas, MainActivity, persistência ou fonte desconhecida acionam a suíte completa por segurança. Não inferir sucesso de testes não executados.
+- Para rodadas dirigidas, use `gh workflow run fast-feedback.yml --ref experiment/artefact-foundation -f scope=reader` (ou performance, cache, sync, full). Escopo deve abranger todas as alterações da rodada; se houver dúvida, full. A seleção manual não substitui a validação de distribuição.
+- Mudança visual: execute os testes Roborazzi das superfícies afetadas, preserve a verificação de goldens e apresente PNGs reais em claro/escuro no chat. Sem mudança visual, não gere previews sem necessidade.
+- Antes de publicar APK no Releases, obrigatoriamente execute suíte JVM completa, verificação Roborazzi e lint no SHA distribuído, além de verificar assinatura e digest. O perfil manual padrão é validated; full inclui compilação de instrumentação. fast é somente diagnóstico/artefato interno, não publica. probe, diagnostic e lab também não publicam. Nenhuma seleção parcial autoriza distribuição.
+- Depois de publicar, validar no Poco quando solicitado; efeitos ópticos, GPU, fluidez e integrações reais não são provados pela JVM. Não disparar APK em verificações de rotina nem builds de outros consumidores. Não alterar pin do Design System automaticamente.

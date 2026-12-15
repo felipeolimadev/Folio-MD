@@ -85,3 +85,7 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-reader-dock-morph-001] [experiment/artefact-foundation] **Design:** Unifica o host inferior entre biblioteca e artigo; largura, altura e margem da cápsula interpolam enquanto a busca se contrai, e as ações de leitura assumem o espaço. Mantém abas Artefact, progresso e redução de movimento. Testes de geometria e capturas intermediárias adicionados.
 
 - [folio-reader-dock-morph-002] [experiment/artefact-foundation] **Correções:** Ajusta os testes de geometria do dock e do snackbar para calcular dimensões pelas bordas do DpRect retornado pelo Compose, mantendo as verificações de tamanho.
+
+- [folio-ci-focused-001] [experiment/artefact-foundation] **Desempenho:** Adota feedback JVM por classes afetadas, com seleção automática conservadora e escopos manuais; mantém fallback completo para alterações amplas e exige suíte completa, Roborazzi e lint antes de publicar APK.
+
+- [folio-reader-dock-morph-003] [experiment/artefact-foundation] **Correções:** Mede a geometria da cápsula inferior persistente no teste intermediário de morph, sem depender da presença do conteúdo de leitura antes da troca. Verifica expansão, estado final e retorno.

@@ -4,8 +4,8 @@ on:
     inputs:
       profile:
         type: choice
-        options: [fast, validated, probe, diagnostic, lab]
-        default: fast
+        options: [validated, full, fast, probe, diagnostic, lab]
+        default: validated
 permissions:
   contents: read
   packages: read
@@ -126,7 +126,7 @@ jobs:
         run: |
           set -euo pipefail
           tasks=(:app:assembleDebug)
-          if [[ "$NOUS_PROFILE" != fast ]]; then tasks+=(:app:testDebugUnitTest :app:lintDebug); fi
+          if [[ "$NOUS_PROFILE" != fast ]]; then tasks+=(:app:testDebugUnitTest :app:lintDebug -Proborazzi.test.verify=true); fi
           if [[ "$NOUS_PROFILE" == full ]]; then tasks+=(:app:assembleDebugAndroidTest); fi
           start=$SECONDS
           # Exact immutable Maven publication is checked online above and in settings.gradle.kts.
@@ -191,7 +191,7 @@ jobs:
 
   publish:
     needs: build
-    if: github.ref == 'refs/heads/experiment/artefact-foundation' && needs.build.result == 'success' && inputs.profile != 'probe' && inputs.profile != 'diagnostic' && inputs.profile != 'lab'
+    if: github.ref == 'refs/heads/experiment/artefact-foundation' && needs.build.result == 'success' && (inputs.profile == 'validated' || inputs.profile == 'full')
     runs-on: ubuntu-latest
     permissions:
       contents: write

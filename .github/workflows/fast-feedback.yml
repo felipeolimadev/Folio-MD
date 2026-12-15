@@ -21,6 +21,12 @@ on:
       - 'tools/**'
       - '.github/workflows/fast-feedback.yml'
   workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Suíte JVM (full ou área afetada)'
+        type: choice
+        options: [full, reader, performance, cache, sync]
+        default: full
 
 permissions:
   contents: read
@@ -29,7 +35,7 @@ permissions:
 
 concurrency:
   group: folio-jvm-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   fast-feedback:
@@ -45,6 +51,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -71,9 +78,28 @@ jobs:
             4807a9ae-8fec-4657-a718-b51c00d67c13 > NOUS_PACKAGES_TOKEN
       - name: Verify pinned NOUS publication online
         run: python3 tools/verify_artefact_package.py --verify-pinned
-      - name: Check offline credits and record resolved runtime graph
+      - name: Select JVM validation scope
+        id: scope
+        env:
+          TEST_SCOPE: ${{ github.event_name == 'push' && 'auto' || inputs.scope || 'full' }}
+          BASE_SHA: ${{ github.event.before }}
         run: |
-          python3 tools/verify_credits.py app/src/main/assets/folio_credits
+          set -euo pipefail
+          python3 -m unittest discover -s tools -p test_select_jvm_tests.py
+          python3 tools/select_jvm_tests.py --scope "$TEST_SCOPE" --base "$BASE_SHA" > "$RUNNER_TEMP/folio-test-filters"
+          if [[ -s "$RUNNER_TEMP/folio-test-filters" ]]; then
+            echo "full=false" >> "$GITHUB_OUTPUT"
+            printf '### Targeted JVM tests\n' >> "$GITHUB_STEP_SUMMARY"
+            cat "$RUNNER_TEMP/folio-test-filters" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo '### Full JVM suite (conservative fallback or explicit request)' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Check offline credits
+        run: python3 tools/verify_credits.py app/src/main/assets/folio_credits
+      - name: Record resolved runtime graph
+        if: steps.scope.outputs.full == 'true'
+        run: |
           mkdir -p app/build/reports/licenses
           bash ./gradlew --no-configuration-cache --console=plain :app:dependencies --configuration debugRuntimeClasspath > app/build/reports/licenses/debugRuntimeClasspath.txt
       - name: Compile Kotlin and test on JVM (no APK)
@@ -93,7 +119,11 @@ jobs:
               test -f "app/src/test/screenshots/action-bar-$state-$theme.png"
             done
           done
-          bash ./gradlew --configuration-cache --configuration-cache-problems=fail --build-cache --parallel --max-workers="$workers" "-Dorg.gradle.jvmargs=-Xmx${heap}m -XX:+UseParallelGC -Dfile.encoding=UTF-8" --console=plain :app:compileDebugKotlin :app:testDebugUnitTest -Proborazzi.test.verify=true
+          filters=()
+          while IFS= read -r test_class; do
+            [[ -n "$test_class" ]] && filters+=(--tests "$test_class")
+          done < "$RUNNER_TEMP/folio-test-filters"
+          bash ./gradlew --configuration-cache --configuration-cache-problems=fail --build-cache --parallel --max-workers="$workers" "-Dorg.gradle.jvmargs=-Xmx${heap}m -XX:+UseParallelGC -Dfile.encoding=UTF-8" --console=plain :app:compileDebugKotlin :app:testDebugUnitTest -Proborazzi.test.verify=true "${filters[@]}"
           if find app/build/outputs/apk -type f -name '*.apk' 2>/dev/null | grep -q .; then
             echo "::error::Unexpected APK in the JVM-only pipeline."
             exit 1
