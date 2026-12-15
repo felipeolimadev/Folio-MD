@@ -78,3 +78,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-nous-main-001] [experiment/artefact-foundation] **Melhorias:** Folio passa a consumir a fundação Artefact oficial da main do NOUS, versão imutável .13; a verificação mantém a proveniência da publicação original e compara as árvores da biblioteca promovida.
 
 - [folio-reader-tools-011] [experiment/artefact-foundation] **Design:** Barra contextual simplificada para Copiar, Destacar, Nota e Fechar. Destaques persistentes usam o caminho dos caracteres renderizados, sem fundo de parágrafo e sem marcar notas com comentário; anotações têm cards editoriais, toque para editar, pressão longa para ir ao trecho e gesto de excluir com confirmação. Preserva armazenamento e sincronização existentes.
+
+- [folio-reader-tools-012] [experiment/artefact-foundation] **Testes:** Monta a folha de anotações e o diálogo no FolioScene, reproduzindo o host óptico real para os testes de gestos e capturas.
