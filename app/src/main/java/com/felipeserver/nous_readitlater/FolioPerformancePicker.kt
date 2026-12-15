@@ -1,6 +1,7 @@
 package com.felipeserver.nous_readitlater
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,6 +13,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import com.nous.designsystem.ui.glass.GlassPerformanceProfile
 import com.nous.designsystem.ui.glass.GlassTick
 import com.nous.designsystem.ui.glass.pressable
@@ -46,5 +48,15 @@ internal fun FolioPerformancePicker(selected: GlassPerformanceProfile, onSelect:
         }
         if (reduceTransparency) Text("A redução de transparência tem prioridade sobre os efeitos.", color = FolioPalette.Tertiary,
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+@Preview(name = "Glass performance — light", widthDp = 393, heightDp = 500, showBackground = true)
+@Composable
+private fun FolioPerformancePickerPreview() {
+    FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+        Box(Modifier.background(FolioPalette.Canvas).padding(16.dp)) {
+            FolioPerformancePicker(GlassPerformanceProfile.Adaptive, {}, reduceTransparency = true)
+        }
     }
 }

@@ -1,0 +1,116 @@
+name: Fast feedback (JVM)
+on:
+  push:
+    branches: [experiment/artefact-foundation]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew*'
+      - 'tools/**'
+      - '.github/workflows/fast-feedback.yml'
+  pull_request:
+    branches: [experiment/artefact-foundation]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew*'
+      - 'tools/**'
+      - '.github/workflows/fast-feedback.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+  actions: read
+
+concurrency:
+  group: folio-jvm-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fast-feedback:
+    # The private NOUS Maven registry requires trusted credentials. Never use
+    # pull_request_target or expose them (or private dependency caches) to forks.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      TZ: UTC
+      LANG: C.UTF-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install compile SDK
+        run: |
+          if ! test -f "$ANDROID_HOME/platforms/android-37/android.jar" && ! test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"; then
+            sdkmanager 'platforms;android-37.0'
+          fi
+          test -f "$ANDROID_HOME/platforms/android-37/android.jar" || test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Retrieve NOUS package read credentials
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          secrets: |
+            9300ad15-148f-474f-8c30-b51c00d62616 > NOUS_PACKAGES_USER
+            4807a9ae-8fec-4657-a718-b51c00d67c13 > NOUS_PACKAGES_TOKEN
+      - name: Verify pinned NOUS publication online
+        run: python3 tools/verify_artefact_package.py --verify-pinned
+      - name: Compile Kotlin and test on JVM (no APK)
+        id: jvm
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Bootstrap only the first trusted push; never silently bless changed goldens.
+          mode=verify
+          if [[ ! -f app/src/test/screenshots/performance-adaptive.png || ! -f app/src/test/screenshots/performance-selected.png ]]; then
+            if [[ "${{ github.event_name }}" != push || -e app/src/test/screenshots/performance-adaptive.png || -e app/src/test/screenshots/performance-selected.png ]]; then
+              echo "::error::Missing golden images; record and review them explicitly."
+              exit 1
+            fi
+            mode=record
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          mem_kib=$(awk '/MemTotal:/ {print $2}' /proc/meminfo)
+          heap=4096
+          if (( mem_kib < 12 * 1024 * 1024 )); then heap=3072; fi
+          workers=$(nproc)
+          if (( workers > 6 )); then workers=6; fi
+          bash ./gradlew --configuration-cache --configuration-cache-problems=fail --build-cache --parallel --max-workers="$workers" "-Dorg.gradle.jvmargs=-Xmx${heap}m -XX:+UseParallelGC -Dfile.encoding=UTF-8" --console=plain :app:compileDebugKotlin :app:testDebugUnitTest "-Proborazzi.test.$mode=true"
+          if find app/build/outputs/apk -type f -name '*.apk' 2>/dev/null | grep -q .; then
+            echo "::error::Unexpected APK in the JVM-only pipeline."
+            exit 1
+          fi
+      - name: Upload JVM reports and screenshot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: folio-jvm-evidence
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/outputs/roborazzi/
+            app/build/reports/roborazzi/
+            app/src/test/screenshots/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Require reviewed golden images
+        if: steps.jvm.outputs.mode == 'record'
+        run: |
+          echo "::error::Initial screenshots recorded. Review the artifact and commit the PNG baselines before verification can pass."
+          exit 1

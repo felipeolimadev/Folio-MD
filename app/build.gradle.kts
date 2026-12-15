@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.roborazzi)
     id("ee.schimke.composeai.preview") version "0.19.17"
 }
 
@@ -19,13 +20,20 @@ val googleWebClientId = providers.gradleProperty("NOUS_GOOGLE_WEB_CLIENT_ID")
     .getOrElse("").trim()
 val ciSigningEnabled = listOf(ciKeystorePath, ciKeystorePassword, ciKeyAlias, ciKeyPassword)
     .all { !it.isNullOrBlank() }
-val signingRequired = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" || gradle.startParameter.taskNames.any { it.substringAfterLast(':').let { name -> name.startsWith("assemble") || name.startsWith("bundle") || name.startsWith("install") || name.startsWith("package") || name == "build" } }
+// CI may omit signing only for explicitly allowlisted JVM-only tasks.
+val requestedTasks = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
+val fastFeedbackTasks = setOf("compileDebugKotlin", "testDebugUnitTest",
+    "recordRoborazziDebug", "verifyRoborazziDebug", "compareRoborazziDebug", "verifyAndRecordRoborazziDebug")
+val jvmOnly = requestedTasks.isNotEmpty() && requestedTasks.all { it in fastFeedbackTasks }
+val signingRequired = (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" && !jvmOnly) ||
+    requestedTasks.any { it.startsWith("assemble") || it.startsWith("bundle") ||
+        it.startsWith("install") || it.startsWith("package") || it == "build" }
 require(!signingRequired || ciSigningEnabled) { "NOUS unified signing credentials are required for APK builds" }
 require(!ciSigningEnabled || file(requireNotNull(ciKeystorePath)).isFile) { "NOUS signing keystore missing" }
 
-val nousCi = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
-val nousRun = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toLongOrNull()
-val nousAttempt = providers.environmentVariable("GITHUB_RUN_ATTEMPT").orNull?.toLongOrNull()
+val nousCi = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" && !jvmOnly
+val nousRun = if (nousCi) providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toLongOrNull() else null
+val nousAttempt = if (nousCi) providers.environmentVariable("GITHUB_RUN_ATTEMPT").orNull?.toLongOrNull() else null
 val nousCode = if (nousCi) {
     require(nousRun != null && nousRun in 1L..2_099_999L && nousAttempt != null && nousAttempt in 1L..999L)
     (requireNotNull(nousRun) * 1000 + requireNotNull(nousAttempt)).toInt()
@@ -61,6 +69,8 @@ android {
 
     buildTypes {
         getByName("debug") {
+            isMinifyEnabled = false
+            isShrinkResources = false
             if (ciSigningEnabled) {
                 signingConfig = signingConfigs.getByName("ciDebug")
             }
@@ -86,7 +96,7 @@ android {
     }
 }
 
-val nousPin = groovy.json.JsonSlurper().parse(rootProject.file("gradle/nous-design-system.lock.json")) as Map<*, *>
+val nousPin = groovy.json.JsonSlurper().parseText(providers.fileContents(rootProject.layout.projectDirectory.file("gradle/nous-design-system.lock.json")).asText.get()) as Map<*, *>
 val nousVersion = nousPin["version"] as String
 
 dependencies {
@@ -120,6 +130,11 @@ dependencies {
     implementation(libs.work.runtime.ktx)
     ksp(libs.room.compiler)
     testImplementation(libs.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi.core)
+    testImplementation(libs.roborazzi.compose)
     testImplementation("org.json:json:20240303")
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
