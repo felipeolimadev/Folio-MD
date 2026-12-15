@@ -4,7 +4,7 @@ on:
     inputs:
       profile:
         type: choice
-        options: [fast, validated, probe]
+        options: [fast, validated, probe, diagnostic]
         default: fast
 permissions:
   contents: read
@@ -191,7 +191,7 @@ jobs:
 
   publish:
     needs: build
-    if: github.ref == 'refs/heads/experiment/artefact-foundation' && needs.build.result == 'success' && inputs.profile != 'probe'
+    if: github.ref == 'refs/heads/experiment/artefact-foundation' && needs.build.result == 'success' && inputs.profile != 'probe' && inputs.profile != 'diagnostic'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -219,3 +219,57 @@ jobs:
             --title "Folio — Artefact Foundation · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
             --notes "APK experimental assinado, perfil $NOUS_PROFILE. Commit: $GITHUB_SHA. Validação visual no dispositivo pendente. Não substitui a versão principal."
           printf '\n### APK publicado\nhttps://github.com/%s/releases/tag/%s\n' "$GITHUB_REPOSITORY" "$tag" >> "$GITHUB_STEP_SUMMARY"
+
+  runtime-diagnostic:
+    needs: build
+    if: github.ref == 'refs/heads/experiment/artefact-foundation' && needs.build.result == 'success' && inputs.profile == 'diagnostic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Retrieve exact verified APK from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+          APK_SHA256: ${{ needs.build.outputs.sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$APK_ARTIFACT_ID" =~ ^[0-9]+$ && "$APK_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          mkdir -p benchmark
+          apk=benchmark/Folio-diagnostic.apk
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$APK_ARTIFACT_ID/zip" > "$apk"
+          printf '%s  %s\n' "$APK_SHA256" "$apk" | sha256sum --check -
+          jq -n --arg sha "$GITHUB_SHA" --arg digest "$APK_SHA256" --arg run "$GITHUB_RUN_ID" '{source_sha:$sha,sha256:$digest,run_id:$run}' > benchmark/provenance.json
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure actual reader rendering on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: false
+          script: python3 tools/runtime_glass_benchmark.py benchmark
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: folio-runtime-diagnostic
+          path: |
+            benchmark/*.json
+            benchmark/*.txt
+            benchmark/*.png
+            benchmark/*.perfetto-trace
+          if-no-files-found: warn
+          retention-days: 14

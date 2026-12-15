@@ -47,3 +47,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-perf-reader-002] [experiment/artefact-foundation] **Desempenho:** Isola a animação de progresso na fase de desenho, atualiza textos apenas quando seu conteúdo muda e evita gravações idênticas da posição de leitura. Validação pendente.
 
 - [folio-perf-markdown-002] [experiment/artefact-foundation] **Desempenho:** Reutiliza estilos tipográficos dos dois renderizadores Markdown por tema e preferências de leitura, sem alterar a formatação. Validação pendente.
+
+- [folio-perf-diagnostic-001] [experiment/artefact-foundation] **Desempenho:** Acrescenta perfil manual de diagnóstico com APK assinado pelo fluxo existente, digest verificado e benchmark isolado, sem criar release. Execução pendente.
