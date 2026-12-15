@@ -83,11 +83,11 @@ jobs:
           if (( mem_kib < 12 * 1024 * 1024 )); then heap=3072; fi
           workers=$(nproc)
           if (( workers > 6 )); then workers=6; fi
-          if [[ ! -f app/src/test/screenshots/action-bar-expanded-dark.png ]]; then
-            bash ./gradlew --configuration-cache --configuration-cache-problems=fail --build-cache --parallel --max-workers="$workers" "-Dorg.gradle.jvmargs=-Xmx${heap}m -XX:+UseParallelGC -Dfile.encoding=UTF-8" --console=plain :app:testDebugUnitTest --tests "*FolioActionBarTest" -Proborazzi.test.record=true
-            echo "::error::New Action Bar goldens require review and a separate verification run."
-            exit 1
-          fi
+          for theme in light dark; do
+            for state in top collapsed expanded; do
+              test -f "app/src/test/screenshots/action-bar-$state-$theme.png"
+            done
+          done
           bash ./gradlew --configuration-cache --configuration-cache-problems=fail --build-cache --parallel --max-workers="$workers" "-Dorg.gradle.jvmargs=-Xmx${heap}m -XX:+UseParallelGC -Dfile.encoding=UTF-8" --console=plain :app:compileDebugKotlin :app:testDebugUnitTest -Proborazzi.test.verify=true
           if find app/build/outputs/apk -type f -name '*.apk' 2>/dev/null | grep -q .; then
             echo "::error::Unexpected APK in the JVM-only pipeline."
