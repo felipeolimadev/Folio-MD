@@ -100,14 +100,13 @@ class FolioActionBarTest {
         compose.onNodeWithText("Ouvir").assertExists()
         compose.onNodeWithTag("reader-dock").captureRoboImage("action-bar-expanded-$suffix.png")
         compose.onNodeWithText("Ouvir").performClick()
-        compose.onNodeWithText("Parar").assertExists()
-        compose.onNodeWithText("Parar").performClick()
+        compose.onNodeWithText("Ouvir").assertExists()
         compose.onNodeWithText("Índice").performClick()
         compose.runOnIdle { assertEquals(ReaderActionPanel.Index, panel) }
         compose.onNodeWithText("Notas").performClick()
         compose.runOnIdle { assertEquals(ReaderActionPanel.Notes, panel) }
-        compose.onNodeWithText("Ações").performClick()
-        compose.runOnIdle { assertEquals(ReaderActionPanel.Actions, panel) }
+        compose.onNodeWithText("Buscar").performClick()
+        compose.runOnIdle { assertEquals(ReaderActionPanel.Search, panel) }
         compose.onNodeWithContentDescription("Ações de leitura").performClick()
         compose.onNodeWithText("Ouvir").assertDoesNotExist()
     }

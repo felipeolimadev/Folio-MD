@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
@@ -199,6 +200,8 @@ internal fun MarkdownArticle(
     document: ReaderDocument? = null,
     managedDocument: Boolean = false,
     lazyListState: LazyListState? = null,
+    focusItem: Int? = null,
+    savedHighlightItems: Set<Int> = emptySet(),
     header: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -319,8 +322,11 @@ internal fun MarkdownArticle(
                                 items = state.node.children,
                                 key = { index, node -> "body:$index:${node.startOffset}" },
                                 contentType = { _, node -> node.type },
-                            ) { _, node ->
-                                Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 24.dp)) {
+                            ) { index, node ->
+                                val highlighted = focusItem == index + 1
+                                val annotated = index + 1 in savedHighlightItems
+                                Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 24.dp)
+                                    .then(if (highlighted || annotated) Modifier.background(colorScheme.primary.copy(alpha = if (highlighted) .20f else .10f), RoundedCornerShape(8.dp)) else Modifier)) {
                                     MarkdownElement(node, components, state.content)
                                 }
                             }

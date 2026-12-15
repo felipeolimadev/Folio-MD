@@ -152,6 +152,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -506,6 +507,8 @@ private fun ReaderApp(
     var query by rememberSaveable { mutableStateOf("") }
     var librarySearchExpanded by rememberSaveable { mutableStateOf(false) }
     var showManualLinkSheet by rememberSaveable { mutableStateOf(false) }
+    var showLibraryAnnotations by remember { mutableStateOf(false) }
+    var openNotesFor by remember { mutableStateOf<String?>(null) }
     var selectedFilter by rememberSaveable { mutableStateOf(ReadingFilter.All) }
     var articleSort by rememberSaveable { mutableStateOf(ArticleSort.Newest) }
     var searchFilter by rememberSaveable { mutableStateOf(SearchFilter.All) }
@@ -792,8 +795,46 @@ private fun ReaderApp(
     }
     var readerActionsExpanded by remember(readingId) { mutableStateOf(false) }
     var readerActionPanel by remember(readingId) { mutableStateOf<ReaderActionPanel?>(null) }
-    val actionMarkdown = if (isReader) article?.saved?.primaryMarkdown.orEmpty() else ""
-    val (speechPlaying, toggleSpeech) = rememberReaderSpeech(actionMarkdown)
+    val actionMarkdown = if (isReader) currentArticleDetails?.article?.primaryMarkdown ?: article?.saved?.primaryMarkdown.orEmpty() else ""
+    val readerListState = key(readingId) { rememberLazyListState() }
+    val readerDocument = if (isReader && article != null) rememberReaderDocument(
+        actionMarkdown, article.saved?.id, article.title, article.saved?.author,
+    ) else null
+    var readerFocusItem by remember(readingId, readerDocument?.index?.identity) { mutableStateOf<Int?>(null) }
+    val readerSearch = remember(readingId) { ReaderSearchSession() }
+    LaunchedEffect(readingId, openNotesFor) {
+        if (readingId != null && readingId == openNotesFor) {
+            readerActionPanel = ReaderActionPanel.Notes
+            openNotesFor = null
+        }
+    }
+    val articleNotes by remember(readingId, repository) {
+        readingId?.let { repository.observeAnnotations(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
+    val savedHighlightItems by produceState<Set<Int>>(emptySet(), readerDocument?.navigation, articleNotes) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            articleNotes.mapNotNull { locateQuote(it.quote, it.block, readerDocument?.navigation) }.toSet()
+        }
+    }
+    fun jumpToReaderItem(item: Int, highlight: Boolean = false, close: Boolean = true) {
+        val index = readerDocument?.index ?: return
+        if (item !in 0 until index.itemCount) return
+        readerFocusItem = item.takeIf { highlight }
+        if (close) { readerActionPanel = null; readerActionsExpanded = false }
+        scope.launch {
+            readerListState.scrollToItem(item)
+        }
+    }
+
+    var speechActivated by remember(readingId) { mutableStateOf(false) }
+    val speech = rememberReaderSpeech(readerDocument?.navigation, readingId, speechActivated)
+    LaunchedEffect(speech, speech.playing, speech.follow, speech.currentItem) {
+        if (speech.playing && speech.follow && speech.currentItem > 0) {
+            readerFocusItem = speech.currentItem
+            readerListState.scrollToItem(speech.currentItem)
+        }
+    }
+
     BackHandler(enabled = readerActionsExpanded || readerActionPanel != null) {
         if (readerActionPanel != null) readerActionPanel = null else readerActionsExpanded = false
     }
@@ -924,6 +965,7 @@ private fun ReaderApp(
                     sort = articleSort,
                     onFilter = { selectedFilter = it },
                     onSort = { articleSort = it },
+                    onOpenAnnotations = { showLibraryAnnotations = true },
                     query = query,
                     onQueryChange = { query = it },
                     onOpenArticle = onOpenArticle,
@@ -959,6 +1001,10 @@ private fun ReaderApp(
                 ReaderScreen.Article -> article?.let { currentArticle -> ArticleScreen(
                     article = currentArticle,
                     articleDetails = currentArticleDetails,
+                    externalScrollState = readerListState,
+                    externalDocument = readerDocument,
+                    focusItem = readerFocusItem,
+                    savedHighlightItems = savedHighlightItems,
                     statusBarInset = topInset,
                     selectedProcessorId = selectedProcessorId,
                     selectedMarkdownRenderer = selectedMarkdownRenderer,
@@ -1080,7 +1126,7 @@ private fun ReaderApp(
                             articleMinutes = article.minutes,
                             expanded = readerActionsExpanded,
                             onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
-                            speechPlaying = speechPlaying, onSpeech = toggleSpeech,
+                            speechPlaying = speech.playing, onSpeech = { speechActivated = true; readerActionPanel = ReaderActionPanel.Speech },
                             onPanel = { readerActionPanel = it },
                             bottomInset = navigation.calculateBottomPadding(),
                             useHaze = false,
@@ -1138,11 +1184,23 @@ private fun ReaderApp(
     }
 
     val readerOverlays: @Composable () -> Unit = {
+        if (showLibraryAnnotations && screen == ReaderScreen.Library && captureFeedback == null) {
+            LibraryAnnotationsSheet(repository, articles, onOpen = { target ->
+                showLibraryAnnotations = false
+                openNotesFor = target.id
+                onOpenArticle(target)
+            }, onDismiss = { showLibraryAnnotations = false })
+        }
         val panel = readerActionPanel
         if (isReader && article != null && panel != null && captureFeedback == null) {
-            ReaderActionSheet(panel, article.id, article.title, actionMarkdown, article.saved?.url) {
-                readerActionPanel = null
-            }
+            ReaderActionSheet(
+                panel = panel, articleId = article.id, title = article.title,
+                navigation = readerDocument?.navigation,
+                currentItem = readerListState.firstVisibleItemIndex,
+                speech = speech, repository = repository, search = readerSearch,
+                onJump = ::jumpToReaderItem,
+                onDismiss = { readerActionPanel = null },
+            )
         }
         if (showManualLinkSheet && captureFeedback == null) {
             ManualLinkSheet(repository, { showManualLinkSheet = false }, {
@@ -1257,7 +1315,7 @@ private fun ReaderApp(
                                 articleMinutes = article.minutes,
                             expanded = readerActionsExpanded,
                             onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
-                            speechPlaying = speechPlaying, onSpeech = toggleSpeech,
+                            speechPlaying = speech.playing, onSpeech = { speechActivated = true; readerActionPanel = ReaderActionPanel.Speech },
                             onPanel = { readerActionPanel = it },
                                 bottomInset = navigation.calculateBottomPadding(),
                                 useHaze = true,
@@ -1495,6 +1553,7 @@ private fun LibraryScreen(
     onOpenArticle: (Article) -> Unit,
     onArchiveArticle: (Article) -> Unit,
     onDeleteArticle: (Article) -> Unit,
+    onOpenAnnotations: (() -> Unit)? = null,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val filtered = remember(articles, filter, sort, query) {
@@ -1602,6 +1661,9 @@ private fun LibraryScreen(
                         ArticleSort.entries.map { option ->
                             GlassMenuItem(option.label, if (sort == option) Icons.Outlined.Check else null, selected = sort == option) { onSort(option); sortMenuExpanded = false }
                         })
+                }
+                if (onOpenAnnotations != null) GlassCircle(onOpenAnnotations, size = 40.dp, label = "Anotações da biblioteca") {
+                    Icon(Icons.Outlined.EditNote, null, tint = FolioPalette.Ink, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -1816,15 +1878,19 @@ private fun ArticleScreen(
     onSelectMarkdownRenderer: (MarkdownRenderer) -> Unit,
     onReprocess: () -> Unit,
     onUseAsPrimary: () -> Unit,
+    externalScrollState: androidx.compose.foundation.lazy.LazyListState? = null,
+    externalDocument: ReaderDocument? = null,
+    focusItem: Int? = null,
+    savedHighlightItems: Set<Int> = emptySet(),
 ) {
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
     val positionStore = remember(context) { ReaderPositionStore(context) }
-    val scrollState = key(article.id) { rememberLazyListState() }
+    val scrollState = externalScrollState ?: key(article.id) { rememberLazyListState() }
     GlassPerformanceMotion { scrollState.isScrollInProgress }
     val initialResumePercent = remember(article.id) { progress.coerceIn(0f, 100f) }
     val contentMarkdown = articleDetails?.article?.takeIf { it.id == article.id }?.primaryMarkdown ?: article.saved?.primaryMarkdown.orEmpty()
-    val document = rememberReaderDocument(contentMarkdown, article.saved?.id, article.title, article.saved?.author)
+    val document = if (externalScrollState != null) externalDocument else rememberReaderDocument(contentMarkdown, article.saved?.id, article.title, article.saved?.author)
     val documentIndex = document?.index
     var restored by remember(article.id, documentIndex?.identity) { mutableStateOf(false) }
     val controlsDirectionThresholdPx = with(LocalDensity.current) { 24.dp.roundToPx() }
@@ -2047,6 +2113,8 @@ private fun ArticleScreen(
             document = document,
             managedDocument = true,
             lazyListState = scrollState,
+            focusItem = focusItem,
+            savedHighlightItems = savedHighlightItems,
             header = readerHeader,
             articleId = article.saved?.id,
             renderer = MarkdownRenderer.fromStoredValue(selectedMarkdownRenderer),
@@ -2768,10 +2836,10 @@ internal fun ReadingProgressIndicator(
                 Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
                     HorizontalDivider(color = FolioPalette.Border)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        ReaderQuickAction(if (speechPlaying) "Parar" else "Ouvir", if (speechPlaying) Icons.Outlined.Stop else Icons.Outlined.Headphones, onSpeech, Modifier.weight(1f))
+                        ReaderQuickAction("Ouvir", Icons.Outlined.Headphones, onSpeech, Modifier.weight(1f))
                         ReaderQuickAction("Índice", Icons.Outlined.FormatListBulleted, { onPanel(ReaderActionPanel.Index) }, Modifier.weight(1f))
                         ReaderQuickAction("Notas", Icons.Outlined.EditNote, { onPanel(ReaderActionPanel.Notes) }, Modifier.weight(1f))
-                        ReaderQuickAction("Ações", Icons.Outlined.MoreHoriz, { onPanel(ReaderActionPanel.Actions) }, Modifier.weight(1f))
+                        ReaderQuickAction("Buscar", Icons.Outlined.Search, { onPanel(ReaderActionPanel.Search) }, Modifier.weight(1f))
                     }
                 }
             }

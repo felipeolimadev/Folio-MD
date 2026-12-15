@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.channels.awaitClose
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -48,6 +49,9 @@ class ArticleRepository(
     private val previewStore = ArticlePreviewStore(File(context.applicationContext.filesDir, "article-previews"))
     private val syncMediaStore = SyncMediaStore(context.applicationContext)
     private val syncDao = database.syncDao()
+    private val annotationDao = database.annotationDao()
+    private val legacyNotes = context.applicationContext.getSharedPreferences("folio_reader_notes", Context.MODE_PRIVATE)
+    private val migratedNotes = context.applicationContext.getSharedPreferences("folio_reader_notes_migrated", Context.MODE_PRIVATE)
     private val captureMutex = Mutex()
     private val starterMutex = Mutex()
 
@@ -73,10 +77,13 @@ class ArticleRepository(
             syncPreferences.edit().putString("active_account", accountId).commit()
             dao.allArticles().forEach { article ->
                 val states = syncDao.states(accountId, article.id).associateBy { it.field }
-                val fields = articleSyncFields(article).filterKeys { it !in states }
+                val annotationFields = annotationDao.all(article.id).associate { ANNOTATION_PREFIX + it.id to it.syncValue() }
+                val fields = (articleSyncFields(article) + annotationFields).filterKeys { it !in states }
                 if (fields.isNotEmpty()) enqueueSync(accountId, article.id, fields)
             }
         }
+        // Migrate legacy notes after binding the new account, never to a previous account.
+        dao.allArticles().forEach { migrateLegacyNotes(it.id) }
     }
 
     suspend fun disconnectSync(accountId: String) = withContext(Dispatchers.IO) {
@@ -142,6 +149,9 @@ class ArticleRepository(
                     // Metadata can arrive before the original save operation. Wait for its timestamp.
                     if (hasIdentity && (existing != null || accumulated["createdAt"]?.toLongOrNull() != null)) {
                         applyArticleFields(existing, change.articleId, accumulated)
+                        accumulated.forEach { (field, raw) ->
+                            decodeAnnotation(change.articleId, field, raw)?.let { annotationDao.put(it) }
+                        }
                     }
                 }
             }
@@ -385,6 +395,58 @@ class ArticleRepository(
                 if (fields.isNotEmpty()) enqueueSync(account, articleId, fields)
             }
         }
+    }
+
+    fun observeAnnotations(articleId: String): Flow<List<ReaderAnnotationEntity>> = annotationDao.observe(articleId)
+    fun observeAllAnnotations(): Flow<List<ReaderAnnotationEntity>> = annotationDao.observeAll()
+
+    suspend fun saveAnnotation(articleId: String, quote: String, note: String, block: Int?, id: String? = null) {
+        require(quote.isNotBlank() || note.isNotBlank())
+        require(quote.length <= 12000 && note.length <= 12000)
+        database.withTransaction {
+            checkNotNull(dao.getArticle(articleId))
+            val key = id ?: UUID.randomUUID().toString()
+            val previous = annotationDao.get(articleId, key)
+            val annotation = ReaderAnnotationEntity(articleId, key, quote.trim(), note.trim(),
+                block?.takeIf { it > 0 }, previous?.createdAt ?: System.currentTimeMillis())
+            annotationDao.put(annotation)
+            currentSyncAccount()?.let { enqueueSync(it, articleId, mapOf(ANNOTATION_PREFIX + key to annotation.syncValue())) }
+        }
+    }
+
+    suspend fun deleteAnnotation(articleId: String, id: String) {
+        database.withTransaction {
+            val old = annotationDao.get(articleId, id) ?: return@withTransaction
+            annotationDao.put(old.copy(deleted = true, quote = "", note = "", block = null))
+            currentSyncAccount()?.let { enqueueSync(it, articleId, mapOf(ANNOTATION_PREFIX + id to null)) }
+        }
+    }
+
+    /** One-time migration from the old local notes, with deterministic IDs so retries are safe.
+     * Keep the old preferences intact; mark only after the Room transaction commits.
+     */
+    suspend fun migrateLegacyNotes(articleId: String) = withContext(Dispatchers.IO) {
+        if (migratedNotes.getBoolean(articleId, false)) return@withContext
+        val raw = legacyNotes.getString(articleId, null)
+        if (raw != null) {
+            val values = runCatching { JSONArray(raw) }.getOrNull() ?: return@withContext
+            database.withTransaction {
+                if (dao.getArticle(articleId) == null) return@withTransaction
+                val changes = linkedMapOf<String, String?>()
+                for (index in 0 until values.length()) {
+                    val note = values.getString(index).take(12000)
+                    if (note.isBlank()) continue
+                    val id = UUID.nameUUIDFromBytes("$articleId:legacy:$index".toByteArray(Charsets.UTF_8)).toString()
+                    if (annotationDao.get(articleId, id) == null) {
+                        val annotation = ReaderAnnotationEntity(articleId, id, "", note, null, System.currentTimeMillis())
+                        annotationDao.put(annotation)
+                        changes[ANNOTATION_PREFIX + id] = annotation.syncValue()
+                    }
+                }
+                currentSyncAccount()?.let { enqueueSync(it, articleId, changes) }
+            }
+        }
+        migratedNotes.edit().putBoolean(articleId, true).apply()
     }
 
     private suspend fun enqueueSync(accountId: String, articleId: String, fields: Map<String, String?>) {

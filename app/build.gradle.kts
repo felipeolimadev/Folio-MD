@@ -46,7 +46,7 @@ val requestedTasks = buildList {
         }
     }
 }
-val fastFeedbackTasks = setOf("compileDebugKotlin", "testDebugUnitTest",
+val fastFeedbackTasks = setOf("compileDebugKotlin", "testDebugUnitTest", "dependencies",
     "recordRoborazziDebug", "verifyRoborazziDebug", "compareRoborazziDebug", "verifyAndRecordRoborazziDebug")
 val jvmOnly = requestedTasks.isNotEmpty() && requestedTasks.all { it in fastFeedbackTasks }
 val signingRequired = (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" && !jvmOnly) ||

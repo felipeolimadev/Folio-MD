@@ -45,7 +45,7 @@ internal data class ReaderDocumentIndex(
     }
 }
 
-internal data class ReaderDocument(val state: State, val index: ReaderDocumentIndex?)
+internal data class ReaderDocument(val state: State, val index: ReaderDocumentIndex?, val navigation: ReaderNavigationContent? = null)
 
 private fun cleanedSource(markdown: String, title: String?, author: String?): String {
     val stripped = stripInlineSvg(markdown)
@@ -60,7 +60,7 @@ private fun documentFrom(source: String, state: State): ReaderDocument {
             ReaderBlockRange(node.startOffset, node.endOffset)
         })
     }
-    return ReaderDocument(state, index)
+    return ReaderDocument(state, index, (state as? State.Success)?.let(::readerNavigationContent))
 }
 
 internal suspend fun prepareReaderDocument(

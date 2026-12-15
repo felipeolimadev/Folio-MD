@@ -1,9 +1,9 @@
 package com.felipeserver.nous_readitlater
 
-import android.content.Context
-import android.content.Intent
-import android.speech.tts.TextToSpeech
+import android.content.ClipboardManager
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -13,32 +13,26 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.felipeserver.nous_readitlater.data.ArticleRepository
+import com.felipeserver.nous_readitlater.data.ReaderAnnotationEntity
 import com.nous.designsystem.ui.glass.*
-import org.json.JSONArray
-import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
 
-internal enum class ReaderActionPanel { Index, Notes, Actions }
+internal enum class ReaderActionPanel { Index, Notes, Search, Speech }
 
-internal data class ReaderSection(val title: String, val markdown: String)
-
-internal fun readerSections(markdown: String): List<ReaderSection> {
-    val result = mutableListOf<ReaderSection>()
-    var title = "Início"
-    val content = StringBuilder()
-    var fenced = false
-    fun flush() {
-        if (content.isNotBlank()) result.add(ReaderSection(title, content.toString().trim()))
-        content.clear()
-    }
-    markdown.lineSequence().forEach { line ->
-        if (line.trimStart().startsWith("```") || line.trimStart().startsWith("~~~")) fenced = !fenced
-        val heading = if (!fenced) Regex("^#{1,6}\\s+(.+)$").matchEntire(line.trim()) else null
-        if (heading != null) { flush(); title = heading.groupValues[1].trimEnd('#').trim() }
-        content.appendLine(line)
-    }
-    flush()
-    return result
+internal class ReaderSearchSession {
+    var query by mutableStateOf("")
+    var selected by mutableIntStateOf(0)
 }
 
 @Composable
@@ -46,110 +40,319 @@ internal fun ReaderActionSheet(
     panel: ReaderActionPanel,
     articleId: String,
     title: String,
-    markdown: String,
-    url: String?,
+    navigation: ReaderNavigationContent?,
+    currentItem: Int,
+    speech: ReaderSpeechState,
+    repository: ArticleRepository,
+    search: ReaderSearchSession,
+    onJump: (Int, Boolean, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("folio_reader_notes", Context.MODE_PRIVATE) }
-    var notes by remember(articleId) {
-        mutableStateOf(runCatching {
-            val arr = JSONArray(prefs.getString(articleId, "[]"))
-            List(arr.length()) { arr.getString(it) }
-        }.getOrDefault(emptyList()))
+    val sheetTitle = when (panel) {
+        ReaderActionPanel.Index -> "Índice"
+        ReaderActionPanel.Notes -> "Anotações"
+        ReaderActionPanel.Search -> "Buscar no artigo"
+        ReaderActionPanel.Speech -> "Ouvir"
     }
-    var draft by remember { mutableStateOf("") }
-    var section by remember { mutableStateOf<ReaderSection?>(null) }
-    var deleteIndex by remember { mutableStateOf<Int?>(null) }
-    val sections = remember(markdown) { readerSections(markdown) }
-    fun save(values: List<String>) {
-        notes = values
-        prefs.edit().putString(articleId, JSONArray(values).toString()).apply()
-    }
-    GlassSheet(onDismiss = onDismiss, title = when(panel) {
-        ReaderActionPanel.Index -> section?.title ?: "Índice"
-        ReaderActionPanel.Notes -> "Notas"
-        ReaderActionPanel.Actions -> "Folio Actions"
-    }) {
-        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            when(panel) {
-                ReaderActionPanel.Index -> {
-                    val chosen = section
-                    if (chosen == null) {
-                        if (sections.isEmpty()) Text("Nenhuma seção disponível.")
-                        sections.forEach { item -> GlassRow(item.title, { section = item }) }
-                    } else {
-                        GlassTextAction("Voltar ao índice", { section = null }, accent = FolioPalette.Olive)
-                        MarkdownArticle(markdown = chosen.markdown, articleId = articleId, renderer = MarkdownRenderer.MIKEPENZ)
-                    }
-                }
-                ReaderActionPanel.Notes -> {
-                    Text("Notas neste dispositivo. Copie um trecho do artigo e cole aqui para anotá-lo.", style = MaterialTheme.typography.bodySmall)
-                    GlassTextField(draft, { draft = it }, "Nova nota", Modifier.fillMaxWidth(), singleLine = false)
-                    GlassTextAction("Salvar nota", { if (draft.isNotBlank()) { save(notes + draft.trim()); draft = "" } }, enabled = draft.isNotBlank(), accent = FolioPalette.Olive)
-                    notes.forEachIndexed { index, note ->
-                        FolioSettingsCard {
-                            Text(note, style = MaterialTheme.typography.bodyMedium)
-                            GlassTextAction("Excluir", { deleteIndex = index }, accent = FolioPalette.Clay)
-                        }
-                    }
-                }
-                ReaderActionPanel.Actions -> {
-                    GlassRow("Compartilhar artigo", {
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, title + "\n" + (url ?: markdown))
-                        }
-                        runCatching { context.startActivity(Intent.createChooser(intent, "Compartilhar artigo")) }
-                    }, icon = Icons.Outlined.Share)
-                    if (!url.isNullOrBlank()) GlassRow("Abrir original", {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-                    }, icon = Icons.Outlined.OpenInNew)
-                }
-            }
-        }
-    }
-    deleteIndex?.let { index ->
-        GlassDialog(onDismiss = { deleteIndex = null }, title = "Excluir nota?", confirm = "Excluir",
-            onConfirm = { save(notes.filterIndexed { i, _ -> i != index }); deleteIndex = null }, dismiss = "Cancelar") {
-            Text("Esta nota será removida deste dispositivo.")
+    GlassSheet(onDismiss = onDismiss, title = sheetTitle, subtitle = title) {
+        when (panel) {
+            ReaderActionPanel.Index -> ReaderIndexContent(navigation, currentItem) { onJump(it, false, true) }
+            ReaderActionPanel.Search -> ReaderSearchContent(navigation, search, onJump)
+            ReaderActionPanel.Notes -> ReaderNotesContent(articleId, navigation, repository) { onJump(it, true, true) }
+            ReaderActionPanel.Speech -> ReaderSpeechContent(speech, currentItem)
         }
     }
 }
 
 @Composable
-internal fun rememberReaderSpeech(markdown: String): Pair<Boolean, () -> Unit> {
-    val context = LocalContext.current
-    var engine by remember { mutableStateOf<TextToSpeech?>(null) }
-    var ready by remember { mutableStateOf(false) }
-    var playing by remember(markdown) { mutableStateOf(false) }
-    val handler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
-    DisposableEffect(context, markdown) {
-        var disposed = false
-        val tts = TextToSpeech(context.applicationContext) { status ->
-            handler.post { if (!disposed) ready = status == TextToSpeech.SUCCESS }
+private fun ColumnScope.ReaderIndexContent(navigation: ReaderNavigationContent?, currentItem: Int, onJump: (Int) -> Unit) {
+    val headings = navigation?.headings.orEmpty()
+    val active = headings.indexOfLast { it.item <= currentItem }
+    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        item {
+            GlassRow("Início do artigo", { onJump(0) }, icon = Icons.Outlined.KeyboardArrowUp,
+                accent = FolioPalette.Olive, value = if (active < 0) "Atual" else null)
         }
-        engine = tts
-        tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) { if (utteranceId == "folio-last") handler.post { if (!disposed) playing = false } }
-            @Deprecated("Deprecated in Java") override fun onError(utteranceId: String?) { handler.post { if (!disposed) playing = false } }
-        })
-        onDispose { disposed = true; ready = false; tts.stop(); tts.shutdown(); engine = null }
-    }
-    return playing to {
-        val tts = engine
-        if (playing) { tts?.stop(); playing = false }
-        else if (ready && tts != null && markdown.isNotBlank()) {
-            val plain = markdown.replace(Regex("!\\[[^]]*]\\([^)]*\\)"), "")
-                .replace(Regex("\\[([^]]+)]\\([^)]*\\)"), "$1").replace(Regex("[#*_\u0060]"), "")
-            val chunks = plain.chunked(minOf(2000, TextToSpeech.getMaxSpeechInputLength()))
-            playing = chunks.isNotEmpty()
-            chunks.forEachIndexed { i, chunk ->
-                tts.speak(chunk, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null,
-                    if (i == chunks.lastIndex) "folio-last" else "folio-$i")
+        if (navigation == null) item { Text("Preparando índice…", Modifier.padding(16.dp), color = FolioPalette.Secondary) }
+        else if (headings.isEmpty()) item {
+            Text("Este artigo não contém títulos de seção no Markdown extraído.",
+                Modifier.padding(16.dp), color = FolioPalette.Secondary, style = MaterialTheme.typography.bodyMedium)
+        }
+        items(headings.size) { index ->
+            val heading = headings[index]
+            Row(Modifier.fillMaxWidth().padding(start = ((heading.level - 1).coerceIn(0, 5) * 12).dp)
+                .pressable({ onJump(heading.item) }, role = androidx.compose.ui.semantics.Role.Button)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (active == index) Icon(Icons.Outlined.CheckCircle, "Seção atual", tint = FolioPalette.Olive)
+                Text(heading.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                    color = if (active == index) FolioPalette.Olive else FolioPalette.Ink)
             }
-        } else android.widget.Toast.makeText(context, "Narração indisponível ou inicializando.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.ReaderSearchContent(
+    navigation: ReaderNavigationContent?, search: ReaderSearchSession,
+    onJump: (Int, Boolean, Boolean) -> Unit,
+) {
+    val query = search.query
+    val matches by produceState<List<ReaderMatch>?>(null, navigation, query) {
+        value = null
+        if (query.isBlank()) value = emptyList()
+        else {
+            delay(120)
+            value = withContext(Dispatchers.Default) { navigation?.search(query).orEmpty() }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GlassTextField(query, { search.query = it.take(250); search.selected = 0 }, "Palavra ou frase", accent = FolioPalette.Olive)
+        val hits = matches
+        if (query.isBlank()) Text("Digite um termo para encontrar trechos do artigo.", color = FolioPalette.Secondary)
+        else if (hits == null) Text("Buscando…", color = FolioPalette.Secondary)
+        else if (hits.isEmpty()) Text("Nenhuma ocorrência encontrada.", color = FolioPalette.Secondary)
+        else {
+            val selected = search.selected.coerceIn(0, hits.lastIndex)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${selected + 1} / ${hits.size}${if (hits.size == 500) "+" else ""}", Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink)
+                GlassCircle({ search.selected = (selected - 1 + hits.size) % hits.size; onJump(hits[search.selected].item, true, false) },
+                    size = 40.dp, label = "Ocorrência anterior") { Icon(Icons.Outlined.KeyboardArrowUp, null, tint = LocalGlassInk.current) }
+                GlassCircle({ search.selected = (selected + 1) % hits.size; onJump(hits[search.selected].item, true, false) },
+                    size = 40.dp, label = "Próxima ocorrência") { Icon(Icons.Outlined.KeyboardArrowDown, null, tint = LocalGlassInk.current) }
+                GlassTextAction("Ir", { onJump(hits[selected].item, true, true) }, accent = FolioPalette.Olive)
+            }
+        }
+    }
+    val hits = matches.orEmpty()
+    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(hits.size) { index ->
+            val hit = hits[index]
+            FolioSettingsCard {
+                val highlight = FolioPalette.OliveSoft
+                Text(buildAnnotatedString {
+                    append(hit.text.substring(0, hit.start))
+                    withStyle(SpanStyle(background = highlight, color = FolioPalette.Ink)) { append(hit.text.substring(hit.start, hit.end)) }
+                    append(hit.text.substring(hit.end))
+                }, color = FolioPalette.Ink, style = MaterialTheme.typography.bodyMedium)
+                GlassTextAction(if (search.selected == index) "Ir para este trecho · selecionado" else "Ir para este trecho", {
+                    search.selected = index; onJump(hit.item, true, true)
+                }, accent = FolioPalette.Olive)
+            }
+        }
+    }
+}
+
+internal fun locateQuote(quote: String, block: Int?, navigation: ReaderNavigationContent?): Int? {
+    if (quote.isBlank()) return null
+    val normalized = quote.replace(Regex("\s+"), " ").trim()
+    val candidates = navigation?.blocks.orEmpty().filter { it.text.contains(normalized, ignoreCase = true) }
+    return candidates.firstOrNull { it.item == block }?.item ?: candidates.singleOrNull()?.item
+}
+
+@Composable
+private fun ColumnScope.ReaderNotesContent(
+    articleId: String, navigation: ReaderNavigationContent?, repository: ArticleRepository,
+    onJump: (Int) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val notes by remember(repository, articleId) { repository.observeAnnotations(articleId) }.collectAsState(emptyList())
+    var quote by remember(articleId) { mutableStateOf("") }
+    var draft by remember(articleId) { mutableStateOf("") }
+    var editId by remember(articleId) { mutableStateOf<String?>(null) }
+    var deletion by remember(articleId) { mutableStateOf<ReaderAnnotationEntity?>(null) }
+    var filter by remember(articleId) { mutableIntStateOf(0) }
+    var message by remember(articleId) { mutableStateOf<String?>(null) }
+    var saving by remember(articleId) { mutableStateOf(false) }
+    LaunchedEffect(repository, articleId) {
+        try { repository.migrateLegacyNotes(articleId) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { message = "Não foi possível migrar as notas antigas; elas continuam preservadas." }
+    }
+    val filtered = notes.filter { when (filter) { 1 -> it.quote.isNotBlank(); 2 -> it.note.isNotBlank(); else -> true } }
+    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Todas", "Destaques", "Notas").forEachIndexed { i, label ->
+                    FolioChoice(filter == i, { filter = i }, Modifier.weight(1f)) {
+                        Text(label, color = FolioPalette.Ink, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
+                }
+            }
+        }
+        item {
+            FolioSettingsCard {
+                Text(if (editId == null) "Novo destaque ou nota" else "Editar anotação",
+                    style = MaterialTheme.typography.titleMedium, color = FolioPalette.Ink)
+                Text("Selecione e copie um trecho no leitor; depois use Colar trecho.",
+                    style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary, modifier = Modifier.padding(vertical = 6.dp))
+                GlassTextField(quote, { quote = it.take(12000) }, "Trecho citado", singleLine = false, accent = FolioPalette.Olive)
+                GlassTextAction("Colar trecho", {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    val pasted = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+                    if (!pasted.isNullOrBlank()) quote = pasted.take(12000) else message = "Nenhum texto copiado."
+                }, accent = FolioPalette.Olive)
+                GlassTextField(draft, { draft = it.take(12000) }, "Sua anotação (opcional)", singleLine = false, accent = FolioPalette.Olive)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassTextAction("Salvar", {
+                        saving = true
+                        val q = quote.trim(); val n = draft.trim(); val id = editId
+                        scope.launch {
+                            try {
+                                repository.saveAnnotation(articleId, q, n, locateQuote(q, null, navigation), id)
+                                quote = ""; draft = ""; editId = null; message = null
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { message = "Não foi possível salvar a anotação." }
+                            finally { saving = false }
+                        }
+                    }, enabled = !saving && (quote.isNotBlank() || draft.isNotBlank()), primary = true, accent = FolioPalette.Olive)
+                    if (editId != null) GlassTextAction("Cancelar", { quote = ""; draft = ""; editId = null })
+                }
+                message?.let { Text(it, color = FolioPalette.Secondary, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+        if (filtered.isEmpty()) item { Text("Nenhuma anotação nesta categoria.", color = FolioPalette.Secondary, modifier = Modifier.padding(8.dp)) }
+        items(filtered, key = { it.id }) { note ->
+            FolioSettingsCard {
+                if (note.quote.isNotBlank()) Text(note.quote, style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic), color = FolioPalette.Ink)
+                if (note.note.isNotBlank()) Text(note.note, style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(vertical = 6.dp))
+                val anchor = locateQuote(note.quote, note.block, navigation)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (anchor != null) GlassTextAction("Ir ao trecho", { onJump(anchor) }, accent = FolioPalette.Olive)
+                    GlassTextAction("Editar", { quote = note.quote; draft = note.note; editId = note.id })
+                    GlassTextAction("Excluir", { deletion = note }, accent = FolioPalette.Clay)
+                }
+            }
+        }
+    }
+    deletion?.let { note ->
+        GlassDialog(onDismiss = { deletion = null }, title = "Excluir anotação?", confirm = "Excluir",
+            onConfirm = {
+                deletion = null
+                scope.launch {
+                    try { repository.deleteAnnotation(articleId, note.id) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { message = "Não foi possível excluir a anotação." }
+                }
+            }, dismiss = "Cancelar") { Text("A exclusão também será sincronizada quando o Drive estiver conectado.") }
+    }
+}
+
+@Composable
+private fun ColumnScope.ReaderSpeechContent(speech: ReaderSpeechState, currentItem: Int) {
+    var settings by remember { mutableStateOf(false) }
+    var chooseLanguage by remember { mutableStateOf(false) }
+    var chooseVoice by remember { mutableStateOf(false) }
+    val locale = Locale.getDefault()
+    fun languageLabel(tag: String?) = tag?.let { Locale.forLanguageTag(it).getDisplayName(locale) } ?: "Não identificado"
+    LaunchedEffect(speech, speech.total) { speech.startNear(currentItem) }
+    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            FolioSettingsCard {
+                Text(if (speech.detecting) "Identificando idioma…" else languageLabel(speech.effectiveLanguage),
+                    style = MaterialTheme.typography.titleMedium, color = FolioPalette.Ink)
+                Text(if (speech.language.isBlank()) "Idioma automático" else "Idioma escolhido para este artigo",
+                    style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
+                Text(speech.excerpt.take(300), style = MaterialTheme.typography.bodyMedium,
+                    color = FolioPalette.Ink, modifier = Modifier.padding(vertical = 12.dp), maxLines = 5)
+                if (speech.total > 1) GlassSlider(speech.position.toFloat(), { speech.seek(it.toInt()) },
+                    range = 0f..(speech.total - 1).toFloat(), accent = FolioPalette.Olive)
+                Text(if (speech.total > 0) "Trecho ${speech.position + 1} de ${speech.total}" else "Preparando narração…",
+                    color = FolioPalette.Secondary, style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    GlassCircle({ speech.skip(-1) }, size = 48.dp, label = "Trecho anterior") { Icon(Icons.Outlined.SkipPrevious, null, tint = LocalGlassInk.current) }
+                    GlassCircle({ speech.toggle() }, size = 60.dp, tint = FolioPalette.Olive, solid = true,
+                        label = if (speech.playing) "Pausar" else "Reproduzir") {
+                        Icon(if (speech.playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, null, tint = LocalGlassInk.current)
+                    }
+                    GlassCircle({ speech.skip(1) }, size = 48.dp, label = "Próximo trecho") { Icon(Icons.Outlined.SkipNext, null, tint = LocalGlassInk.current) }
+                }
+                if (!speech.ready) Text("Inicializando o motor de voz…", color = FolioPalette.Secondary, style = MaterialTheme.typography.bodySmall)
+                speech.error?.let { Text(it, color = FolioPalette.Clay, style = MaterialTheme.typography.bodySmall) }
+                GlassRow("Configurações de voz", { settings = !settings }, icon = Icons.Outlined.Settings,
+                    accent = FolioPalette.Olive, value = if (settings) "Fechar" else "Abrir")
+            }
+        }
+        if (settings || (speech.ready && !speech.detecting && speech.effectiveLanguage == null)) {
+            item {
+                FolioSettingsCard {
+                    GlassRow("Idioma", { chooseLanguage = !chooseLanguage; chooseVoice = false }, icon = Icons.Outlined.Language,
+                        value = languageLabel(speech.effectiveLanguage), accent = FolioPalette.Olive)
+                    GlassRow("Voz", { chooseVoice = !chooseVoice; chooseLanguage = false }, value = if (speech.voiceName.isBlank()) "Automática" else "Personalizada", accent = FolioPalette.Olive)
+                    Text("Velocidade · ${String.format(locale, "%.2f", speech.speed)}×", color = FolioPalette.Ink)
+                    GlassSlider(speech.speed, speech::changeSpeed, range = .5f..2f, accent = FolioPalette.Olive)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Tonalidade · ${String.format(locale, "%.2f", speech.pitch)}", color = FolioPalette.Ink)
+                    GlassSlider(speech.pitch, speech::changePitch, range = .7f..1.3f, accent = FolioPalette.Olive)
+                    GlassRow("Acompanhar texto", { speech.follow = !speech.follow }, trailing = {
+                        GlassToggle(speech.follow, { speech.follow = it }, accent = FolioPalette.Olive)
+                    })
+                    GlassRow("Temporizador", {
+                        val options = listOf(0, 15, 30, 60)
+                        speech.sleep(options[(options.indexOf(speech.sleepMinutes) + 1) % options.size])
+                    }, icon = Icons.Outlined.Timer, value = if (speech.sleepMinutes == 0) "Desligado" else "${speech.sleepMinutes} min", accent = FolioPalette.Olive)
+                }
+            }
+            if (chooseLanguage) {
+                item { GlassRow("Detectar automaticamente", { speech.chooseLanguage(""); chooseLanguage = false },
+                    value = if (speech.language.isBlank()) "Atual" else null, accent = FolioPalette.Olive) }
+                items(speech.languages) { tag ->
+                    GlassRow(languageLabel(tag), { speech.chooseLanguage(tag); chooseLanguage = false },
+                        value = if (speech.language == tag) "Atual" else null, accent = FolioPalette.Olive)
+                }
+            }
+            if (chooseVoice) {
+                item { GlassRow("Voz automática", { speech.chooseVoice(""); chooseVoice = false }, value = if (speech.voiceName.isBlank()) "Atual" else null) }
+                items(speech.matchingVoices, key = { it.name }) { voice ->
+                    GlassRow(voice.name, { speech.chooseVoice(voice.name); chooseVoice = false },
+                        value = if (voice.isNetworkConnectionRequired) "Online" else "Offline", accent = FolioPalette.Olive)
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+internal fun LibraryAnnotationsSheet(repository: ArticleRepository, articles: List<Article>,
+    onOpen: (Article) -> Unit, onDismiss: () -> Unit) {
+    val notes by remember(repository) { repository.observeAllAnnotations() }.collectAsState(emptyList())
+    val titles = remember(articles) { articles.associateBy { it.id } }
+    LaunchedEffect(repository, titles.keys) {
+        titles.keys.forEach {
+            try { repository.migrateLegacyNotes(it) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { /* Old preferences remain intact; opening the article permits retry. */ }
+        }
+    }
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(notes, query, titles) {
+        notes.filter { note -> titles.containsKey(note.articleId) &&
+            (query.isBlank() || listOf(note.quote, note.note, titles[note.articleId]?.title.orEmpty()).any { it.contains(query, ignoreCase = true) }) }
+    }
+    GlassSheet(onDismiss = onDismiss, title = "Anotações", subtitle = "Destaques e notas da sua biblioteca") {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            GlassTextField(query, { query = it }, "Buscar nas anotações", accent = FolioPalette.Olive)
+        }
+        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (filtered.isEmpty()) item {
+                Text("Nenhuma anotação encontrada.", color = FolioPalette.Secondary, modifier = Modifier.padding(8.dp))
+            }
+            items(filtered, key = { it.articleId + ":" + it.id }) { note ->
+                FolioSettingsCard {
+                    Text(titles[note.articleId]?.title.orEmpty(), color = FolioPalette.Olive, style = MaterialTheme.typography.labelMedium)
+                    if (note.quote.isNotBlank()) Text(note.quote, color = FolioPalette.Ink, style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic))
+                    if (note.note.isNotBlank()) Text(note.note, color = FolioPalette.Secondary, style = MaterialTheme.typography.bodyMedium)
+                    GlassTextAction("Abrir artigo e notas", { titles[note.articleId]?.let(onOpen) }, accent = FolioPalette.Olive)
+                }
+            }
+        }
     }
 }
