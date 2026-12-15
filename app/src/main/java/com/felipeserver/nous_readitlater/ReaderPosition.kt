@@ -13,13 +13,16 @@ internal data class ReaderPosition(val offset: Int, val range: Int, val layout: 
 internal class ReaderPositionStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("folio_reader_positions", Context.MODE_PRIVATE)
     fun activeArticle(): String? = prefs.getString("active", null)
-    fun setActiveArticle(id: String?) { prefs.edit().putString("active", id).apply() }
+    fun setActiveArticle(id: String?) {
+        if (activeArticle() != id) prefs.edit().putString("active", id).apply()
+    }
     fun load(id: String): ReaderPosition? {
         val offset = prefs.getInt("$id.offset", -1)
         if (offset < 0) return null
         return ReaderPosition(offset, prefs.getInt("$id.range", 0), prefs.getString("$id.layout", "").orEmpty())
     }
     fun save(id: String, position: ReaderPosition) {
+        if (load(id) == position) return
         prefs.edit().putInt("$id.offset", position.offset).putInt("$id.range", position.range)
             .putString("$id.layout", position.layout).apply()
     }

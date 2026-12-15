@@ -165,6 +165,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
@@ -1920,7 +1921,7 @@ private fun ArticleScreen(
         }
     }
     val publishProgress by rememberUpdatedState(onProgress)
-    LaunchedEffect(article.id) {
+    LaunchedEffect(article.id, cleanedMarkdown, readerReservePx) {
         snapshotFlow {
             if (scrollState.maxValue != Int.MAX_VALUE && restoredArticleId == article.id) readProgress else null
         }.collect { progress -> if (progress != null) publishProgress(progress) }
@@ -2759,17 +2760,11 @@ internal fun ReadingProgressIndicator(
     onSpeech: () -> Unit = {},
     onPanel: (ReaderActionPanel) -> Unit = {},
 ) {
-    val animatedProgress by animateFloatAsState(
+    val animatedProgress = animateFloatAsState(
         targetValue = progress.coerceIn(0f, 100f),
         animationSpec = if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy),
         label = "reading-progress",
     )
-    val remainingMinutes = (articleMinutes * (100f - animatedProgress) / 100f).roundToInt().coerceAtLeast(0)
-    val remainingLabel = when {
-        animatedProgress >= 99.5f -> "Concluído"
-        remainingMinutes == 0 -> "Menos de 1 min"
-        else -> "$remainingMinutes min restantes"
-    }
     Box(
         modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp)
             .padding(bottom = maxOf(bottomInset, 12.dp)),
@@ -2788,10 +2783,9 @@ internal fun ReadingProgressIndicator(
             Row(Modifier.fillMaxWidth().height(48.dp).pressable(onToggleExpanded, role = androidx.compose.ui.semantics.Role.Button)
                 .semantics { stateDescription = if (expanded) "Ações expandidas" else "Ações recolhidas"; contentDescription = "Ações de leitura" }
                 .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${animatedProgress.roundToInt()}% lido", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = FolioPalette.Ink, maxLines = 1)
-                ProgressBar(animatedProgress / 100f, Modifier.weight(1f).padding(horizontal = 12.dp))
-                Text(remainingLabel, style = MaterialTheme.typography.labelSmall, color = FolioPalette.Secondary, maxLines = 1)
+                ReaderProgressLabel(animatedProgress)
+                ProgressBar({ animatedProgress.value / 100f }, Modifier.weight(1f).padding(horizontal = 12.dp))
+                ReaderRemainingLabel(animatedProgress, articleMinutes)
                 Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 4.dp).size(18.dp).graphicsLayer { rotationZ = 180f * (1f - reveal.coerceIn(0f, 1f)) }, tint = FolioPalette.Olive)
             }
             AnimatedVisibility(visible = expanded,
@@ -2821,10 +2815,36 @@ private fun ReaderQuickAction(label: String, icon: androidx.compose.ui.graphics.
 }
 
 @Composable
-private fun ProgressBar(progress: Float, modifier: Modifier = Modifier, trackColor: Color = FolioPalette.Border) {
-    Box(modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(trackColor)) {
-        Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(FolioPalette.Olive))
-    }
+private fun ReaderProgressLabel(progress: androidx.compose.runtime.State<Float>) {
+    val percent by remember(progress) { derivedStateOf { progress.value.roundToInt() } }
+    Text("$percent% lido", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+        color = FolioPalette.Ink, maxLines = 1)
+}
+
+@Composable
+private fun ReaderRemainingLabel(progress: androidx.compose.runtime.State<Float>, articleMinutes: Int) {
+    val label by remember(progress, articleMinutes) { derivedStateOf {
+        val remaining = (articleMinutes * (100f - progress.value) / 100f).roundToInt().coerceAtLeast(0)
+        when {
+            progress.value >= 99.5f -> "Concluído"
+            remaining == 0 -> "Menos de 1 min"
+            else -> "$remaining min restantes"
+        }
+    } }
+    Text(label, style = MaterialTheme.typography.labelSmall, color = FolioPalette.Secondary, maxLines = 1)
+}
+
+@Composable
+private fun ProgressBar(progress: () -> Float, modifier: Modifier = Modifier, trackColor: Color = FolioPalette.Border) {
+    val fill = FolioPalette.Olive
+    Box(modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(trackColor)
+        .drawBehind {
+            val width = size.width * progress().coerceIn(0f, 1f)
+            if (width > 0f) {
+                val radius = minOf(width, size.height) / 2f
+                drawRoundRect(fill, size = Size(width, size.height), cornerRadius = CornerRadius(radius))
+            }
+        })
 }
 
 private val readerNavigationItems = listOf(

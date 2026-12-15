@@ -43,3 +43,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-reader-resume-001] [experiment/artefact-foundation] **Correções:** Progresso máximo monotônico local e na aplicação de sync, posição de leitura independente persistida por artigo e reabertura do leitor ativo; SVG inline decorativo removido da apresentação sem alterar Markdown original. Testes de regressão adicionados.
 
 - [folio-perf-reader-001] [experiment/artefact-foundation] **Desempenho:** Progresso exato isolado do escopo global de composição; dock observa apenas porcentagem inteira, persistência de posição limitada durante rolagem com flush final, estilo Markdown e handler reutilizados; redução de movimento respeitada no progresso. Validação integrada pendente.
+
+- [folio-perf-reader-002] [experiment/artefact-foundation] **Desempenho:** Isola a animação de progresso na fase de desenho, atualiza textos apenas quando seu conteúdo muda e evita gravações idênticas da posição de leitura. Validação pendente.
