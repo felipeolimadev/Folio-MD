@@ -204,9 +204,9 @@ Copy this file into each application's root AGENTS.md (merge with existing instr
 
 ## Source of truth
 
-The private repository [NOUS-DesignSystem](https://github.com/felipeolimadev/Design-System-NOUS) owns shared UI. Before changing UI, read its [design specification](https://github.com/felipeolimadev/Design-System-NOUS/blob/main/docs/DESIGN.md), [public component inventory](https://github.com/felipeolimadev/Design-System-NOUS/blob/main/docs/COMPONENTS.md), [component contribution guide](https://github.com/felipeolimadev/Design-System-NOUS/blob/main/docs/COMPONENT-CONTRIBUTION.md) and actual Kotlin source. Use authorized GitHub access; do not assume a private URL is readable without credentials. Read the version corresponding to the consumer's pinned dependency, and consult current main for prospective contributions.
+The private repository [NOUS Design System](https://github.com/felipeolimadev/Design-System-NOUS), branch main, owns shared UI. Before changing shared UI, read its [consumer integration contract](https://github.com/felipeolimadev/Design-System-NOUS/blob/main/docs/CONSUMER-INTEGRATION.md), [Artefact port scope](https://github.com/felipeolimadev/Design-System-NOUS/blob/main/docs/ARTEFACT-PORT.md), [roadmap](https://github.com/felipeolimadev/Design-System-NOUS/blob/main/docs/ROADMAP.md) and actual Kotlin source. Use authorized GitHub access; do not assume a private URL is readable without credentials. Read the version corresponding to the consumer's pinned dependency; use main for prospective contributions.
 
-## Consumption
+## Consumption (legacy integration; superseded by the official Artefact migration policy)
 
 - Root Compose UI must be wrapped in NousTheme; map application appearance and accessibility preferences into it.
 - Use NousColors, MaterialTheme.typography, NousSpacing, NousShapes, NousElevation, NousMotion and shared components. Material 3 primitives are allowed for simple gaps when themed and composed from shared tokens; do not create local alternatives for existing shared components.
@@ -227,22 +227,24 @@ The private repository [NOUS-DesignSystem](https://github.com/felipeolimadev/Des
 
 Capture current visual and behavioral baselines; migrate one screen or family at a time. Keep app-specific logic and data intact. Verify light/dark, large text, accessibility, keyboard, RTL, transparency and regression behavior. Remove legacy components and direct engine dependencies only after every call site is migrated and tests pass. Report unverified checks and visual differences in the PR. Do not make broad visual redesigns as part of a mechanical migration.
 
-## NOUS Design System — Remote Dependency and Mandatory Pre-Build Synchronization
+## NOUS Design System oficial — branch main (2026-12-15)
 
-This owner-authorized policy supersedes conflicting legacy design-system dependency and build instructions in this file. Preserve product-specific behavior, approved layouts, signing and existing build-host requirements.
+A única fonte oficial de código compartilhado é https://github.com/felipeolimadev/Design-System-NOUS na branch `main`. A main contém a fundação Artefact Foundation. Organic Spatial foi descontinuado; não usar nem recriar essa arquitetura. A antiga `experiment/artefact-foundation` é apenas origem/histórico da promoção, não destino para novas contribuições.
 
-- Canonical source: https://github.com/felipeolimadev/Design-System-NOUS (main). Read its DESIGN, COMPONENTS, INTEGRATION, COMPONENT-CONTRIBUTION and CONSUMER-AGENTS documentation before UI work.
-- The only authorized compiled shared Design System dependency is `com.felipeserver.nous:designsystem` from the private Maven registry `https://maven.pkg.github.com/felipeolimadev/Design-System-NOUS`. Pin an exact published version in the version catalog or equivalent. Never use a local checkout, composite build, includeBuild substitution, mavenLocal, vendored sources, local AAR/JAR or dynamic version for this artifact.
-- Before EVERY APK-producing build (debug, release, flavors, test APKs, Android Studio, CLI, VM and CI), authenticate to GitHub, check the current upstream main SHA and its successful publication workflow, inspect authenticated Maven metadata, select the published artifact corresponding to that SHA (development versions use base-dev.run.attempt), update the pinned version BEFORE Gradle configuration, and build with --refresh-dependencies. Verify the resolved version. Do not select versions lexicographically or assume publication succeeded. Stable release builds require the approved stable version and an explicit release-policy decision if it differs from main.
-- If publication is pending, retry with a bounded timeout; if failed, investigate and correct when authorized. If the package or credentials are unavailable, block the APK build with a clear diagnostic. No offline or stale-cache fallback. Do not report a successful build without evidence.
-- Use global Gradle properties gpr.user/gpr.key or GITHUB_ACTOR/GITHUB_TOKEN with authorized package and repository read access. Never commit or print secrets. Verify cross-repository CI permissions; use an authorized classic PAT with read:packages where needed.
-- On the next implementation/build task, audit and migrate existing Gradle wiring, implement a reusable pre-build synchronization script and fail-closed Gradle/CI guard, and test success and failure paths. Preserve existing VM build and signing rules; synchronize and commit the exact dependency pin before transferring the intended SHA to the build host. Do not claim enforcement is implemented until verified.
-- Use shared public components and tokens; keep app-specific logic local. For missing reusable components, delegate to the central Design System repository, follow contribution and visual approval rules, test, push approved changes to main, verify publication, then synchronize the consumer. Never fork shared UI locally.
-- Report the resolved package version, upstream SHA, build/test evidence and blockers. Apply this policy to all agents and subagents.
+Antes de qualquer trabalho de UI compartilhada, ler o [contrato central de integração](https://github.com/felipeolimadev/Design-System-NOUS/blob/main/docs/CONSUMER-INTEGRATION.md), o AGENTS.md, README.md, docs/ARTEFACT-PORT.md e docs/ROADMAP.md da main e conferir as APIs reais de `:designsystem`/`:backdrop`. Não referenciar os antigos docs DESIGN/COMPONENTS/INTEGRATION/COMPONENT-CONTRIBUTION/CONSUMER-AGENTS/VALIDATION: eles não existem na estrutura atual.
 
-## Mandatory pre-build sync
+Novas integrações/migrações aprovadas devem consumir somente versões Maven exatas e imutáveis do GitHub Packages privado:
+- `com.nous:designsystem:<versão>`
+- `com.nous:backdrop:<mesma-versão>` (transitiva; não declarar diretamente sem necessidade real).
+- Repositório: `https://maven.pkg.github.com/felipeolimadev/Design-System-NOUS`.
+- Baseline publicada na promoção: `0.1.0-artefact.13`, run `49580875975`, commit publicado `097158f0967d7538a4457887cf110f4d040b15c9`. Essa publicação ocorreu antes da promoção, na antiga branch experimental; o código dos módulos foi incorporado à main sem alteração. A proveniência do run deve permanecer histórica e não significa que novas alterações devam ocorrer naquela branch. Verificar SHA ancestral, sucesso do run e POMs/versões pareadas antes de consumir.
+- O grupo `com.felipeserver.nous` é legado. Não usar para novas integrações. A biblioteca atual declara minSdk 29; não alterar o minSdk do aplicativo sem análise específica.
 
-Run `python3 tools/sync_design_system.py --write` (Windows: `python tools/sync_design_system.py --write`), commit the lock file and run `python3 tools/nous_check.py . --consumer` before building. Always pass `--refresh-dependencies` to Gradle APK tasks. The verifier rejects stale pins and missing private registry authorization. No local fallback. CI uses `NOUS_PACKAGES_USER` and `NOUS_PACKAGES_TOKEN` with upstream repository, Actions and package read access. Never commit credentials.
+Pins devem ser exatos e registrados em `gradle/nous-design-system.lock.json`. Atualizar somente numa tarefa explícita, após publicação imutável bem-sucedida e validação do consumidor. Nunca usar versão dinâmica, dependência de branch, checkout local, `includeBuild`, `mavenLocal`, AAR/JAR manual ou cópia de fontes. Commits apenas documentais na main não exigem nova publicação se os módulos de código não mudaram.
+
+Publicações do Design System **não podem disparar builds, migrações ou atualização automática de pins** nos aplicativos. Cada consumidor sincroniza manualmente quando uma tarefa autorizar. Builds continuam seguindo alterações relevantes do próprio app e/ou `workflow_dispatch`, conforme a política local. Preservar IDs de pacote, assinatura, dados locais, armazenamento e integrações de cada aplicativo. Não criar branches sem autorização e não misturar esta atualização documental com migração de código.
+
+**Estado deste consumidor:** a branch `main` do Folio ainda registra a integração legada `com.felipeserver.nous:designsystem` (pin `0.1.0-dev.48.1`). A integração Artefact ativa está isolada na branch de trabalho `experiment/artefact-foundation`, que já consome `com.nous:designsystem:0.1.0-artefact.13` com verificação própria. Não migrar a main nem mesclar branches neste ajuste documental; preservar a branch ativa e seguir o contrato central ao continuar nela.
 
 ## GitHub Actions APK artifacts
 
