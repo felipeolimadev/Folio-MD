@@ -55,11 +55,15 @@ def main():
         f"Section {i}. The reader renders an editorial paragraph with repeated words, text layout and a moving background. "
         "A consistent article lets us compare graphics performance across rendering profiles. " * 3 for i in range(1, 65))
     results = []
-    for profile in ("Quality", "Adaptive", "Performance", "Quality"):
+    for mode in ("full", "opaque", "no_motion", "opaque_no_motion", "full"):
+        profile = "Quality"
         index = len(results) + 1
-        name = f"{index}-{profile}"
+        name = f"{index}-{mode}"
         shell("am", "force-stop", pkg)
-        prefs("nous_preferences", f'<string name="theme">dark</string><string name="glass_performance">{profile}</string><boolean name="glass_reduce_transparency" value="false"/>')
+        opaque = str(mode.startswith("opaque")).lower()
+        prefs("nous_preferences", f'<string name="theme">dark</string><string name="glass_performance">{profile}</string><boolean name="glass_reduce_transparency" value="{opaque}"/>')
+        for setting in ("animator_duration_scale", "transition_animation_scale", "window_animation_scale"):
+            shell("settings", "put", "global", setting, "0" if "no_motion" in mode else "1")
         shell("am", "start", "-W", "-n", activity, "-a", "android.intent.action.SEND", "-t", "text/plain", "--es", "android.intent.extra.TEXT", article, timeout=120)
         time.sleep(12)
         screenshot(name + "-before")
@@ -67,6 +71,23 @@ def main():
         ui = shell("cat", "/sdcard/folio-bench.xml")
         (out / (name + "-ui.txt")).write_text(ui)
         assert "Folio benchmark fixture" in ui or "Section 1." in ui, "Reader fixture was not visible"
+        config = """buffers { size_kb: 32768 fill_policy: RING_BUFFER }
+data_sources { config { name: "linux.ftrace" ftrace_config {
+  ftrace_events: "sched/sched_switch"
+  ftrace_events: "sched/sched_wakeup"
+  atrace_categories: "gfx"
+  atrace_categories: "view"
+  atrace_categories: "input"
+  atrace_apps: "com.felipeserver.nous_readitlater"
+} } }
+data_sources { config { name: "android.surfaceflinger.frametimeline" } }
+duration_ms: 18000
+"""
+        remote = "/data/misc/perfetto-traces/folio-" + name
+        proc = subprocess.Popen(["adb", "shell", "perfetto", "--txt", "-c", "-", "-o", remote], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        proc.stdin.write(config.encode())
+        proc.stdin.close()
+        time.sleep(1)
         shell("dumpsys", "gfxinfo", pkg, "reset")
         # Repeat identical gestures; capture all counters over the entire window.
         for i in range(12):
@@ -79,7 +100,12 @@ def main():
         screenshot(name + "-after")
         metrics = parse_gfx(gfx)
         assert metrics.get("frames", 0) >= 20, "Not enough frames"
-        results.append(dict(profile=profile, **metrics))
+        proc.wait(timeout=35)
+        if proc.returncode == 0:
+            adb("pull", remote, str(out / (name + ".perfetto-trace")))
+        else:
+            (out / (name + "-trace-error.txt")).write_bytes(proc.stderr.read())
+        results.append(dict(profile=profile, mode=mode, trace_ok=proc.returncode == 0, **metrics))
         (out / "results.json").write_text(json.dumps(results, indent=2))
     print(json.dumps(results, indent=2))
 
