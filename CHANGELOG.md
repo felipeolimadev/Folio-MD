@@ -31,3 +31,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-fast-feedback-001] [experiment/artefact-foundation] **Desempenho:** Separada a validação Kotlin/JVM da entrega APK, com cache Gradle, Robolectric/Roborazzi e teste visual e interativo do seletor de desempenho; assinatura permanece obrigatória para distribuição.
 
 - [folio-visual-artifacts-001] [experiment/artefact-foundation] **Melhorias:** Entrega obrigatória de previews reais como arquivos anexados à conversa para facilitar a inspeção no celular.
+
+- [folio-visual-html-001] [experiment/artefact-foundation] **Melhorias:** Padronizada a entrega de previews em um único HTML autocontido, sem PDF ou ZIP.
