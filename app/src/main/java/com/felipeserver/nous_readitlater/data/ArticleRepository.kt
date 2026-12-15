@@ -366,9 +366,9 @@ class ArticleRepository(
     }
 
     suspend fun setReadingProgress(articleId: String, fraction: Float, openedAt: Long? = null) {
-        val value = fraction.coerceIn(0f, 1f)
         database.withTransaction {
-            val before = dao.getArticle(articleId)
+            val before = dao.getArticle(articleId) ?: return@withTransaction
+            val value = com.felipeserver.nous_readitlater.maximumReadProgress(before.readProgress, fraction)
             dao.setReadingProgress(articleId, value, openedAt)
             currentSyncAccount()?.let { account ->
                 val fields = buildMap {
@@ -428,7 +428,7 @@ class ArticleRepository(
             primaryProcessor = text("primaryProcessor", old.primaryProcessor),
             createdAt = number("createdAt", old.createdAt) ?: old.createdAt,
             archivedAt = number("archivedAt", old.archivedAt), isRead = flag("isRead", old.isRead),
-            readProgress = (fields["readProgress"]?.toFloatOrNull() ?: old.readProgress).coerceIn(0f, 1f),
+            readProgress = com.felipeserver.nous_readitlater.maximumReadProgress(old.readProgress, fields["readProgress"]?.toFloatOrNull() ?: old.readProgress),
             lastOpenedAt = number("lastOpenedAt", old.lastOpenedAt),
         ))
     }

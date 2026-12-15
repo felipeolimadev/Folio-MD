@@ -39,3 +39,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-action-bar-jvm-002] [experiment/artefact-foundation] **Correções:** Filtro Gradle --tests reconhecido pelo guard de assinatura; bootstrap visual exige revisão antes de aprovação do CI.
 
 - [folio-action-bar-jvm-003] [experiment/artefact-foundation] **Melhorias:** Seis referências visuais reais da Action Bar aprovadas pelo proprietário e versionadas; CI volta à verificação estrita sem gravação automática.
+
+- [folio-reader-resume-001] [experiment/artefact-foundation] **Correções:** Progresso máximo monotônico local e na aplicação de sync, posição de leitura independente persistida por artigo e reabertura do leitor ativo; SVG inline decorativo removido da apresentação sem alterar Markdown original. Testes de regressão adicionados.

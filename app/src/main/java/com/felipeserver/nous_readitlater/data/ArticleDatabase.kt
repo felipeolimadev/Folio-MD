@@ -107,7 +107,7 @@ interface ArticleDao {
     @Query("UPDATE articles SET isRead = :isRead WHERE id = :articleId")
     suspend fun setRead(articleId: String, isRead: Boolean)
 
-    @Query("UPDATE articles SET readProgress = :progress, lastOpenedAt = COALESCE(:openedAt, lastOpenedAt) WHERE id = :articleId")
+    @Query("UPDATE articles SET readProgress = MAX(readProgress, :progress), lastOpenedAt = COALESCE(:openedAt, lastOpenedAt) WHERE id = :articleId")
     suspend fun setReadingProgress(articleId: String, progress: Float, openedAt: Long?)
 
     @Query("DELETE FROM articles WHERE id = :articleId")

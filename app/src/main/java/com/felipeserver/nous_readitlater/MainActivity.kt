@@ -233,6 +233,7 @@ import com.felipeserver.nous_readitlater.data.SharedInputParser
 import com.felipeserver.nous_readitlater.data.SourceKind
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -482,7 +483,10 @@ private fun ReaderApp(
     onReaderTypographyChange: (Boolean, Int, ReaderLineSpacing) -> Unit,
     onShareConsumed: (String) -> Unit,
 ) {
-    var screen by rememberSaveable { mutableStateOf(ReaderScreen.Library) }
+    val positionContext = LocalContext.current
+    val positionStore = remember(positionContext) { ReaderPositionStore(positionContext) }
+    val activeReader = remember { positionStore.activeArticle() }
+    var screen by rememberSaveable { mutableStateOf(if (activeReader != null) ReaderScreen.Article else ReaderScreen.Library) }
     var previousScreen by rememberSaveable { mutableStateOf(ReaderScreen.Library) }
     var settingsReturnScreen by rememberSaveable { mutableStateOf(ReaderScreen.Library) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -491,7 +495,7 @@ private fun ReaderApp(
     var selectedFilter by rememberSaveable { mutableStateOf(ReadingFilter.All) }
     var articleSort by rememberSaveable { mutableStateOf(ArticleSort.Newest) }
     var searchFilter by rememberSaveable { mutableStateOf(SearchFilter.All) }
-    var selectedArticleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedArticleId by rememberSaveable { mutableStateOf(activeReader) }
     var previewRefresh by remember { mutableStateOf(0) }
     var selectedProcessorId by rememberSaveable { mutableStateOf(ProcessorId.KLEAD.storedValue) }
     var selectedMarkdownRenderer by rememberSaveable(selectedArticleId) { mutableStateOf(MarkdownRenderer.ENRICHED.storedValue) }
@@ -541,7 +545,13 @@ private fun ReaderApp(
         }
     }
 
-    val savedArticles by repository.observeArticles().collectAsState(initial = emptyList())
+    val loadedArticles by repository.observeArticles().collectAsState(initial = null as List<SavedArticle>?)
+    val savedArticles = loadedArticles.orEmpty()
+    LaunchedEffect(loadedArticles, screen, selectedArticleId) {
+        if (screen == ReaderScreen.Article && loadedArticles != null && selectedArticleId != null && savedArticles.none { it.id == selectedArticleId } && selectedArticleId == activeReader) {
+            screen = ReaderScreen.Library
+        }
+    }
     val articles = remember(savedArticles, previewRefresh) {
         savedArticles.map { saved ->
             val host = if (saved.sourceKind == SourceKind.LINK) {
@@ -664,7 +674,7 @@ private fun ReaderApp(
         }
     }
 
-    val article = articles.firstOrNull { it.id == selectedArticleId } ?: articles.firstOrNull()
+    val article = articles.firstOrNull { it.id == selectedArticleId } ?: articles.firstOrNull().takeUnless { screen == ReaderScreen.Article }
     val detailsFlow = remember(article?.id, repository) {
         article?.let { repository.observeArticleDetails(it.id) } ?: flowOf(null)
     }
@@ -692,6 +702,8 @@ private fun ReaderApp(
         try {
             val id = repository.captureSharedContent(share.text)
             selectedArticleId = id
+            readerOpeningFraction = 0f
+            readerProgress = 0f
             previousScreen = ReaderScreen.Library
             screen = ReaderScreen.Article
             selectedProcessorId = ProcessorId.KLEAD.storedValue
@@ -730,7 +742,7 @@ private fun ReaderApp(
     }
     val onOpenArticle: (Article) -> Unit = { selected ->
         selectedArticleId = selected.id
-        readerOpeningFraction = selected.saved?.readProgress?.takeUnless { selected.complete } ?: 0f
+        readerOpeningFraction = selected.saved?.readProgress ?: 0f
         readerProgress = readerOpeningFraction * 100f
         application?.backgroundScope?.launch {
             repository.setReadingProgress(selected.id, selected.saved?.readProgress ?: 0f, System.currentTimeMillis())
@@ -755,6 +767,12 @@ private fun ReaderApp(
 
     val isReader = screen == ReaderScreen.Article && article != null
     val readingId = if (isReader) article?.id else null
+    LaunchedEffect(screen, selectedArticleId) {
+        positionStore.setActiveArticle(selectedArticleId.takeIf { screen == ReaderScreen.Article })
+    }
+    LaunchedEffect(readingId, article?.saved?.readProgress) {
+        if (readingId != null) readerProgress = maxOf(readerProgress, (article?.saved?.readProgress ?: 0f) * 100f)
+    }
     var readerActionsExpanded by remember(readingId) { mutableStateOf(false) }
     var readerActionPanel by remember(readingId) { mutableStateOf<ReaderActionPanel?>(null) }
     val actionMarkdown = if (isReader) currentArticleDetails?.results?.firstOrNull { it.processorId == selectedProcessorId }?.markdown
@@ -763,10 +781,14 @@ private fun ReaderApp(
     BackHandler(enabled = readerActionsExpanded || readerActionPanel != null) {
         if (readerActionPanel != null) readerActionPanel = null else readerActionsExpanded = false
     }
-    val latestReaderProgress by rememberUpdatedState(readerProgress)
-    val persistedReadingProgress by rememberUpdatedState((article?.saved?.readProgress ?: 0f) * 100f)
+    val latestReaderProgress = remember(readingId) { mutableStateOf(readerProgress) }
+    val persistedReadingProgress = remember(readingId) { mutableStateOf((article?.saved?.readProgress ?: 0f) * 100f) }
+    androidx.compose.runtime.SideEffect {
+        latestReaderProgress.value = readerProgress
+        persistedReadingProgress.value = (article?.saved?.readProgress ?: 0f) * 100f
+    }
     LaunchedEffect(readingId, readerProgress) {
-        if (readingId != null && kotlin.math.abs(readerProgress - persistedReadingProgress) >= 1f) {
+        if (readingId != null && readerProgress - persistedReadingProgress.value >= 1f) {
             delay(2_000)
             repository.setReadingProgress(readingId, readerProgress / 100f)
         }
@@ -774,8 +796,8 @@ private fun ReaderApp(
     val lifecycle = (LocalContext.current as? androidx.lifecycle.LifecycleOwner)?.lifecycle
     DisposableEffect(readingId, lifecycle) {
         fun flushProgress() {
-            val progress = latestReaderProgress
-            if (readingId != null && kotlin.math.abs(progress - persistedReadingProgress) >= 0.05f) {
+            val progress = latestReaderProgress.value
+            if (readingId != null && progress > persistedReadingProgress.value) {
                 application?.backgroundScope?.launch { repository.setReadingProgress(readingId, progress / 100f) }
             }
         }
@@ -929,7 +951,7 @@ private fun ReaderApp(
                     processingError = processingError,
                     favorite = favorite,
                     isRead = currentArticle.complete,
-                    progress = readerOpeningFraction * 100f,
+                    progress = maxOf(readerOpeningFraction, currentArticle.saved?.readProgress ?: 0f) * 100f,
                     onReaderControlsVisibilityChange = { readerControlsVisible = it },
                     onReaderScroll = { readerActionsExpanded = false },
                     useSerif = readerUseSerif,
@@ -946,7 +968,7 @@ private fun ReaderApp(
                         if (currentArticle.archivedAt == null) archiveArticle(currentArticle) else restoreArticle(currentArticle)
                         screen = previousScreen
                     },
-                    onProgress = { value -> readerProgress = value },
+                    onProgress = { value -> readerProgress = maxOf(readerProgress, value) },
                     onReadToEnd = { setArticleRead(currentArticle, true) },
                     onSelectProcessor = onProcessorSelected,
                     onSelectMarkdownRenderer = { selectedMarkdownRenderer = it.storedValue },
@@ -1780,16 +1802,17 @@ private fun ArticleScreen(
 ) {
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
-    val scrollState = rememberScrollState()
+    val positionStore = remember(context) { ReaderPositionStore(context) }
+    val scrollState = key(article.id) { rememberScrollState() }
     GlassPerformanceMotion { scrollState.isScrollInProgress }
     val initialResumePercent = remember(article.id) { progress.coerceIn(0f, 100f) }
-    var restoredArticleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var restoredArticleId by remember(article.id) { mutableStateOf<String?>(null) }
     val contentMarkdown = articleDetails?.results?.firstOrNull { it.processorId == selectedProcessorId }?.markdown
         ?.takeIf(String::isNotBlank)
         ?: article.saved?.primaryMarkdown.orEmpty()
     val cleanedMarkdown = remember(contentMarkdown, article.title, article.saved?.author) {
         stripRedundantArticleLead(
-            markdown = contentMarkdown,
+            markdown = stripInlineSvg(contentMarkdown),
             articleTitle = article.title,
             articleAuthor = article.saved?.author,
         )
@@ -1804,15 +1827,47 @@ private fun ArticleScreen(
                 .coerceIn(0f, 100f)
         }
     }
-    LaunchedEffect(article.id, cleanedMarkdown) {
-        if (restoredArticleId == article.id || initialResumePercent <= 0f || initialResumePercent >= 100f || cleanedMarkdown.isBlank()) return@LaunchedEffect
-        snapshotFlow { scrollState.maxValue to cleanedMarkdown.isNotBlank() }
-            .first { (maxValue, validContent) -> maxValue != Int.MAX_VALUE && validContent }
-        val maxValue = scrollState.maxValue
-        val articleScrollRange = (maxValue - readerReservePx).coerceAtLeast(0)
-        val target = readerReservePx + (initialResumePercent / 100f * articleScrollRange).roundToInt()
-        scrollState.scrollTo(target.coerceIn(0, maxValue))
-        restoredArticleId = article.id
+    val density = LocalDensity.current
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val layoutKey = remember(cleanedMarkdown, selectedMarkdownRenderer, useSerif, fontSizeSp, lineSpacing, density, configuration.screenWidthDp, configuration.screenHeightDp) {
+        "${cleanedMarkdown.hashCode()}|$selectedMarkdownRenderer|$useSerif|$fontSizeSp|$lineSpacing|${density.density}|${density.fontScale}|${configuration.screenWidthDp}|${configuration.screenHeightDp}"
+    }
+    LaunchedEffect(article.id, cleanedMarkdown, layoutKey) {
+        if (isInspection || cleanedMarkdown.isBlank()) return@LaunchedEffect
+        snapshotFlow { scrollState.maxValue }.first { it != Int.MAX_VALUE }
+        withFrameNanos { }
+        withFrameNanos { }
+        if (restoredArticleId != article.id) {
+            val maxValue = scrollState.maxValue
+            val saved = positionStore.load(article.id)
+            if (saved != null && saved.layout == layoutKey && saved.offset > maxValue && saved.range > maxValue) {
+                kotlinx.coroutines.withTimeoutOrNull(1500L) { snapshotFlow { scrollState.maxValue }.first { it >= saved.offset } }
+            }
+            val resolvedRange = scrollState.maxValue
+            val target = saved?.target(resolvedRange, layoutKey)
+                ?: if (initialResumePercent > 0f) readerReservePx + (initialResumePercent / 100f * (resolvedRange - readerReservePx).coerceAtLeast(0)).roundToInt() else 0
+            scrollState.scrollTo(target.coerceIn(0, resolvedRange))
+            restoredArticleId = article.id
+        }
+        snapshotFlow { scrollState.value to scrollState.maxValue }.collect { (offset, range) ->
+            if (range != Int.MAX_VALUE) positionStore.save(article.id, ReaderPosition(offset, range, layoutKey))
+        }
+    }
+    val positionLifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+    DisposableEffect(article.id, scrollState, layoutKey, positionLifecycle) {
+        fun savePosition() {
+            if (!isInspection && restoredArticleId == article.id && scrollState.maxValue != Int.MAX_VALUE) {
+                positionStore.save(article.id, ReaderPosition(scrollState.value, scrollState.maxValue, layoutKey))
+            }
+        }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) savePosition()
+        }
+        positionLifecycle?.addObserver(observer)
+        onDispose {
+            positionLifecycle?.removeObserver(observer)
+            savePosition()
+        }
     }
     val onControlsVisibilityChange by rememberUpdatedState(onReaderControlsVisibilityChange)
     val onScroll by rememberUpdatedState(onReaderScroll)
@@ -1848,7 +1903,7 @@ private fun ArticleScreen(
         }
     }
     LaunchedEffect(readProgress, restoredArticleId, scrollState.maxValue) {
-        if (scrollState.maxValue != Int.MAX_VALUE && (initialResumePercent <= 0f || initialResumePercent >= 100f || restoredArticleId == article.id)) {
+        if (scrollState.maxValue != Int.MAX_VALUE && restoredArticleId == article.id) {
             onProgress(readProgress)
         }
     }
@@ -1856,7 +1911,7 @@ private fun ArticleScreen(
         if (isInspection || article.saved == null || cleanedMarkdown.isBlank()) return@LaunchedEffect
         withFrameNanos { }
         withFrameNanos { }
-        androidx.compose.runtime.snapshotFlow { readProgress }.first { it >= 100f }
+        androidx.compose.runtime.snapshotFlow { restoredArticleId == article.id && readProgress >= 100f }.first { it }
         onReadToEnd()
     }
 

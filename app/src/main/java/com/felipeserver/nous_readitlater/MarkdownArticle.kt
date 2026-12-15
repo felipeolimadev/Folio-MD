@@ -190,7 +190,7 @@ internal fun MarkdownArticle(
 ) {
     val context = LocalContext.current
     val renderMarkdown = remember(articleId, markdown) {
-        articleId?.let { SyncMediaStore(context).resolveMarkdown(it, markdown) } ?: markdown
+        stripInlineSvg(articleId?.let { SyncMediaStore(context).resolveMarkdown(it, markdown) } ?: markdown)
     }
     val colorScheme = MaterialTheme.colorScheme
     val codeSurface = colorScheme.surfaceVariant
