@@ -271,7 +271,7 @@ internal enum class GlassLevel { Real, Translucent }
 
 /** Mirrors the system animator duration scale (0 = animations off). */
 
-private data class Article(
+internal data class Article(
     val id: String,
     val title: String,
     val source: String,
@@ -2003,7 +2003,7 @@ private fun ArticleScreen(
 }
 
 @Composable
-private fun ReaderTopActions(
+internal fun ReaderTopActions(
     onBack: () -> Unit,
     showTypographySheet: Boolean,
     isRead: Boolean,
@@ -2671,7 +2671,7 @@ internal fun FloatingGlassContainer(
 }
 
 @Composable
-private fun ReadingProgressIndicator(
+internal fun ReadingProgressIndicator(
     progress: Float,
     articleMinutes: Int,
     bottomInset: Dp,

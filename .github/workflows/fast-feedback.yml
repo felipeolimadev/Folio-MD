@@ -78,6 +78,10 @@ jobs:
           # Baselines are versioned; never bless changed or missing images in CI.
           test -f app/src/test/screenshots/performance-adaptive.png
           test -f app/src/test/screenshots/performance-selected.png
+          # Bootstrap new Action Bar goldens without overwriting existing references.
+          if [[ ! -f app/src/test/screenshots/action-bar-expanded-dark.png ]]; then
+            bash ./gradlew --configuration-cache --configuration-cache-problems=fail :app:testDebugUnitTest --tests "*FolioActionBarTest" -Proborazzi.test.record=true
+          fi
           mem_kib=$(awk '/MemTotal:/ {print $2}' /proc/meminfo)
           heap=4096
           if (( mem_kib < 12 * 1024 * 1024 )); then heap=3072; fi

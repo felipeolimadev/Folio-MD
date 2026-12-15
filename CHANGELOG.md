@@ -33,3 +33,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-visual-artifacts-001] [experiment/artefact-foundation] **Melhorias:** Entrega obrigatória de previews reais como arquivos anexados à conversa para facilitar a inspeção no celular.
 
 - [folio-visual-html-001] [experiment/artefact-foundation] **Melhorias:** Padronizada a entrega de previews em um único HTML autocontido, sem PDF ou ZIP.
+
+- [folio-action-bar-jvm-001] [experiment/artefact-foundation] **Melhorias:** Testes JVM da barra superior e dock de leitura, com captura clara/escura e interação de leitura, tipografia, narração e painéis.
