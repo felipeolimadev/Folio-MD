@@ -189,7 +189,7 @@ internal fun MarkdownArticle(
     articleId: String? = null,
 ) {
     val context = LocalContext.current
-    val renderMarkdown = remember(articleId, markdown) {
+    val renderMarkdown = remember(context, articleId, markdown) {
         stripInlineSvg(articleId?.let { SyncMediaStore(context).resolveMarkdown(it, markdown) } ?: markdown)
     }
     val colorScheme = MaterialTheme.colorScheme
@@ -198,42 +198,43 @@ internal fun MarkdownArticle(
     val headingFontFamily = if (useSerif) FrauncesDisplay else Outfit
     val clampedFontSize = fontSizeSp.coerceIn(14, 22)
     val computedLineHeight = (clampedFontSize * lineSpacing.multiplier).sp
-    val bodyTypography = MaterialTheme.typography.bodyLarge.copy(
+    val typography = MaterialTheme.typography
+    val bodyTypography = remember(typography.bodyLarge, activeFontFamily, clampedFontSize, computedLineHeight, colorScheme.onSurface) { typography.bodyLarge.copy(
         fontFamily = activeFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = clampedFontSize.sp,
         lineHeight = computedLineHeight,
         color = colorScheme.onSurface,
-    )
-    val headingOneTypography = MaterialTheme.typography.headlineLarge.copy(
+    ) }
+    val headingOneTypography = remember(typography.headlineLarge, headingFontFamily, clampedFontSize, colorScheme.onSurface) { typography.headlineLarge.copy(
         fontFamily = headingFontFamily,
         fontSize = (clampedFontSize + 9).sp,
         lineHeight = ((clampedFontSize + 9) * 1.28f).sp,
         fontWeight = FontWeight.SemiBold,
         color = colorScheme.onSurface,
-    )
-    val headingTwoTypography = MaterialTheme.typography.titleLarge.copy(
+    ) }
+    val headingTwoTypography = remember(typography.titleLarge, headingFontFamily, clampedFontSize, colorScheme.onSurface) { typography.titleLarge.copy(
         fontFamily = headingFontFamily,
         fontSize = (clampedFontSize + 5).sp,
         lineHeight = ((clampedFontSize + 5) * 1.32f).sp,
         fontWeight = FontWeight.SemiBold,
         color = colorScheme.onSurface,
-    )
-    val headingThreeTypography = MaterialTheme.typography.titleMedium.copy(
+    ) }
+    val headingThreeTypography = remember(typography.titleMedium, headingFontFamily, clampedFontSize, colorScheme.onSurface) { typography.titleMedium.copy(
         fontFamily = headingFontFamily,
         fontSize = (clampedFontSize + 2).sp,
         lineHeight = ((clampedFontSize + 2) * 1.36f).sp,
         fontWeight = FontWeight.SemiBold,
         color = colorScheme.onSurface,
-    )
-    val headingFourTypography = MaterialTheme.typography.titleSmall.copy(
+    ) }
+    val headingFourTypography = remember(typography.titleSmall, headingFontFamily, clampedFontSize, colorScheme.onSurface) { typography.titleSmall.copy(
         fontFamily = headingFontFamily,
         fontSize = (clampedFontSize + 1).sp,
         lineHeight = ((clampedFontSize + 1) * 1.36f).sp,
         color = colorScheme.onSurface,
-    )
-    val headingFiveTypography = bodyTypography.copy(fontWeight = FontWeight.SemiBold)
-    val headingSixTypography = bodyTypography.copy(fontWeight = FontWeight.Medium)
+    ) }
+    val headingFiveTypography = remember(bodyTypography) { bodyTypography.copy(fontWeight = FontWeight.SemiBold) }
+    val headingSixTypography = remember(bodyTypography) { bodyTypography.copy(fontWeight = FontWeight.Medium) }
 
     val materialMarkdownBase = rememberMaterialMarkdownStyle(colorScheme)
     val markdownStyle = remember(materialMarkdownBase, bodyTypography, headingOneTypography,
@@ -384,7 +385,7 @@ internal fun MarkdownArticle(
                     onLinkClick = onLinkClick,
                 )
                 MarkdownRenderer.MIKEPENZ -> {
-                    val mikepenzTypography = MaterialTheme.typography.copy(
+                    val mikepenzTypography = remember(typography, bodyTypography, headingOneTypography, headingTwoTypography, headingThreeTypography, headingFourTypography) { typography.copy(
                         bodyLarge = bodyTypography,
                         bodyMedium = bodyTypography,
                         bodySmall = bodyTypography,
@@ -394,7 +395,7 @@ internal fun MarkdownArticle(
                         titleLarge = headingTwoTypography,
                         titleMedium = headingThreeTypography,
                         titleSmall = headingFourTypography,
-                    )
+                    ) }
                     MaterialTheme(
                         colorScheme = colorScheme,
                         typography = mikepenzTypography,
