@@ -30,11 +30,11 @@ Rather than keeping only bookmarks, Folio preserves extracted content so that yo
 | | |
 | --- | --- |
 | **Capture from anywhere** | Save URLs or plain text through Android's share sheet, or add a link manually. |
-| **Clean article extraction** | Two independent extraction pipelines convert web content into Markdown and preserve their individual results. |
+| **Clean article extraction** | Klead extracts web content into Markdown; existing articles remain readable. |
 | **Local-first reading** | Read successfully captured text without a connection; original HTML snapshots support reprocessing on the device. |
 | **Personal library** | Search, sort, filter by reading status, archive, restore and delete saved articles. |
 | **Continue reading** | Resume unfinished articles and retain reading progress. |
-| **Editorial reader** | Adjust font size, serif typography and line spacing; switch between two Markdown renderers. |
+| **Editorial reader** | Adjust font size, serif typography and line spacing; Compose MP renders articles with a virtualized layout. |
 | **Adaptive interface** | Floating navigation, contextual reading controls, light and dark themes, and adjustable glass transparency and readability. |
 | **Optional Drive sync** | Synchronize saved content, reading state, archive state and deletions across configured installations. |
 
@@ -59,9 +59,7 @@ flowchart TD
     A[Android share sheet or manual URL] --> B[Article repository]
     B --> C[HTTP fetch and HTML snapshot]
     C --> D[Klead]
-    C --> E[Readability4K + Xberg]
     D --> F[Markdown and metadata]
-    E --> F
     A -->|Plain text| F
     F --> G[(Room / SQLite)]
     G --> H[Compose library and reader]
@@ -70,15 +68,15 @@ flowchart TD
     J <--> K[Google Drive app data]
 ```
 
-The first successful extraction becomes the primary Markdown result. Alternative processor results are retained, allowing the article to be reprocessed or a different result to be selected. The reader can use Enriched Markdown or MikePenz's Compose Multiplatform Markdown renderer.
+Klead produces the primary Markdown result, which is stored and synchronized. Compose MP renders the document with a lazy layout and reusable syntax-tree caches. Previously captured Markdown remains readable.
 
 ### Technology stack
 
 | Area | Technology |
 | --- | --- |
 | Android UI | Kotlin, Jetpack Compose, Material 3, NOUS Design System |
-| Article extraction | Klead, Readability4K, Xberg HTML-to-Markdown |
-| Markdown rendering | Enriched Markdown, MikePenz Multiplatform Markdown Renderer |
+| Article extraction | Klead |
+| Markdown rendering | MikePenz Multiplatform Markdown Renderer |
 | Persistence | Room / SQLite and app-local files |
 | Images | Coil 3 |
 | Async and background work | Kotlin Coroutines, Flow, WorkManager |
@@ -187,7 +185,33 @@ Historical planning documents in `Reference/` describe earlier proposals and may
 
 ## License and access
 
-Folio is currently a private project. No open-source license has been published in this repository.
+No new license is granted for Folio by the third-party notices below.
+
+### Open-source credits / Licenças e créditos
+
+| Componente | Autores / créditos | Licença |
+|---|---|---|
+| [NOUS Design System / Backdrop](https://github.com/felipeolimadev/Design-System-NOUS) | NOUS; upstream credits below | Ver licenças dos componentes |
+| [Klead 1.0.2](https://github.com/prof18/klead) | Marco Gomiero (prof18) e colaboradores; inspiração Defuddle (kepano) | Apache-2.0 |
+| [Compose MP Markdown 0.45.0](https://github.com/mikepenz/multiplatform-markdown-renderer) | Mike Penz e colaboradores; partes de Erik Hellman (MarkdownComposer) | Apache-2.0; MIT (partes) |
+| [JetBrains Markdown 0.7.9](https://github.com/JetBrains/markdown) | JetBrains e colaboradores | Apache-2.0 |
+| [Ksoup 0.2.6](https://github.com/fleeksoft/ksoup) | FLEEK SOFT; baseado no jsoup de Jonathan Hedley | MIT |
+| [Fleeksoft IO / Charset](https://github.com/fleeksoft) | FLEEK SOFT e colaboradores (dependências de Ksoup) | Apache-2.0 |
+| [Stately concurrency](https://github.com/touchlab/Stately) | Touchlab e colaboradores (dependência de Ksoup) | Apache-2.0 |
+| [Coil 3.6.0](https://github.com/coil-kt/coil) | Coil contributors | Apache-2.0 |
+| [OkHttp 4.12.0](https://github.com/square/okhttp) | Square / OkHttp contributors | Apache-2.0 |
+| [Okio](https://github.com/square/okio) | Square / Okio contributors (transitiva de OkHttp e Coil) | Apache-2.0 |
+| [Room 2.8.5](https://developer.android.com/jetpack/androidx/releases/room) | Android Open Source Project | Apache-2.0 |
+| [WorkManager 2.11.1](https://developer.android.com/jetpack/androidx/releases/work) | Android Open Source Project | Apache-2.0 |
+| [AndroidX Lifecycle / Credentials](https://github.com/androidx/androidx) | Android Open Source Project; integração Credentials Play Services | Apache-2.0 |
+| [kotlinx.collections.immutable](https://github.com/Kotlin/kotlinx.collections.immutable) | JetBrains e colaboradores | Apache-2.0 |
+| [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) | JetBrains e colaboradores | Apache-2.0 |
+| [kotlinx.atomicfu](https://github.com/Kotlin/kotlinx-atomicfu) | JetBrains e colaboradores | Apache-2.0 |
+| [Google Identity (googleid 1.1.1)](https://developer.android.com/studio/terms) | Google LLC | Android SDK License (não OSS) |
+| [Google Play services Auth 21.5.1](https://developer.android.com/studio/terms) | Google LLC | Android SDK License (não OSS) |
+| [Google Drive API](https://developers.google.com/workspace/drive/api/terms) | Google LLC; serviço remoto | Termos do serviço, não biblioteca OSS |
+
+The [NOUS attribution section and full notices](THIRD_PARTY.md) include the shared UI, AndroidLiquidGlass, icons, fonts, SDK-specific notices and development tools. In the app: **Ajustes → Sobre → Licenças e créditos**. License texts are accessible offline.
 
 ---
 

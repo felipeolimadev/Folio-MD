@@ -3674,6 +3674,7 @@ private fun SettingsScreen(
         FolioContourPicker(LocalFolioContour.current, onContourChange, reduceTransparency)
         FolioPerformancePicker(LocalFolioPerformance.current, onPerformanceChange, reduceTransparency)
         FolioPerformanceLabCard(darkTheme, reduceTransparency)
+        FolioAboutCard()
 
         }
     }

@@ -1,0 +1,5 @@
+Google Drive API — Google LLC
+
+Serviço remoto, não biblioteca open source. Consulte os termos oficiais:
+https://developers.google.com/workspace/drive/api/terms
+https://developers.google.com/terms

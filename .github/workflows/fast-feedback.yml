@@ -71,6 +71,11 @@ jobs:
             4807a9ae-8fec-4657-a718-b51c00d67c13 > NOUS_PACKAGES_TOKEN
       - name: Verify pinned NOUS publication online
         run: python3 tools/verify_artefact_package.py --verify-pinned
+      - name: Check offline credits and record resolved runtime graph
+        run: |
+          python3 tools/verify_credits.py app/src/main/assets/folio_credits
+          mkdir -p app/build/reports/licenses
+          bash ./gradlew --no-configuration-cache --console=plain :app:dependencies --configuration debugRuntimeClasspath > app/build/reports/licenses/debugRuntimeClasspath.txt
       - name: Compile Kotlin and test on JVM (no APK)
         shell: bash
         run: |
@@ -101,6 +106,7 @@ jobs:
           path: |
             app/build/test-results/testDebugUnitTest/
             app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/licenses/
             app/build/outputs/roborazzi/
             app/build/reports/roborazzi/
             app/src/test/screenshots/
