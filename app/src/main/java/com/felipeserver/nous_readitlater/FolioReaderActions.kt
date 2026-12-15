@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -247,7 +248,7 @@ private fun ColumnScope.ReaderSpeechContent(speech: ReaderSpeechState, currentIt
     var settings by remember { mutableStateOf(false) }
     var chooseLanguage by remember { mutableStateOf(false) }
     var chooseVoice by remember { mutableStateOf(false) }
-    val locale = Locale.getDefault()
+    val locale = LocalLocale.current.platformLocale
     fun languageLabel(tag: String?) = tag?.let { Locale.forLanguageTag(it).getDisplayName(locale) } ?: "Não identificado"
     LaunchedEffect(speech, speech.total) { speech.startNear(currentItem) }
     LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 16.dp),
