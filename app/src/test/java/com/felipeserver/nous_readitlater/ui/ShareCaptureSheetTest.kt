@@ -1,0 +1,81 @@
+package com.felipeserver.nous_readitlater.ui
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import com.felipeserver.nous_readitlater.*
+import com.github.takahirom.roborazzi.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "pt-rBR-w393dp-h700dp-mdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ShareCaptureSheetTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun light() = exercise(false, "light")
+    @Test fun dark() = exercise(true, "dark")
+
+    private fun exercise(dark: Boolean, suffix: String) {
+        val metadata = CapturePresentation("Neuralink and the Brain’s Magical Future", "waitbutwhy.com", 18)
+        val state = mutableStateOf<ShareCaptureState>(ShareCaptureState.Saving(metadata.copy(minutes = null)))
+        val compact = mutableStateOf(false)
+        var opened: String? = null
+        var retries = 0
+        var libraries = 0
+        var closes = 0
+        compose.setContent {
+            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+                Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("capture-preview")) {
+                    ShareOverlayContent(state.value, compact.value, { retries++ }, { closes++ },
+                        { opened = it }, { libraries++ })
+                }
+            }
+        }
+        fun capture(name: String) {
+            val file = File("build/outputs/roborazzi/previews/share-capture-$name-$suffix.png").absoluteFile
+            requireNotNull(file.parentFile).mkdirs()
+            compose.onNodeWithTag("capture-preview").captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
+        }
+        val card = compose.onNodeWithTag("share-capture-card")
+        fun height() = card.getUnclippedBoundsInRoot().let { it.bottom - it.top }
+        compose.onNodeWithText("Salvando no Folio", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue("Saving must not cover the screen", height() < 340.dp)
+        capture("saving")
+        compose.runOnIdle { state.value = ShareCaptureState.Saved("saved-id", metadata) }
+        compose.onNodeWithText("Abrir agora").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Ver biblioteca").performClick()
+        compose.onNodeWithText("Fechar").performClick()
+        compose.runOnIdle { assertEquals("saved-id", opened); assertEquals(1, libraries); assertEquals(1, closes) }
+        assertTrue("Success must not cover the screen", height() < 420.dp)
+        val expanded = height()
+        capture("saved")
+        compose.runOnIdle { compact.value = true }
+        compose.onNodeWithText("Abrir agora").assertDoesNotExist()
+        compose.onNodeWithText("Toque para abrir", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue("Confirmation capsule contracts", height() < expanded)
+        capture("compact")
+        compose.runOnIdle { state.value = ShareCaptureState.Failed("Confira sua conexão e tente novamente.", presentation = metadata) }
+        compose.onNodeWithText("Tentar novamente").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+        capture("error")
+        compose.runOnIdle { state.value = ShareCaptureState.Failed("Conteúdo inválido.", canRetry = false) }
+        compose.onNodeWithText("Tentar novamente").assertDoesNotExist()
+    }
+}

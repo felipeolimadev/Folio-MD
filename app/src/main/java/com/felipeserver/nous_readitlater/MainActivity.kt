@@ -315,6 +315,7 @@ private val starterArticleUrls = listOf(
 class MainActivity : ComponentActivity() {
     private val performanceLab by lazy { com.nous.designsystem.performance.PerformanceLab(this) }
     private var pendingShare by mutableStateOf<PendingShare?>(null)
+    private var captureDestination by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -400,6 +401,8 @@ class MainActivity : ComponentActivity() {
                         ReaderApp(
                             repository = repository,
                             pendingShare = pendingShare,
+                            captureDestination = captureDestination,
+                            onCaptureDestinationConsumed = { captureDestination = null },
                             themeChoice = themeChoice,
                             darkTheme = useDarkTheme,
                             glassRefractionPercent = glassRefractionPercent,
@@ -468,6 +471,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun acceptShareIntent(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_CAPTURE_DESTINATION)?.let { destination ->
+            // Navigation only; never re-capture or accept a URL from this extra.
+            if (destination.isEmpty() || runCatching { java.util.UUID.fromString(destination) }.isSuccess) {
+                captureDestination = destination
+            }
+            intent.removeExtra(EXTRA_CAPTURE_DESTINATION)
+        }
         if (intent?.action != Intent.ACTION_SEND || intent.type != "text/plain") return
         val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
@@ -500,6 +510,8 @@ private fun ReaderApp(
     onPerformanceChange: (GlassPerformanceProfile) -> Unit,
     onReaderTypographyChange: (Boolean, Int, ReaderLineSpacing) -> Unit,
     onShareConsumed: (String) -> Unit,
+    captureDestination: String? = null,
+    onCaptureDestinationConsumed: () -> Unit = {},
 ) {
     val positionContext = LocalContext.current
     val positionStore = remember(positionContext) { ReaderPositionStore(positionContext) }
@@ -765,6 +777,25 @@ private fun ReaderApp(
         }
         previousScreen = screen
         screen = ReaderScreen.Article
+    }
+    LaunchedEffect(captureDestination, loadedArticles) {
+        val destination = captureDestination ?: return@LaunchedEffect
+        if (loadedArticles == null) return@LaunchedEffect
+        val target = articles.firstOrNull { it.id == destination }
+        if (target != null) {
+            selectedArticleId = target.id
+            readerOpeningFraction = target.saved?.readProgress ?: 0f
+            previousScreen = ReaderScreen.Library
+            screen = ReaderScreen.Article
+            application?.backgroundScope?.launch {
+                repository.setReadingProgress(target.id, target.saved?.readProgress ?: 0f, System.currentTimeMillis())
+            }
+        } else {
+            screen = ReaderScreen.Library
+            query = ""
+            librarySearchExpanded = false
+        }
+        onCaptureDestinationConsumed()
     }
     val closeSettings: () -> Unit = {
         screen = settingsReturnScreen.takeUnless { it == ReaderScreen.Settings } ?: ReaderScreen.Library
