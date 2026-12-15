@@ -30,7 +30,24 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.m3.Markdown
-import com.mikepenz.markdown.model.rememberMarkdownState
+import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.m3.markdownColor
+import com.mikepenz.markdown.model.markdownPadding
+import com.mikepenz.markdown.model.markdownDimens
+import com.mikepenz.markdown.model.markdownAnimations
+import com.mikepenz.markdown.model.ImageData
+import com.mikepenz.markdown.model.ImageTransformer
+import com.mikepenz.markdown.model.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontFamily
 import com.nous.designsystem.ui.theme.FrauncesText
 import com.nous.designsystem.ui.theme.FrauncesDisplay
@@ -38,17 +55,14 @@ import com.nous.designsystem.ui.theme.Outfit
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.swmansion.enriched.markdown.compose.EnrichedMarkdownText
-import com.swmansion.enriched.markdown.compose.material3.rememberMaterialMarkdownStyle
 import com.felipeserver.nous_readitlater.sync.SyncMediaStore
 
 internal enum class MarkdownRenderer(val storedValue: String, val label: String) {
-    ENRICHED("enriched", "Enriched"),
     MIKEPENZ("mikepenz", "Compose MP");
 
     companion object {
         fun fromStoredValue(value: String): MarkdownRenderer =
-            entries.firstOrNull { it.storedValue == value } ?: ENRICHED
+            entries.firstOrNull { it.storedValue == value } ?: MIKEPENZ
     }
 }
 
@@ -187,12 +201,15 @@ internal fun MarkdownArticle(
     fontSizeSp: Int = 17,
     lineSpacing: ReaderLineSpacing = ReaderLineSpacing.Comfortable,
     articleId: String? = null,
+    alreadyCleaned: Boolean = false,
+    onDocumentReady: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
-    val renderMarkdown = remember(context, articleId, markdown) {
+    val renderMarkdown = remember(context, articleId, markdown, alreadyCleaned) {
         android.os.Trace.beginSection("Folio:prepareMarkdown")
         try {
-            stripInlineSvg(articleId?.let { SyncMediaStore(context).resolveMarkdown(it, markdown) } ?: markdown)
+            val prepared = if (alreadyCleaned) markdown else stripInlineSvg(markdown)
+            articleId?.let { SyncMediaStore(context).resolveMarkdown(it, prepared) } ?: prepared
         } finally { android.os.Trace.endSection() }
     }
     val colorScheme = MaterialTheme.colorScheme
@@ -239,88 +256,6 @@ internal fun MarkdownArticle(
     val headingFiveTypography = remember(bodyTypography) { bodyTypography.copy(fontWeight = FontWeight.SemiBold) }
     val headingSixTypography = remember(bodyTypography) { bodyTypography.copy(fontWeight = FontWeight.Medium) }
 
-    val materialMarkdownBase = rememberMaterialMarkdownStyle(colorScheme)
-    val markdownStyle = remember(materialMarkdownBase, bodyTypography, headingOneTypography,
-        headingTwoTypography, headingThreeTypography, headingFourTypography, headingFiveTypography,
-        headingSixTypography, colorScheme, codeSurface) {
-        materialMarkdownBase.merge {
-        paragraph {
-            fontSize = bodyTypography.fontSize
-            fontFamily = bodyTypography.fontFamily
-            fontWeight = bodyTypography.fontWeight
-            lineHeight = bodyTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        h1 {
-            fontSize = headingOneTypography.fontSize
-            fontFamily = headingOneTypography.fontFamily
-            fontWeight = headingOneTypography.fontWeight
-            lineHeight = headingOneTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        h2 {
-            fontSize = headingTwoTypography.fontSize
-            fontFamily = headingTwoTypography.fontFamily
-            fontWeight = headingTwoTypography.fontWeight
-            lineHeight = headingTwoTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        h3 {
-            fontSize = headingThreeTypography.fontSize
-            fontFamily = headingThreeTypography.fontFamily
-            fontWeight = headingThreeTypography.fontWeight
-            lineHeight = headingThreeTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        h4 {
-            fontSize = headingFourTypography.fontSize
-            fontFamily = headingFourTypography.fontFamily
-            fontWeight = headingFourTypography.fontWeight
-            lineHeight = headingFourTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        h5 {
-            fontSize = headingFiveTypography.fontSize
-            fontFamily = headingFiveTypography.fontFamily
-            fontWeight = headingFiveTypography.fontWeight
-            lineHeight = headingFiveTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        h6 {
-            fontSize = headingSixTypography.fontSize
-            fontFamily = headingSixTypography.fontFamily
-            fontWeight = headingSixTypography.fontWeight
-            lineHeight = headingSixTypography.lineHeight
-            color = colorScheme.onSurface
-        }
-        list {
-            fontSize = bodyTypography.fontSize
-            fontFamily = bodyTypography.fontFamily
-            fontWeight = bodyTypography.fontWeight
-            lineHeight = bodyTypography.lineHeight
-            color = colorScheme.onSurface
-            bulletColor = colorScheme.primary
-            markerColor = colorScheme.primary
-        }
-        blockquote {
-            fontSize = bodyTypography.fontSize
-            fontFamily = bodyTypography.fontFamily
-            lineHeight = bodyTypography.lineHeight
-            color = colorScheme.onSurfaceVariant
-            borderColor = colorScheme.primary
-            backgroundColor = colorScheme.surfaceVariant
-        }
-        code {
-            fontFamily = FontFamily.Monospace
-            color = colorScheme.onSurface
-            backgroundColor = codeSurface
-            borderColor = colorScheme.outline
-        }
-        image {
-            cornerRadius = 16.dp
-        }
-    }
-    }
     val safeUriHandler = remember(context) { SafeArticleUriHandler { rawUrl ->
         val uri = Uri.parse(rawUrl)
         if ((uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) && !uri.host.isNullOrBlank()) {
@@ -338,7 +273,7 @@ internal fun MarkdownArticle(
 
     CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
         if (isInspection) {
-            val previewTag = if (renderer == MarkdownRenderer.ENRICHED) "markdown-renderer-enriched" else "markdown-renderer-mikepenz"
+            val previewTag = "markdown-renderer-mikepenz"
             val blocks = renderMarkdown.replace("\r\n", "\n")
                 .split(Regex("\n\\s*\n"))
                 .map(String::trim)
@@ -380,38 +315,72 @@ internal fun MarkdownArticle(
                 }
             }
         } else {
-            when (renderer) {
-                MarkdownRenderer.ENRICHED -> EnrichedMarkdownText(
-                    markdown = renderMarkdown,
-                    style = markdownStyle,
-                    modifier = modifier.testTag("markdown-renderer-enriched"),
-                    onLinkClick = onLinkClick,
-                )
-                MarkdownRenderer.MIKEPENZ -> {
-                    val mikepenzTypography = remember(typography, bodyTypography, headingOneTypography, headingTwoTypography, headingThreeTypography, headingFourTypography) { typography.copy(
-                        bodyLarge = bodyTypography,
-                        bodyMedium = bodyTypography,
-                        bodySmall = bodyTypography,
-                        headlineLarge = headingOneTypography,
-                        headlineMedium = headingTwoTypography,
-                        headlineSmall = headingThreeTypography,
-                        titleLarge = headingTwoTypography,
-                        titleMedium = headingThreeTypography,
-                        titleSmall = headingFourTypography,
-                    ) }
-                    MaterialTheme(
-                        colorScheme = colorScheme,
-                        typography = mikepenzTypography,
-                    ) {
-                        Markdown(
-                            markdownState = rememberMarkdownState(renderMarkdown, retainState = true),
-                            modifier = modifier.testTag("markdown-renderer-mikepenz"),
-                            imageTransformer = Coil3ImageTransformerImpl,
-                        )
-                    }
+            key(renderMarkdown) {
+                val parsed by produceState<State>(
+                    initialValue = ReaderMarkdownCache.peek(renderMarkdown) ?: State.Loading(),
+                    key1 = renderMarkdown,
+                ) {
+                    value = ReaderMarkdownCache.getOrParse(renderMarkdown)
+                }
+                LaunchedEffect(parsed) {
+                    onDocumentReady(parsed is State.Success)
+                }
+                SelectionContainer {
+                    Markdown(
+                        state = parsed,
+                        typography = markdownTypography(
+                            h1 = headingOneTypography,
+                            h2 = headingTwoTypography,
+                            h3 = headingThreeTypography,
+                            h4 = headingFourTypography,
+                            h5 = headingFiveTypography,
+                            h6 = headingSixTypography,
+                            text = bodyTypography,
+                            paragraph = bodyTypography,
+                            ordered = bodyTypography,
+                            bullet = bodyTypography,
+                            list = bodyTypography,
+                            table = bodyTypography,
+                            quote = bodyTypography.copy(fontStyle = FontStyle.Italic, color = colorScheme.onSurfaceVariant),
+                            code = bodyTypography.copy(fontFamily = FontFamily.Monospace, fontSize = (clampedFontSize - 2).sp),
+                            textLink = TextLinkStyles(style = SpanStyle(color = colorScheme.primary, textDecoration = TextDecoration.Underline)),
+                        ),
+                        colors = markdownColor(
+                            text = colorScheme.onSurface,
+                            codeBackground = codeSurface,
+                            inlineCodeBackground = codeSurface,
+                            dividerColor = colorScheme.outlineVariant,
+                            tableBackground = colorScheme.surfaceVariant,
+                        ),
+                        padding = markdownPadding(
+                            block = 8.dp,
+                            listIndent = 16.dp,
+                            codeBlock = PaddingValues(12.dp),
+                            blockQuote = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        ),
+                        dimens = markdownDimens(
+                            dividerThickness = 1.dp,
+                            blockQuoteThickness = 3.dp,
+                            tableCellPadding = 10.dp,
+                            tableCornerSize = 8.dp,
+                            codeBackgroundCornerSize = 8.dp,
+                        ),
+                        animations = markdownAnimations(animateTextSize = { this }),
+                        modifier = modifier.testTag("markdown-renderer-mikepenz"),
+                        imageTransformer = FolioArticleImageTransformer,
+                        loading = { Text("Preparando artigo…", modifier = it, style = bodyTypography) },
+                        error = { Text("Não foi possível interpretar este artigo.", modifier = it, style = bodyTypography) },
+                    )
                 }
             }
         }
+    }
+}
+
+private object FolioArticleImageTransformer : ImageTransformer by Coil3ImageTransformerImpl {
+    @Composable
+    override fun transform(link: String): ImageData = Coil3ImageTransformerImpl.transform(link).let {
+        it.copy(modifier = it.modifier.clip(RoundedCornerShape(8.dp)))
     }
 }
 

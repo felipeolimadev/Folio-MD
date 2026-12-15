@@ -55,3 +55,4 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-performance-lab-001] [experiment/artefact-foundation] **Novidades:** Integra Performance Lab aos ajustes, com gravação manual, três testes A/B independentes, trace opcional e exportação ZIP. Perfil de compilação lab não publica release.
 
 - [folio-performance-lab-schema2] [experiment/artefact-foundation] **Correções:** Atualiza biblioteca para .12 com identificação VSync, callbacks brutos e diagnóstico de prazos contraditórios; prepara comparações A/B em dispositivo físico.
+- [folio-reader-compose-001] [experiment/artefact-foundation] **Desempenho:** Klead passa a ser o único extrator de novos artigos, Compose MP o único renderizador. Cache limitado de árvores sintáticas em memória, parsing assíncrono, restauração aguarda documento, estilos editoriais explícitos e backup do Markdown principal preservado. Virtualização e cache persistente de AST ainda pendentes.

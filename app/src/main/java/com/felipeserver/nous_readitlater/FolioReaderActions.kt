@@ -81,7 +81,7 @@ internal fun ReaderActionSheet(
                         sections.forEach { item -> GlassRow(item.title, { section = item }) }
                     } else {
                         GlassTextAction("Voltar ao índice", { section = null }, accent = FolioPalette.Olive)
-                        MarkdownArticle(markdown = chosen.markdown, articleId = articleId, renderer = MarkdownRenderer.ENRICHED)
+                        MarkdownArticle(markdown = chosen.markdown, articleId = articleId, renderer = MarkdownRenderer.MIKEPENZ)
                     }
                 }
                 ReaderActionPanel.Notes -> {

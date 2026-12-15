@@ -4,7 +4,6 @@ import android.app.Application
 import com.felipeserver.nous_readitlater.data.ArticleDatabase
 import com.felipeserver.nous_readitlater.data.ArticleRepository
 import com.felipeserver.nous_readitlater.processing.KleadProcessor
-import com.felipeserver.nous_readitlater.processing.ReadabilityXbergProcessor
 import com.felipeserver.nous_readitlater.sync.DriveSyncSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,8 +19,13 @@ class ReaderApplication : Application() {
         ArticleRepository(
             context = this,
             dao = ArticleDatabase.get(this).articleDao(),
-            processors = listOf(KleadProcessor(), ReadabilityXbergProcessor()),
+            processors = listOf(KleadProcessor()),
         )
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) ReaderMarkdownCache.clear()
     }
 
     override fun onCreate() {

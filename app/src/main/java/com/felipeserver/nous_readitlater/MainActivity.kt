@@ -512,7 +512,7 @@ private fun ReaderApp(
     var selectedArticleId by rememberSaveable { mutableStateOf(activeReader) }
     var previewRefresh by remember { mutableStateOf(0) }
     var selectedProcessorId by rememberSaveable { mutableStateOf(ProcessorId.KLEAD.storedValue) }
-    var selectedMarkdownRenderer by rememberSaveable(selectedArticleId) { mutableStateOf(MarkdownRenderer.ENRICHED.storedValue) }
+    var selectedMarkdownRenderer by remember(selectedArticleId) { mutableStateOf(MarkdownRenderer.MIKEPENZ.storedValue) }
     var favorite by rememberSaveable { mutableStateOf(false) }
     var readerOpeningFraction by rememberSaveable { mutableStateOf(0f) }
     var readerControlsVisible by remember(screen, selectedArticleId) { mutableStateOf(true) }
@@ -699,13 +699,8 @@ private fun ReaderApp(
     }
     var captureFeedback by remember { mutableStateOf<CaptureFeedback?>(null) }
 
-    LaunchedEffect(articleKey, articleDetails) {
-        val details = currentArticleDetails ?: return@LaunchedEffect
-        if (details.article.id != articleKey) return@LaunchedEffect
-        val selectedHasResult = details.results.any { it.processorId == selectedProcessorId && !it.markdown.isNullOrBlank() }
-        if (!selectedHasResult) {
-            selectedProcessorId = details.article.primaryProcessor ?: ProcessorId.KLEAD.storedValue
-        }
+    LaunchedEffect(articleKey, currentArticleDetails?.article?.primaryProcessor) {
+        selectedProcessorId = currentArticleDetails?.article?.primaryProcessor ?: ProcessorId.KLEAD.storedValue
     }
 
 
@@ -744,7 +739,12 @@ private fun ReaderApp(
         if (processor != null) scope.launch {
             processingProcessor = processorId
             processingError = null
-            try { articleKey?.let { repository.reprocess(it, processor) } }
+            try {
+                articleKey?.let {
+                    repository.reprocess(it, processor)
+                    repository.selectPrimary(it, processor.storedValue)
+                }
+            }
             catch (exception: Exception) { processingError = exception.message ?: "Falha ao reprocessar este artigo." }
             finally { processingProcessor = null }
         }
@@ -792,8 +792,7 @@ private fun ReaderApp(
     }
     var readerActionsExpanded by remember(readingId) { mutableStateOf(false) }
     var readerActionPanel by remember(readingId) { mutableStateOf<ReaderActionPanel?>(null) }
-    val actionMarkdown = if (isReader) currentArticleDetails?.results?.firstOrNull { it.processorId == selectedProcessorId }?.markdown
-        ?.takeIf(String::isNotBlank) ?: article?.saved?.primaryMarkdown.orEmpty() else ""
+    val actionMarkdown = if (isReader) article?.saved?.primaryMarkdown.orEmpty() else ""
     val (speechPlaying, toggleSpeech) = rememberReaderSpeech(actionMarkdown)
     BackHandler(enabled = readerActionsExpanded || readerActionPanel != null) {
         if (readerActionPanel != null) readerActionPanel = null else readerActionsExpanded = false
@@ -990,7 +989,7 @@ private fun ReaderApp(
                     onReadToEnd = { setArticleRead(currentArticle, true) },
                     onSelectProcessor = onProcessorSelected,
                     onSelectMarkdownRenderer = { selectedMarkdownRenderer = it.storedValue },
-                    onReprocess = { reprocess(selectedProcessorId) },
+                    onReprocess = { reprocess(ProcessorId.KLEAD.storedValue) },
                     onUseAsPrimary = {
                         scope.launch {
                         try { repository.selectPrimary(currentArticle.id, selectedProcessorId); showMessage = "Resultado definido como conteúdo principal." }
@@ -1053,7 +1052,7 @@ private fun ReaderApp(
                                 onFavorite = { favorite = !favorite },
                                 onSelectProcessor = onProcessorSelected,
                                 onSelectMarkdownRenderer = { selectedMarkdownRenderer = it.storedValue },
-                                onReprocess = { reprocess(selectedProcessorId) },
+                                onReprocess = { reprocess(ProcessorId.KLEAD.storedValue) },
                                 onUseAsPrimary = {
                                     scope.launch {
                                         try { articleKey?.let { repository.selectPrimary(it, selectedProcessorId) } }
@@ -1230,7 +1229,7 @@ private fun ReaderApp(
                                 onFavorite = { favorite = !favorite },
                                 onSelectProcessor = onProcessorSelected,
                                 onSelectMarkdownRenderer = { selectedMarkdownRenderer = it.storedValue },
-                                onReprocess = { reprocess(selectedProcessorId) },
+                                onReprocess = { reprocess(ProcessorId.KLEAD.storedValue) },
                                 onUseAsPrimary = {
                                     scope.launch {
                                         try { articleKey?.let { repository.selectPrimary(it, selectedProcessorId) } }
@@ -1825,9 +1824,7 @@ private fun ArticleScreen(
     GlassPerformanceMotion { scrollState.isScrollInProgress }
     val initialResumePercent = remember(article.id) { progress.coerceIn(0f, 100f) }
     var restoredArticleId by remember(article.id) { mutableStateOf<String?>(null) }
-    val contentMarkdown = articleDetails?.results?.firstOrNull { it.processorId == selectedProcessorId }?.markdown
-        ?.takeIf(String::isNotBlank)
-        ?: article.saved?.primaryMarkdown.orEmpty()
+    val contentMarkdown = articleDetails?.article?.takeIf { it.id == article.id }?.primaryMarkdown ?: article.saved?.primaryMarkdown.orEmpty()
     val cleanedMarkdown = remember(contentMarkdown, article.title, article.saved?.author) {
         stripRedundantArticleLead(
             markdown = stripInlineSvg(contentMarkdown),
@@ -1835,6 +1832,7 @@ private fun ArticleScreen(
             articleAuthor = article.saved?.author,
         )
     }
+    var documentReady by remember(article.id, cleanedMarkdown) { mutableStateOf(false) }
     val readerReservePx = with(LocalDensity.current) { 56.dp.roundToPx() }
     val controlsDirectionThresholdPx = with(LocalDensity.current) { 24.dp.roundToPx() }
     val readProgress by remember(article.id, cleanedMarkdown, readerReservePx) {
@@ -1848,10 +1846,10 @@ private fun ArticleScreen(
     val density = LocalDensity.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val layoutKey = remember(cleanedMarkdown, selectedMarkdownRenderer, useSerif, fontSizeSp, lineSpacing, density, configuration.screenWidthDp, configuration.screenHeightDp) {
-        "${cleanedMarkdown.hashCode()}|$selectedMarkdownRenderer|$useSerif|$fontSizeSp|$lineSpacing|${density.density}|${density.fontScale}|${configuration.screenWidthDp}|${configuration.screenHeightDp}"
+        "${cleanedMarkdown.hashCode()}|compose-mp-editorial-v1|$useSerif|$fontSizeSp|$lineSpacing|${density.density}|${density.fontScale}|${configuration.screenWidthDp}|${configuration.screenHeightDp}"
     }
-    LaunchedEffect(article.id, cleanedMarkdown, layoutKey) {
-        if (isInspection || cleanedMarkdown.isBlank()) return@LaunchedEffect
+    LaunchedEffect(article.id, cleanedMarkdown, layoutKey, documentReady) {
+        if (isInspection || cleanedMarkdown.isBlank() || !documentReady) return@LaunchedEffect
         snapshotFlow { scrollState.maxValue }.first { it != Int.MAX_VALUE }
         withFrameNanos { }
         withFrameNanos { }
@@ -1886,7 +1884,7 @@ private fun ArticleScreen(
     val positionLifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
     DisposableEffect(article.id, scrollState, layoutKey, positionLifecycle) {
         fun savePosition() {
-            if (!isInspection && restoredArticleId == article.id && scrollState.maxValue != Int.MAX_VALUE) {
+            if (!isInspection && documentReady && restoredArticleId == article.id && scrollState.maxValue != Int.MAX_VALUE) {
                 positionStore.save(article.id, ReaderPosition(scrollState.value, scrollState.maxValue, layoutKey))
             }
         }
@@ -1935,14 +1933,14 @@ private fun ArticleScreen(
     val publishProgress by rememberUpdatedState(onProgress)
     LaunchedEffect(article.id, cleanedMarkdown, readerReservePx) {
         snapshotFlow {
-            if (scrollState.maxValue != Int.MAX_VALUE && restoredArticleId == article.id) readProgress else null
+            if (documentReady && scrollState.maxValue != Int.MAX_VALUE && restoredArticleId == article.id) readProgress else null
         }.collect { progress -> if (progress != null) publishProgress(progress) }
     }
     LaunchedEffect(article.id, cleanedMarkdown) {
         if (isInspection || article.saved == null || cleanedMarkdown.isBlank()) return@LaunchedEffect
         withFrameNanos { }
         withFrameNanos { }
-        androidx.compose.runtime.snapshotFlow { restoredArticleId == article.id && readProgress >= 100f }.first { it }
+        androidx.compose.runtime.snapshotFlow { documentReady && restoredArticleId == article.id && readProgress >= 100f }.first { it }
         onReadToEnd()
     }
 
@@ -2062,6 +2060,8 @@ private fun ArticleScreen(
                 }
                 MarkdownArticle(
                     markdown = cleanedMarkdown,
+                    alreadyCleaned = true,
+                    onDocumentReady = { documentReady = it },
                     articleId = article.saved?.id,
                     renderer = MarkdownRenderer.fromStoredValue(selectedMarkdownRenderer),
                     modifier = Modifier
@@ -2148,32 +2148,13 @@ internal fun ReaderTopActions(
                     if (article.saved != null) add(GlassMenuItem(if (article.archivedAt != null) "Restaurar artigo" else "Arquivar artigo",
                         if (article.archivedAt != null) Icons.Outlined.Restore else Icons.Outlined.Archive) { onDismissMenu(); onArchiveToggle() })
                     if (isLinkArticle) {
-                        ProcessorId.entries.forEach { processor ->
-                            val result = articleDetails?.results?.firstOrNull { it.processorId == processor.storedValue }
-                            val status = when {
-                                processingProcessor == processor.storedValue -> "Processando…"
-                                !result?.lastError.isNullOrBlank() -> "Erro"
-                                articleDetails?.article?.primaryProcessor == processor.storedValue -> "Principal"
-                                else -> result?.processorVersion.orEmpty()
-                            }
-                            if (processingProcessor == null) add(GlassMenuItem(processor.displayName + if (status.isNotBlank()) " · $status" else "",
-                                if (processor.storedValue == selectedProcessorId) Icons.Outlined.Check else null, section = "EXTRAÇÃO AVANÇADA") {
-                                onSelectProcessor(processor.storedValue); onDismissMenu()
-                            })
-                        }
-                        val selectedResult = articleDetails?.results?.firstOrNull { it.processorId == selectedProcessorId }
-                        if (processingProcessor == null) add(GlassMenuItem("Reprocessar conteúdo", Icons.Outlined.Refresh, section = "EXTRAÇÃO AVANÇADA") { onReprocess(); onDismissMenu() })
-                        if (!selectedResult?.markdown.isNullOrBlank() && articleDetails?.article?.primaryProcessor != selectedProcessorId) {
-                            add(GlassMenuItem("Usar resultado como principal", Icons.Outlined.CheckCircle, section = "EXTRAÇÃO AVANÇADA") { onUseAsPrimary(); onDismissMenu() })
+                        val selectedResult = articleDetails?.results?.firstOrNull { it.processorId == ProcessorId.KLEAD.storedValue }
+                        if (processingProcessor == null) {
+                            add(GlassMenuItem("Reprocessar com Klead", Icons.Outlined.Refresh, section = "EXTRAÇÃO") { onReprocess(); onDismissMenu() })
                         }
                         (processingError ?: selectedResult?.lastError)?.let { message ->
                             add(GlassMenuItem(message, section = "ERRO") { onDismissMenu() })
                         }
-                    }
-                    MarkdownRenderer.entries.forEach { renderer ->
-                        add(GlassMenuItem(renderer.label, if (renderer.storedValue == selectedMarkdownRenderer) Icons.Outlined.Check else null, section = "RENDERIZAÇÃO", selected = renderer.storedValue == selectedMarkdownRenderer) {
-                            onSelectMarkdownRenderer(renderer); onDismissMenu()
-                        })
                     }
                     add(GlassMenuItem(if (favorite) "Remover dos favoritos" else "Adicionar aos favoritos",
                         if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder) { onFavorite(); onDismissMenu() })
@@ -3053,7 +3034,7 @@ private fun ArticleReaderEditorialPreview() {
                 articleDetails = null,
                 statusBarInset = 12.dp,
                 selectedProcessorId = ProcessorId.KLEAD.storedValue,
-                selectedMarkdownRenderer = MarkdownRenderer.ENRICHED.storedValue,
+                selectedMarkdownRenderer = MarkdownRenderer.MIKEPENZ.storedValue,
                 showArticleMenu = false,
                 processingProcessor = null,
                 processingError = null,
@@ -3134,7 +3115,7 @@ private fun ArticleReaderLightPreview() {
                 articleDetails = null,
                 statusBarInset = 12.dp,
                 selectedProcessorId = ProcessorId.KLEAD.storedValue,
-                selectedMarkdownRenderer = MarkdownRenderer.ENRICHED.storedValue,
+                selectedMarkdownRenderer = MarkdownRenderer.MIKEPENZ.storedValue,
                 showArticleMenu = false,
                 processingProcessor = null,
                 processingError = null,

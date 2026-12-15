@@ -16,19 +16,12 @@ class MarkdownRendererTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun readerCanSwitchBetweenMarkdownRenderers() {
+    fun readerUsesOnlyComposeMp() {
         composeRule.onNodeWithContentDescription("Continuar lendo A arte de construir software que dura").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("markdown-renderer-enriched").assertExists()
-
-        composeRule.onNodeWithContentDescription("Mais opções").performClick()
-        composeRule.onNodeWithText("Compose MP").performClick()
-        composeRule.waitForIdle()
         composeRule.onNodeWithTag("markdown-renderer-mikepenz").assertExists()
-
         composeRule.onNodeWithContentDescription("Mais opções").performClick()
-        composeRule.onNodeWithText("Enriched").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("markdown-renderer-enriched").assertExists()
+        composeRule.onNodeWithText("Enriched").assertDoesNotExist()
+        composeRule.onNodeWithText("Compose MP").assertDoesNotExist()
     }
 }
