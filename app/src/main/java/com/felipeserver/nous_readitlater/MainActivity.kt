@@ -234,6 +234,7 @@ import com.felipeserver.nous_readitlater.data.SourceKind
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -500,7 +501,6 @@ private fun ReaderApp(
     var selectedProcessorId by rememberSaveable { mutableStateOf(ProcessorId.KLEAD.storedValue) }
     var selectedMarkdownRenderer by rememberSaveable(selectedArticleId) { mutableStateOf(MarkdownRenderer.ENRICHED.storedValue) }
     var favorite by rememberSaveable { mutableStateOf(false) }
-    var readerProgress by rememberSaveable { mutableStateOf(0f) }
     var readerOpeningFraction by rememberSaveable { mutableStateOf(0f) }
     var readerControlsVisible by remember(screen, selectedArticleId) { mutableStateOf(true) }
     var showArticleMenu by remember { mutableStateOf(false) }
@@ -703,7 +703,6 @@ private fun ReaderApp(
             val id = repository.captureSharedContent(share.text)
             selectedArticleId = id
             readerOpeningFraction = 0f
-            readerProgress = 0f
             previousScreen = ReaderScreen.Library
             screen = ReaderScreen.Article
             selectedProcessorId = ProcessorId.KLEAD.storedValue
@@ -743,7 +742,6 @@ private fun ReaderApp(
     val onOpenArticle: (Article) -> Unit = { selected ->
         selectedArticleId = selected.id
         readerOpeningFraction = selected.saved?.readProgress ?: 0f
-        readerProgress = readerOpeningFraction * 100f
         application?.backgroundScope?.launch {
             repository.setReadingProgress(selected.id, selected.saved?.readProgress ?: 0f, System.currentTimeMillis())
         }
@@ -770,8 +768,14 @@ private fun ReaderApp(
     LaunchedEffect(screen, selectedArticleId) {
         positionStore.setActiveArticle(selectedArticleId.takeIf { screen == ReaderScreen.Article })
     }
+    // Keep exact progress local to the reading session. Only the dock observes rounded
+    // presentation state; scrolling must not invalidate the entire ReaderApp composition.
+    val readerProgress = remember(readingId) { mutableStateOf((article?.saved?.readProgress ?: 0f) * 100f) }
+    val readerProgressDisplay = remember(readerProgress) {
+        derivedStateOf { readerProgress.value.roundToInt().toFloat() }
+    }
     LaunchedEffect(readingId, article?.saved?.readProgress) {
-        if (readingId != null) readerProgress = maxOf(readerProgress, (article?.saved?.readProgress ?: 0f) * 100f)
+        if (readingId != null) readerProgress.value = maxOf(readerProgress.value, (article?.saved?.readProgress ?: 0f) * 100f)
     }
     var readerActionsExpanded by remember(readingId) { mutableStateOf(false) }
     var readerActionPanel by remember(readingId) { mutableStateOf<ReaderActionPanel?>(null) }
@@ -781,22 +785,23 @@ private fun ReaderApp(
     BackHandler(enabled = readerActionsExpanded || readerActionPanel != null) {
         if (readerActionPanel != null) readerActionPanel = null else readerActionsExpanded = false
     }
-    val latestReaderProgress = remember(readingId) { mutableStateOf(readerProgress) }
     val persistedReadingProgress = remember(readingId) { mutableStateOf((article?.saved?.readProgress ?: 0f) * 100f) }
     androidx.compose.runtime.SideEffect {
-        latestReaderProgress.value = readerProgress
         persistedReadingProgress.value = (article?.saved?.readProgress ?: 0f) * 100f
     }
-    LaunchedEffect(readingId, readerProgress) {
-        if (readingId != null && readerProgress - persistedReadingProgress.value >= 1f) {
-            delay(2_000)
-            repository.setReadingProgress(readingId, readerProgress / 100f)
+    LaunchedEffect(readingId) {
+        if (readingId == null) return@LaunchedEffect
+        snapshotFlow { readerProgress.value }.collectLatest { progress ->
+            if (progress - persistedReadingProgress.value >= 1f) {
+                delay(2_000)
+                repository.setReadingProgress(readingId, progress / 100f)
+            }
         }
     }
     val lifecycle = (LocalContext.current as? androidx.lifecycle.LifecycleOwner)?.lifecycle
     DisposableEffect(readingId, lifecycle) {
         fun flushProgress() {
-            val progress = latestReaderProgress.value
+            val progress = readerProgress.value
             if (readingId != null && progress > persistedReadingProgress.value) {
                 application?.backgroundScope?.launch { repository.setReadingProgress(readingId, progress / 100f) }
             }
@@ -968,7 +973,7 @@ private fun ReaderApp(
                         if (currentArticle.archivedAt == null) archiveArticle(currentArticle) else restoreArticle(currentArticle)
                         screen = previousScreen
                     },
-                    onProgress = { value -> readerProgress = maxOf(readerProgress, value) },
+                    onProgress = { value -> readerProgress.value = maxOf(readerProgress.value, value) },
                     onReadToEnd = { setArticleRead(currentArticle, true) },
                     onSelectProcessor = onProcessorSelected,
                     onSelectMarkdownRenderer = { selectedMarkdownRenderer = it.storedValue },
@@ -1059,7 +1064,7 @@ private fun ReaderApp(
                         modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
                         ReadingProgressIndicator(
-                            progress = readerProgress,
+                            progress = readerProgressDisplay.value,
                             articleMinutes = article.minutes,
                             expanded = readerActionsExpanded,
                             onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
@@ -1236,7 +1241,7 @@ private fun ReaderApp(
                             modifier = Modifier.align(Alignment.BottomCenter),
                         ) {
                             ReadingProgressIndicator(
-                                progress = readerProgress,
+                                progress = readerProgressDisplay.value,
                                 articleMinutes = article.minutes,
                             expanded = readerActionsExpanded,
                             onToggleExpanded = { readerActionsExpanded = !readerActionsExpanded },
@@ -1849,9 +1854,21 @@ private fun ArticleScreen(
             scrollState.scrollTo(target.coerceIn(0, resolvedRange))
             restoredArticleId = article.id
         }
-        snapshotFlow { scrollState.value to scrollState.maxValue }.collect { (offset, range) ->
-            if (range != Int.MAX_VALUE) positionStore.save(article.id, ReaderPosition(offset, range, layoutKey))
-        }
+        // Checkpoint while scrolling at most twice per second, and persist the exact
+        // final offset when the gesture/fling settles. Lifecycle/disposal still flush.
+        var lastCheckpoint = 0L
+        var lastPosition: ReaderPosition? = null
+        snapshotFlow { Triple(scrollState.value, scrollState.maxValue, scrollState.isScrollInProgress) }
+            .collect { (offset, range, scrolling) ->
+                if (range == Int.MAX_VALUE) return@collect
+                val now = android.os.SystemClock.elapsedRealtime()
+                val position = ReaderPosition(offset, range, layoutKey)
+                if (position != lastPosition && (!scrolling || now - lastCheckpoint >= 500L)) {
+                    positionStore.save(article.id, position)
+                    lastPosition = position
+                    lastCheckpoint = now
+                }
+            }
     }
     val positionLifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
     DisposableEffect(article.id, scrollState, layoutKey, positionLifecycle) {
@@ -1902,10 +1919,11 @@ private fun ArticleScreen(
             }
         }
     }
-    LaunchedEffect(readProgress, restoredArticleId, scrollState.maxValue) {
-        if (scrollState.maxValue != Int.MAX_VALUE && restoredArticleId == article.id) {
-            onProgress(readProgress)
-        }
+    val publishProgress by rememberUpdatedState(onProgress)
+    LaunchedEffect(article.id) {
+        snapshotFlow {
+            if (scrollState.maxValue != Int.MAX_VALUE && restoredArticleId == article.id) readProgress else null
+        }.collect { progress -> if (progress != null) publishProgress(progress) }
     }
     LaunchedEffect(article.id, cleanedMarkdown) {
         if (isInspection || article.saved == null || cleanedMarkdown.isBlank()) return@LaunchedEffect
@@ -2743,7 +2761,7 @@ internal fun ReadingProgressIndicator(
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 100f),
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy),
+        animationSpec = if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy),
         label = "reading-progress",
     )
     val remainingMinutes = (articleMinutes * (100f - animatedProgress) / 100f).roundToInt().coerceAtLeast(0)

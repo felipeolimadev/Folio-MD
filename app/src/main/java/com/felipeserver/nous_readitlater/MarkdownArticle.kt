@@ -236,7 +236,10 @@ internal fun MarkdownArticle(
     val headingSixTypography = bodyTypography.copy(fontWeight = FontWeight.Medium)
 
     val materialMarkdownBase = rememberMaterialMarkdownStyle(colorScheme)
-    val markdownStyle = materialMarkdownBase.merge {
+    val markdownStyle = remember(materialMarkdownBase, bodyTypography, headingOneTypography,
+        headingTwoTypography, headingThreeTypography, headingFourTypography, headingFiveTypography,
+        headingSixTypography, colorScheme, codeSurface) {
+        materialMarkdownBase.merge {
         paragraph {
             fontSize = bodyTypography.fontSize
             fontFamily = bodyTypography.fontFamily
@@ -313,7 +316,8 @@ internal fun MarkdownArticle(
             cornerRadius = 16.dp
         }
     }
-    val safeUriHandler = SafeArticleUriHandler { rawUrl ->
+    }
+    val safeUriHandler = remember(context) { SafeArticleUriHandler { rawUrl ->
         val uri = Uri.parse(rawUrl)
         if ((uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) && !uri.host.isNullOrBlank()) {
             try {
@@ -324,6 +328,8 @@ internal fun MarkdownArticle(
         }
     }
 
+    }
+    val onLinkClick = remember(safeUriHandler) { { rawUrl: String -> safeUriHandler.openUri(rawUrl) } }
     val isInspection = LocalInspectionMode.current
 
     CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
@@ -375,7 +381,7 @@ internal fun MarkdownArticle(
                     markdown = renderMarkdown,
                     style = markdownStyle,
                     modifier = modifier.testTag("markdown-renderer-enriched"),
-                    onLinkClick = { rawUrl -> safeUriHandler.openUri(rawUrl) },
+                    onLinkClick = onLinkClick,
                 )
                 MarkdownRenderer.MIKEPENZ -> {
                     val mikepenzTypography = MaterialTheme.typography.copy(
