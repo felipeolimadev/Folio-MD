@@ -84,6 +84,20 @@ internal enum class FolioCaptureEffectStyle(val label: String) {
 
 internal const val CAPTURE_EFFECT_STYLE_KEY = "capture_effect_style"
 
+/**
+ * A capture window presents a single short optical confirmation, not a scrolling
+ * glass scene. Adaptive FrameMetrics pressure would otherwise change the beam
+ * backend mid-orbit and permanently cancel a consumed wave in DS .51.
+ * Preserve explicit economy and accessibility preferences; never persist this
+ * local override or apply it to the reader/library.
+ */
+internal fun captureFeedbackPerformance(profile: GlassPerformanceProfile): GlassPerformanceProfile =
+    when (profile) {
+        GlassPerformanceProfile.Adaptive -> GlassPerformanceProfile.Quality
+        else -> profile
+    }
+
+
 internal fun captureConfirmationMillis(
     style: FolioCaptureEffectStyle, saved: Boolean, reduced: Boolean, durationScale: Float = 1f,
 ): Int {
@@ -355,7 +369,8 @@ class ShareOverlayActivity : ComponentActivity() {
             val reduceMotion = remember { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
             FolioTheme(darkTheme = dark, reduceTransparency = reduceTransparency, reduceMotion = reduceMotion,
                 glass = FolioGlassStyle.copy(contour = readFolioContour(this@ShareOverlayActivity)),
-                performance = readFolioPerformance(this@ShareOverlayActivity), performanceWindow = window) {
+                performance = captureFeedbackPerformance(readFolioPerformance(this@ShareOverlayActivity)),
+                performanceWindow = null) {
                 val state by captureModel.state.collectAsState()
                 val saved = state is ShareCaptureState.Saved
                 val confirmation = saved || state is ShareCaptureState.Queued
@@ -380,7 +395,9 @@ class ShareOverlayActivity : ComponentActivity() {
                     if (confirmation && morphSettled) {
                         val accessibility = getSystemService(AccessibilityManager::class.java)
                         val baseTimeout = captureConfirmationMillis(effectStyle, saved,
-                            reduceMotion || reduceTransparency, MotionSettings.duration)
+                            reduceMotion || reduceTransparency ||
+                                readFolioPerformance(this@ShareOverlayActivity) == GlassPerformanceProfile.Performance,
+                            MotionSettings.duration)
                         val timeout = accessibility?.getRecommendedTimeoutMillis(
                             baseTimeout,
                             AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS,

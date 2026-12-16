@@ -330,6 +330,15 @@ class ShareCaptureSheetTest {
         assertEquals(null, (model.state.value as ShareCaptureState.Queued).batchCount)
     }
 
+    @Test fun captureFeedbackUsesStableQualityWithoutOverridingExplicitEconomy() {
+        val quality = com.nous.designsystem.ui.glass.GlassPerformanceProfile.Quality
+        val adaptive = com.nous.designsystem.ui.glass.GlassPerformanceProfile.Adaptive
+        val economy = com.nous.designsystem.ui.glass.GlassPerformanceProfile.Performance
+        assertEquals(quality, captureFeedbackPerformance(adaptive))
+        assertEquals(quality, captureFeedbackPerformance(quality))
+        assertEquals(economy, captureFeedbackPerformance(economy))
+    }
+
     @Test fun captureStyleDefaultAndConfirmationBudget() {
         assertEquals(FolioCaptureEffectStyle.Reference, FolioCaptureEffectStyle.parse(null))
         assertEquals(FolioCaptureEffectStyle.Reference, FolioCaptureEffectStyle.parse("unknown"))
