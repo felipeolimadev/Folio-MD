@@ -146,3 +146,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [coordination-v2-20261216] [main] **Melhorias:** Adota leases temporárias e checkpoints não bloqueantes do NOUS v2, sem alterar aplicativo ou pin.
 
 - [folio-capture-morph-compile-001] [main] **Correções:** Corrige a leitura da altura disponível no card de captura durante a transformação para cápsula, desbloqueando a compilação Kotlin. Revalidação da migração histórica e dos previews pendente.
+
+- [folio-motion-feedback-r6-051] [main] **Design:** Integra os presets Reference e Elegant do Design System .51 ao card de salvamento, com seleção persistente nos Ajustes. Reference conserva paletas originais e tempo da onda; Elegant mantém acento editorial e confirmação curta. Preserva fila, erro, sucesso após commit e acessibilidade. Corrige preparação da fixture histórica de migração sem excluir a proteção de dados. CI e validação física pendentes.

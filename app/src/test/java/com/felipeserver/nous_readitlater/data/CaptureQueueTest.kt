@@ -182,11 +182,20 @@ class CaptureQueueTest {
                 val states = listOf("queued", "processing", "downloading", "extracting", "saving", "failed", "saved", "cancelled")
                 states.forEachIndexed { index, state ->
                     val terminal = state == "saved" || state == "cancelled"
-                    sqlite.execSQL("INSERT INTO capture_queue VALUES (?,?,?,?,?,?,?,?,?,?,?)", arrayOf<Any?>(
-                        state, if (terminal) null else "Payload $state", "Title $state", 0,
-                        index.toLong(), 100L + index, index, "old-lease",
-                        if (state == "saved") articleId else null, if (state == "failed") "offline" else null,
-                    ))
+                    val values = android.content.ContentValues().apply {
+                        put("id", state)
+                        if (terminal) putNull("rawText") else put("rawText", "Payload $state")
+                        put("title", "Title $state")
+                        put("requiresNetwork", 0)
+                        put("state", state)
+                        put("createdAt", index.toLong())
+                        put("updatedAt", 100L + index)
+                        put("attempts", index)
+                        put("token", "old-lease")
+                        if (state == "saved") put("articleId", articleId) else putNull("articleId")
+                        if (state == "failed") put("error", "offline") else putNull("error")
+                    }
+                    assertTrue("Fixture insert must succeed", sqlite.insertOrThrow("capture_queue", null, values) >= 0L)
                 }
                 sqlite.rawQuery("SELECT COUNT(*) FROM capture_queue WHERE state IN ('queued','processing','downloading','extracting','saving') AND rawText IS NOT NULL", null).use { cursor ->
                     assertTrue(cursor.moveToFirst())

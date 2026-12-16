@@ -81,6 +81,27 @@ private const val CAPTURE_WAVE_CLAIMED_KEY = "folio.capture.wave_claimed"
 private const val MAX_SHARED_TEXT_CHARS = 1_000_000
 internal const val EXTRA_CAPTURE_DESTINATION = "com.felipeserver.nous_readitlater.CAPTURE_DESTINATION"
 
+internal enum class FolioCaptureEffectStyle(val label: String) {
+    Reference("Reference"), Elegant("Elegant");
+
+    companion object {
+        fun parse(value: String?): FolioCaptureEffectStyle =
+            entries.firstOrNull { it.name == value } ?: Reference
+    }
+}
+
+internal const val CAPTURE_EFFECT_STYLE_KEY = "capture_effect_style"
+
+internal fun captureConfirmationMillis(
+    style: FolioCaptureEffectStyle, saved: Boolean, reduced: Boolean, durationScale: Float = 1f,
+): Int {
+    if (!saved || reduced || style == FolioCaptureEffectStyle.Elegant) return CAPTURE_CONFIRMATION_MILLIS
+    // Reference is the original 4.18s timeline, after the 340ms morph.
+    // Do not close the surface halfway through its optical effect.
+    return (340 + 4180 * durationScale.coerceIn(.1f, 10f) + 280).toInt()
+        .coerceAtLeast(CAPTURE_CONFIRMATION_MILLIS)
+}
+
 internal data class CapturePresentation(
     val title: String = "Link compartilhado",
     val source: String = "",
@@ -337,6 +358,7 @@ class ShareOverlayActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
             val reduceTransparency = prefs.getBoolean("glass_reduce_transparency", false)
+            val effectStyle = remember { FolioCaptureEffectStyle.parse(prefs.getString(CAPTURE_EFFECT_STYLE_KEY, null)) }
             val reduceMotion = remember { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
             FolioTheme(darkTheme = dark, reduceTransparency = reduceTransparency, reduceMotion = reduceMotion,
                 glass = FolioGlassStyle.copy(contour = readFolioContour(this@ShareOverlayActivity)),
@@ -352,7 +374,7 @@ class ShareOverlayActivity : ComponentActivity() {
                 }
                 ShareOverlayContent(
                     state, captureModel::retry, ::closeCapture,
-                    onOpen = ::openFolio, waveEventId = waveEvent,
+                    onOpen = ::openFolio, waveEventId = waveEvent, effectStyle = effectStyle,
                 )
                 // Confirm once for this retained operation, not each presentation object. Rotation
                 // does not restart the confirmation budget or permit a second action.
@@ -360,10 +382,12 @@ class ShareOverlayActivity : ComponentActivity() {
                 LaunchedEffect(confirmation) {
                     if (confirmation) {
                         val accessibility = getSystemService(AccessibilityManager::class.java)
+                        val baseTimeout = captureConfirmationMillis(effectStyle, saved,
+                            reduceMotion || reduceTransparency, MotionSettings.duration)
                         val timeout = accessibility?.getRecommendedTimeoutMillis(
-                            CAPTURE_CONFIRMATION_MILLIS,
+                            baseTimeout,
                             AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS,
-                        ) ?: CAPTURE_CONFIRMATION_MILLIS
+                        ) ?: baseTimeout
                         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                             val window = captureModel.completion.beginVisible(SystemClock.elapsedRealtime(), timeout)
                             try {
@@ -414,13 +438,14 @@ internal fun ShareOverlayContent(
     onClose: () -> Unit,
     onOpen: (String) -> Unit,
     waveEventId: Long? = null,
+    effectStyle: FolioCaptureEffectStyle = FolioCaptureEffectStyle.Reference,
 ) {
     // Folio's retained motion preference must also reach the remote optical
     // primitives. Quiet material alone does not stop the beam's frame loop.
     ProvideNousMorphMotion(
         if (LocalReduceMotion.current) NousMorphMotion.Reduced else LocalNousMorphMotion.current,
     ) {
-        ShareOverlaySurface(state, onRetry, onClose, onOpen, waveEventId)
+        ShareOverlaySurface(state, onRetry, onClose, onOpen, waveEventId, effectStyle)
     }
 }
 
@@ -431,6 +456,7 @@ private fun ShareOverlaySurface(
     onClose: () -> Unit,
     onOpen: (String) -> Unit,
     waveEventId: Long?,
+    effectStyle: FolioCaptureEffectStyle,
 ) {
     val reduceMotion = LocalReduceMotion.current || LocalNousMorphMotion.current == NousMorphMotion.Reduced
     val capsule = state is ShareCaptureState.Saved || state is ShareCaptureState.Queued
@@ -472,15 +498,19 @@ private fun ShareOverlaySurface(
                 // Folio owner still controls dismissal (including queued confirmations).
                 .nousDistortionWave(
                     eventId = if (state is ShareCaptureState.Saved) settledWave else null,
-                    origin = Offset(.22f, .5f), shape = shape,
-                    color = FolioPalette.Olive,
+                    preset = if (effectStyle == FolioCaptureEffectStyle.Reference)
+                        NousWavePreset.ReferenceCenter else NousWavePreset.Elegant,
+                    origin = Offset(.5f, .5f), shape = shape,
+                    color = if (effectStyle == FolioCaptureEffectStyle.Reference) Color.Unspecified else FolioPalette.Olive,
                 )
                 .nousActivityBeam(
-                    active = state is ShareCaptureState.Saving, shape = shape,
-                    color = FolioPalette.Olive,
-                    headColor = Color.White,
-                    style = NousBeamStyle(thickness = 2.dp, glow = 7.dp, glowIntensity = .45f,
-                        intensity = 1f, lapMillis = 1800, exitMillis = 0),
+                    active = state is ShareCaptureState.Saving && state.stage != CaptureStage.Waiting,
+                    shape = shape,
+                    preset = if (effectStyle == FolioCaptureEffectStyle.Reference)
+                        NousBeamPreset.Reference else NousBeamPreset.Elegant,
+                    color = if (effectStyle == FolioCaptureEffectStyle.Reference) Color.Unspecified else FolioPalette.Olive,
+                    style = if (effectStyle == FolioCaptureEffectStyle.Reference)
+                        NousBeamStyle.ReferenceSmall else NousBeamStyle.Elegant,
                 )
                 .testTag("share-capture-card")
                 .then(if (state is ShareCaptureState.Saved) {

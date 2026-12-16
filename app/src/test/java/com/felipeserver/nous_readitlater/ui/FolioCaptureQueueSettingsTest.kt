@@ -1,6 +1,8 @@
 package com.felipeserver.nous_readitlater.ui
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +33,19 @@ class FolioCaptureQueueSettingsTest {
 
     @Test fun light() = exercise(false, "light")
     @Test fun dark() = exercise(true, "dark")
+
+    @Test fun effectPickerChangesStyle() {
+        var selected by androidx.compose.runtime.mutableStateOf(FolioCaptureEffectStyle.Reference)
+        compose.setContent {
+            FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+                FolioCaptureEffectsPicker(selected) { selected = it }
+            }
+        }
+        compose.onNodeWithText("Reference").assertIsDisplayed()
+        compose.onNodeWithText("Elegant").performClick()
+        compose.runOnIdle { assertEquals(FolioCaptureEffectStyle.Elegant, selected) }
+        compose.onNodeWithText("Efeitos mais sutis e confirmação compacta.").assertIsDisplayed()
+    }
 
     private fun exercise(dark: Boolean, suffix: String) {
         var retried: String? = null

@@ -330,6 +330,16 @@ class ShareCaptureSheetTest {
         assertEquals(null, (model.state.value as ShareCaptureState.Queued).batchCount)
     }
 
+    @Test fun captureStyleDefaultAndConfirmationBudget() {
+        assertEquals(FolioCaptureEffectStyle.Reference, FolioCaptureEffectStyle.parse(null))
+        assertEquals(FolioCaptureEffectStyle.Reference, FolioCaptureEffectStyle.parse("unknown"))
+        assertEquals(FolioCaptureEffectStyle.Elegant, FolioCaptureEffectStyle.parse("Elegant"))
+        assertEquals(4800, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, true, false))
+        assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, false, false))
+        assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, true, true))
+        assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false))
+    }
+
     private fun exercise(dark: Boolean, suffix: String) {
         val metadata = CapturePresentation("Neuralink and the Brain’s Magical Future", "waitbutwhy.com", 18)
         val state = mutableStateOf<ShareCaptureState>(ShareCaptureState.Saving(metadata.copy(minutes = null)))

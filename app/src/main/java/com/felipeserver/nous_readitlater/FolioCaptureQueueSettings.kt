@@ -43,6 +43,12 @@ internal fun FolioCaptureQueueSettings(queueOpenRequest: Int = 0) {
         else kotlinx.coroutines.flow.flowOf(emptyList<CaptureQueueSummary>())
     }.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    val prefs = remember(context) { context.getSharedPreferences("nous_preferences", android.content.Context.MODE_PRIVATE) }
+    var effectStyle by remember { mutableStateOf(FolioCaptureEffectStyle.parse(prefs.getString(CAPTURE_EFFECT_STYLE_KEY, null))) }
+    FolioCaptureEffectsPicker(effectStyle) {
+        effectStyle = it
+        prefs.edit().putString(CAPTURE_EFFECT_STYLE_KEY, it.name).apply()
+    }
     var alertsEnabled by remember { mutableStateOf(CaptureFailureAlerts.enabled(context) && CaptureFailureAlerts.hasPermission(context)) }
     var permissionDenied by remember { mutableStateOf(false) }
     fun setAlerts(value: Boolean) {
@@ -174,6 +180,33 @@ internal fun FolioCaptureQueuePanel(
                     style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
             }
             error?.let { Text(it, color = FolioPalette.Clay, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+
+@Composable
+internal fun FolioCaptureEffectsPicker(
+    selected: FolioCaptureEffectStyle,
+    onSelect: (FolioCaptureEffectStyle) -> Unit,
+) {
+    FolioSettingsCard {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Animação de salvamento", style = MaterialTheme.typography.titleLarge, color = FolioPalette.Ink)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FolioCaptureEffectStyle.entries.forEach { style ->
+                    FolioChoice(selected = selected == style, onClick = { onSelect(style) },
+                        modifier = Modifier.weight(1f).semantics {
+                            this[androidx.compose.ui.semantics.SemanticsProperties.Selected] = selected == style
+                        }) {
+                        Text(style.label, color = FolioPalette.Ink)
+                    }
+                }
+            }
+            Text(if (selected == FolioCaptureEffectStyle.Reference)
+                "Efeitos originais, com a onda completa de confirmação."
+                else "Efeitos mais sutis e confirmação compacta.",
+                style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
         }
     }
 }
