@@ -28,6 +28,9 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import com.felipeserver.nous_readitlater.data.CaptureQueueEntry
 
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -186,6 +189,67 @@ class ShareCaptureSheetTest {
         assertEquals(1, capture.inputs.size)
     }
 
+    @Test fun queuedOutcomeNeverReportsArticleSavedOrInvokesDirectCapture() {
+        var attempts = 0
+        val model = ShareCaptureViewModel(
+            captureContent = { error("must use durable path") },
+            queuedCapture = { _, _, _ -> attempts++; CaptureOutcome.Queued },
+        )
+        model.start("https://example.com/offline", null)
+        drainMain()
+        assertTrue(model.state.value is ShareCaptureState.Queued)
+        model.retry()
+        drainMain()
+        assertEquals(1, attempts)
+    }
+
+    @Test fun durableRetryUsesSameOperationIdAndOnlyOneRetry() {
+        val calls = mutableListOf<Pair<String, Boolean>>()
+        val result = CompletableDeferred<CaptureOutcome>()
+        val model = ShareCaptureViewModel(
+            captureContent = { error("must use durable path") },
+            queuedCapture = { _, id, retry ->
+                calls += id to retry
+                if (retry) result.await() else CaptureOutcome.Failed
+            },
+            operationId = "stable-operation",
+        )
+        model.start("https://example.com/retry", null)
+        drainMain()
+        assertTrue(model.state.value is ShareCaptureState.Failed)
+        model.retry()
+        model.retry()
+        drainMain()
+        assertEquals(listOf("stable-operation" to false, "stable-operation" to true), calls)
+        assertTrue(model.state.value is ShareCaptureState.Saving)
+        result.complete(CaptureOutcome.Saved("persisted-id"))
+        drainMain()
+        assertEquals("persisted-id", (model.state.value as ShareCaptureState.Saved).articleId)
+    }
+
+    @Test fun oversizedQueuePayloadKeepsExistingDirectCaptureWithoutTruncation() {
+        val raw = "é".repeat(300_000)
+        var received: String? = null
+        val model = ShareCaptureViewModel(
+            captureContent = { received = it; "direct-id" },
+            queuedCapture = { _, _, _ -> error("oversized payload must not enter queue") },
+        )
+        model.start(raw, null)
+        drainMain()
+        assertEquals(raw, received)
+        assertEquals("direct-id", (model.state.value as ShareCaptureState.Saved).articleId)
+    }
+
+    @Test fun journalOutcomeDistinguishesCommitFailureCancellationAndTimeout() = runBlocking {
+        val row = CaptureQueueEntry("operation", "text", "pending", 0L)
+        assertEquals(CaptureOutcome.Saved("article"), awaitCaptureOutcome(flowOf(row.copy(status = "saved", articleId = "article"))))
+        assertEquals(CaptureOutcome.Failed, awaitCaptureOutcome(flowOf(row.copy(status = "saved"))))
+        assertEquals(CaptureOutcome.Failed, awaitCaptureOutcome(flowOf(row.copy(status = "failed"))))
+        assertEquals(CaptureOutcome.Failed, awaitCaptureOutcome(flowOf(null)))
+        assertEquals(CaptureOutcome.Cancelled, awaitCaptureOutcome(flowOf(row.copy(status = "cancelled"))))
+        assertEquals(CaptureOutcome.Queued, awaitCaptureOutcome(flowOf(row), waitMillis = 0))
+    }
+
     private fun exercise(dark: Boolean, suffix: String) {
         val metadata = CapturePresentation("Neuralink and the Brain’s Magical Future", "waitbutwhy.com", 18)
         val state = mutableStateOf<ShareCaptureState>(ShareCaptureState.Saving(metadata.copy(minutes = null)))
@@ -224,6 +288,13 @@ class ShareCaptureSheetTest {
         // Tap inside the capsule padding, outside the old clickable Row.
         card.performTouchInput { click(Offset(8.dp.toPx(), center.y)) }
         compose.runOnIdle { assertEquals("saved-id", opened); assertEquals(0, closes) }
+        compose.runOnIdle { state.value = ShareCaptureState.Queued(metadata) }
+        compose.onNodeWithText("Na fila de salvamento", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Processamento em segundo plano", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Artigo salvo").assertDoesNotExist()
+        card.assertHasNoClickAction()
+        assertTrue("Queued confirmation must be compact", height() < savingHeight)
+        capture("queued")
         compose.runOnIdle { state.value = ShareCaptureState.Failed("Confira sua conexão e tente novamente.", presentation = metadata) }
         card.assertHasNoClickAction()
         compose.onNodeWithText("Tentar novamente").assertIsDisplayed().performClick()
