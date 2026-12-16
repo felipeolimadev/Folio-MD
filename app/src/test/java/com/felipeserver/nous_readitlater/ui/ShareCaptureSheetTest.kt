@@ -32,19 +32,47 @@ class ShareCaptureSheetTest {
     @Test fun light() = exercise(false, "light")
     @Test fun dark() = exercise(true, "dark")
 
-    @Test fun confirmationDeadlineSurvivesRecreationAndHonorsAccessibility() {
+    @Test fun confirmationBudgetSurvivesRecreationAndHonorsAccessibility() {
         val completion = ShareCaptureCompletion()
-        assertEquals(2000L, completion.remainingMillis(1000L, 500))
-        assertEquals(1200L, completion.remainingMillis(1800L, 2000))
-        assertEquals(0L, completion.remainingMillis(4000L, 2000))
+        val original = completion.beginVisible(1000L, 500)
+        assertEquals(2000L, original.remainingMillis)
+        completion.endVisible(original, 1800L)
+        val resumed = completion.beginVisible(5000L, 2000)
+        assertEquals(1200L, resumed.remainingMillis)
+        completion.endVisible(resumed, 6200L)
+        assertEquals(0L, completion.beginVisible(7000L, 2000).remainingMillis)
+
         val accessible = ShareCaptureCompletion()
-        assertEquals(10000L, accessible.remainingMillis(1000L, 10000))
-        assertEquals(9000L, accessible.remainingMillis(2000L, 10000))
+        val first = accessible.beginVisible(1000L, 10000)
+        assertEquals(10000L, first.remainingMillis)
+        accessible.endVisible(first, 2000L)
+        assertEquals(9000L, accessible.beginVisible(9000L, 2000).remainingMillis)
+    }
+
+    @Test fun staleVisibilityObserverCannotPauseReplacement() {
+        val completion = ShareCaptureCompletion()
+        val original = completion.beginVisible(1000L, 2000)
+        val replacement = completion.beginVisible(1500L, 2000)
+        assertEquals(1500L, replacement.remainingMillis)
+        assertTrue(!completion.tryFinish(original))
+        completion.endVisible(original, 1700L) // cancellation from old configuration
+        completion.endVisible(replacement, 2100L)
+        assertTrue(!completion.tryFinish(replacement)) // paused observer cannot finish
+        val resumed = completion.beginVisible(9000L, 2000)
+        assertEquals(900L, resumed.remainingMillis)
+        assertTrue(completion.tryFinish(resumed))
+        assertTrue(!completion.tryFinish())
     }
 
     @Test fun timeoutAndTapCanCompleteOnlyOnceAndSeparateCapturesAreIndependent() {
         val first = ShareCaptureCompletion()
         val second = ShareCaptureCompletion()
+        val firstWindow = first.beginVisible(1000L, 2000)
+        val secondWindow = second.beginVisible(1500L, 2000)
+        first.endVisible(firstWindow, 1500L)
+        second.endVisible(secondWindow, 2000L)
+        assertEquals(1500L, first.beginVisible(9000L, 2000).remainingMillis)
+        assertEquals(1500L, second.beginVisible(12000L, 2000).remainingMillis)
         assertTrue(first.tryFinish())
         assertTrue(!first.tryFinish())
         assertTrue(second.tryFinish())

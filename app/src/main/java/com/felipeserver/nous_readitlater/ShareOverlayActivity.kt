@@ -44,6 +44,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -80,24 +82,41 @@ internal sealed interface ShareCaptureState {
 }
 
 /**
- * One completion gate per capture activity's retained ViewModel, not per recomposition.
- * The monotonic deadline survives configuration changes; opening, dismissing and timeout
- * compete for one terminal action. Distinct activity instances never share this gate.
+ * Per retained capture ViewModel. Count only time in a resumed activity, with
+ * a lease so a cancelled observer from a previous configuration cannot pause
+ * a newer observer. Tap, dismiss and timeout still share one terminal gate.
  */
 internal class ShareCaptureCompletion {
-    private var deadline: Long? = null
+    internal data class VisibilityWindow(val generation: Long, val remainingMillis: Long)
+
+    private var remaining: Long? = null
+    private var visibleSince: Long? = null
+    private var generation = 0L
     private var finished = false
 
     @Synchronized
-    fun remainingMillis(now: Long, recommendedMillis: Int): Long {
-        val end = deadline ?: (now + recommendedMillis.coerceAtLeast(CAPTURE_CONFIRMATION_MILLIS))
-            .also { deadline = it }
-        return (end - now).coerceAtLeast(0L)
+    fun beginVisible(now: Long, recommendedMillis: Int): VisibilityWindow {
+        settleVisibleTime(now)
+        val budget = remaining ?: recommendedMillis.coerceAtLeast(CAPTURE_CONFIRMATION_MILLIS).toLong()
+        remaining = budget
+        visibleSince = now
+        return VisibilityWindow(++generation, budget)
     }
 
     @Synchronized
-    fun tryFinish(): Boolean {
-        if (finished) return false
+    fun endVisible(window: VisibilityWindow, now: Long) {
+        if (window.generation == generation) settleVisibleTime(now)
+    }
+
+    private fun settleVisibleTime(now: Long) {
+        val start = visibleSince ?: return
+        remaining = (checkNotNull(remaining) - (now - start).coerceAtLeast(0L)).coerceAtLeast(0L)
+        visibleSince = null
+    }
+
+    @Synchronized
+    fun tryFinish(window: VisibilityWindow? = null): Boolean {
+        if (finished || (window != null && (window.generation != generation || visibleSince == null))) return false
         finished = true
         return true
     }
@@ -181,7 +200,7 @@ class ShareOverlayActivity : ComponentActivity() {
                     onOpen = ::openFolio,
                 )
                 // Key by persisted article ID, not a presentation object. Rotation
-                // does not restart the confirmation window or permit a second action.
+                // does not restart the confirmation budget or permit a second action.
                 val savedId = (state as? ShareCaptureState.Saved)?.articleId
                 LaunchedEffect(savedId) {
                     if (savedId != null) {
@@ -190,8 +209,17 @@ class ShareOverlayActivity : ComponentActivity() {
                             CAPTURE_CONFIRMATION_MILLIS,
                             AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS,
                         ) ?: CAPTURE_CONFIRMATION_MILLIS
-                        delay(captureModel.completion.remainingMillis(SystemClock.elapsedRealtime(), timeout))
-                        closeCapture()
+                        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                            val window = captureModel.completion.beginVisible(SystemClock.elapsedRealtime(), timeout)
+                            try {
+                                delay(window.remainingMillis)
+                                if (!isFinishing && !isDestroyed &&
+                                    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                                    captureModel.completion.tryFinish(window)) finish()
+                            } finally {
+                                captureModel.completion.endVisible(window, SystemClock.elapsedRealtime())
+                            }
+                        }
                     }
                 }
             }

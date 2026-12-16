@@ -103,3 +103,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [nous-coordination-v1] [main] **Infraestrutura:** Adota coordenação obrigatória por Issues privadas do Hub e Project #1; nenhuma alteração funcional ou de distribuição.
 
 - [folio-share-capture-002] [main] **Melhorias:** Confirma o salvamento diretamente em cápsula compacta após retorno do repositório, sem exigir escolha de ação. Fecha após 2s ajustados à acessibilidade, com deadline monotônico e encerramento único por captura. Mantém erro e retry; efeitos compartilhados e fila durável pendentes.
+
+- [folio-share-capture-003] [main] **Correções:** Mantém o tempo restante da confirmação quando outra captura, janela ou mudança de configuração interrompe a exibição; conta somente a atividade retomada e ignora encerramentos de observadores antigos. Testes de orçamento e isolamento preparados; validação JVM pendente.
