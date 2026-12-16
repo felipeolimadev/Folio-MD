@@ -128,4 +128,31 @@ class DriveLateMediaReceiverTest {
         receiver("a").replay("")
         assertEquals(1, requests)
     }
+
+    @Test fun corruptImmutablePackIsQuarantinedWithoutBlockingValidImage() = runBlocking {
+        val bad = wire("bad", image())
+        val good = wire("good", image())
+        var badRequests = 0
+        val restored = mutableSetOf<String>()
+        fun receiver() = DriveLateMediaReceiver(temporary.root, "account", get = { id ->
+            when (id) {
+                bad.ref.id -> bad.descriptorBytes
+                good.ref.id -> good.descriptorBytes
+                bad.descriptor.packId -> { badRequests++; byteArrayOf(1, 2, 3) }
+                good.descriptor.packId -> good.pack
+                else -> error("unexpected")
+            }
+        }, active = {}, classify = { LateMediaDisposition.Ready },
+            restore = { descriptor, _ -> restored += descriptor.articleId; true })
+        receiver().record(bad.ref)
+        receiver().record(good.ref)
+        val result = receiver().replay("")
+        assertEquals(0, result.failures)
+        assertEquals(1, result.quarantined)
+        assertEquals(setOf("good"), restored)
+        receiver().record(bad.ref)
+        assertEquals(0, receiver().replay("").failures)
+        assertEquals(1, badRequests)
+    }
+
 }

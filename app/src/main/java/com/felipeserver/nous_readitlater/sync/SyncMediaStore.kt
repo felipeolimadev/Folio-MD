@@ -28,10 +28,10 @@ data class SyncLocalImage(
  * Stores only image bytes already present on this device. Remote references that have no local
  * original stay as-is, so restoring a snapshot never triggers a download.
  */
-class SyncMediaStore(context: Context) {
+class SyncMediaStore(context: Context, storageDir: File = context.applicationContext.filesDir) {
     private val appContext = context.applicationContext
-    private val root = File(appContext.filesDir, "sync-media")
-    private val previews = ArticlePreviewStore(File(appContext.filesDir, "article-previews"))
+    private val root = File(storageDir, "sync-media")
+    private val previews = ArticlePreviewStore(File(storageDir, "article-previews"))
     private val imageLoader: ImageLoader by lazy { SingletonImageLoader.get(appContext) }
 
     suspend fun localImages(articleId: String, markdown: String): List<SyncLocalImage> = withContext(Dispatchers.IO) {

@@ -174,3 +174,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-offline-media-010] [main] **Melhorias:** Prepara o emissor incremental de imagens com staging durável, retomada de transferência e verificação de objetos por digest. Não altera a revisão do texto. Emissor ainda isolado para testes, sem ativação do protocolo remoto no ciclo de sincronização.
 
 - [folio-offline-media-011] [main] **Melhorias:** Integra o transporte incremental de imagens ao Sync V2, com fila de entrada durável, bootstrap de referências, retomada e proteção contra corpo ausente ou obsoleto. Mantém o texto independente e preserva raster local válido. Validação CI e física pendentes.
+
+- [folio-offline-media-012] [main] **Correções:** Isola pacotes incrementais inválidos sem bloquear o texto, contabiliza chamadas do emissor e adiciona teste de sincronização entre duas bibliotecas independentes com interrupção e retomada. Validação pendente.

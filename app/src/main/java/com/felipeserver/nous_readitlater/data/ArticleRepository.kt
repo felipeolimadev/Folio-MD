@@ -51,11 +51,11 @@ class ArticleRepository(
     private val database: ArticleDatabase = ArticleDatabase.get(context.applicationContext),
     private val syncPreferences: android.content.SharedPreferences = context.applicationContext.getSharedPreferences("account_sync", Context.MODE_PRIVATE),
     private val starterPreferences: android.content.SharedPreferences = context.applicationContext.getSharedPreferences("starter_articles", Context.MODE_PRIVATE),
+    private val syncMediaStore: SyncMediaStore = SyncMediaStore(context.applicationContext),
     private val onArticleCaptured: (SavedArticle) -> Unit = {},
 ) {
     private val snapshotStore = HtmlSnapshotStore(File(context.applicationContext.filesDir, "capture-snapshots"))
     private val previewStore = ArticlePreviewStore(File(context.applicationContext.filesDir, "article-previews"))
-    private val syncMediaStore = SyncMediaStore(context.applicationContext)
     private val syncDao = database.syncDao()
     private val annotationDao = database.annotationDao()
     private val legacyNotes = context.applicationContext.getSharedPreferences("folio_reader_notes", Context.MODE_PRIVATE)

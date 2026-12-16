@@ -1,0 +1,118 @@
+package com.felipeserver.nous_readitlater.sync
+
+import android.app.Application
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.felipeserver.nous_readitlater.data.*
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.UUID
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DriveSyncLateMediaIntegrationTest {
+    @get:Rule val temporary = TemporaryFolder()
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val account = "test-account"
+
+    private class MemoryDrive : DriveSyncTransport {
+        val objects = linkedMapOf<String, Pair<String, ByteArray>>()
+        private var reserved = 0
+        var failPackReads = false
+        override suspend fun generateId() = "object-${++reserved}"
+        override suspend fun create(id: String, name: String, mime: String, bytes: ByteArray) {
+            if (id in objects) throw DriveApiException(409, "exists")
+            objects[id] = name to bytes.copyOf()
+        }
+        override suspend fun get(id: String): ByteArray {
+            val item = requireNotNull(objects[id])
+            if (failPackReads && item.first.startsWith("folio-v2-pack-"))
+                throw DriveApiException(503, "temporarily unavailable")
+            return item.second.copyOf()
+        }
+        override suspend fun startCursor() = objects.size.toString()
+        override suspend fun listFiles(page: String?) =
+            DriveFilePage(objects.map { (id, item) -> DriveFileRef(id, item.first) }, null)
+        override suspend fun findFile(name: String): DriveFileRef? =
+            objects.entries.firstOrNull { it.value.first == name }?.let { DriveFileRef(it.key, name) }
+        override suspend fun changes(cursor: String) = DriveChangePage(
+            objects.entries.drop(cursor.toInt()).map { DriveChangeRef(it.key, it.value.first, false) },
+            null, objects.size.toString())
+    }
+
+    private fun png(): ByteArray {
+        val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+        return try { ByteArrayOutputStream().use {
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+            it.toByteArray()
+        } } finally { bitmap.recycle() }
+    }
+
+    @Test fun lateImageMovesBetweenIndependentLibrariesWithoutNewBodyOperation() = runBlocking {
+        val a = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val b = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val id = UUID.randomUUID().toString()
+        val ref = "https://example.com/${UUID.randomUUID()}.png"
+        val markdown = "# Saved\n\n![Image]($ref)"
+        val drive = MemoryDrive()
+        val dirA = temporary.newFolder("device-a")
+        val dirB = temporary.newFolder("device-b")
+        val mediaA = SyncMediaStore(context, dirA)
+        val mediaB = SyncMediaStore(context, dirB)
+        fun prefs(name: String) = context.getSharedPreferences("$id-$name", Context.MODE_PRIVATE)
+        val repoA = ArticleRepository(context, a.articleDao(), emptyList(), database = a,
+            syncPreferences = prefs("account-a"), syncMediaStore = mediaA)
+        val repoB = ArticleRepository(context, b.articleDao(), emptyList(), database = b,
+            syncPreferences = prefs("account-b"), syncMediaStore = mediaB)
+        fun engineA() = DriveSyncEngine(context, account, drive, repository = repoA,
+            media = mediaA, state = prefs("drive-a"), root = File(dirA, "drive"))
+        fun engineB() = DriveSyncEngine(context, account, drive, repository = repoB,
+            media = mediaB, state = prefs("drive-b"), root = File(dirB, "drive"))
+        try {
+            a.articleDao().upsertArticle(ArticleEntity(id, "https://example.com/article", "Saved",
+                null, null, "link", null, markdown, null, 1L))
+            a.offlineMediaDao().insert(OfflineMediaJob(id, "partial", 1, 0))
+            repoA.beginSync(account)
+            repoB.beginSync(account)
+            engineA().sync()
+            engineB().sync()
+            assertEquals(markdown, b.articleDao().getArticle(id)?.primaryMarkdown)
+            assertNull(mediaB.resolveFile(id, ref))
+            val clock = a.syncDao().clock(account)
+            val originalBody = a.syncDao().states(account, id).single { it.field == "primaryMarkdown" }
+            val segments = drive.objects.count { it.value.first.startsWith("folio-v2-segment-") }
+            val image = png()
+            mediaA.saveRestored(id, ref, "image/png", image)
+            engineA().sync()
+            assertEquals(1, drive.objects.count { it.value.first.startsWith(DriveLateMedia.PREFIX) })
+            assertEquals(segments, drive.objects.count { it.value.first.startsWith("folio-v2-segment-") })
+            assertEquals(originalBody, a.syncDao().states(account, id).single { it.field == "primaryMarkdown" })
+            assertEquals(clock, a.syncDao().clock(account))
+            drive.failPackReads = true
+            assertTrue(runCatching { engineB().sync() }.isFailure)
+            assertNull(mediaB.resolveFile(id, ref))
+            assertEquals(markdown, b.articleDao().getArticle(id)?.primaryMarkdown)
+            drive.failPackReads = false
+            engineB().sync()
+            assertArrayEquals(image, mediaB.resolveFile(id, ref)?.readBytes())
+            assertEquals(markdown, b.articleDao().getArticle(id)?.primaryMarkdown)
+            assertTrue(repoB.readPendingSync(account).isEmpty())
+            engineA().sync()
+            engineB().sync()
+            assertEquals(1, drive.objects.count { it.value.first.startsWith(DriveLateMedia.PREFIX) })
+            assertEquals(segments, drive.objects.count { it.value.first.startsWith("folio-v2-segment-") })
+        } finally { a.close(); b.close() }
+    }
+}

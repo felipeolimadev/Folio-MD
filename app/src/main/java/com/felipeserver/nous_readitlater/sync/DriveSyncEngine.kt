@@ -32,13 +32,13 @@ internal class DriveSyncEngine(
     private val drive: DriveSyncTransport,
     private val repository: ArticleRepository = (context.applicationContext as ReaderApplication).articleRepository,
     private val snapshotInterval: Int = 128,
+    private val media: SyncMediaStore = SyncMediaStore(context.applicationContext),
+    private val state: android.content.SharedPreferences = context.applicationContext.getSharedPreferences(
+        "drive_v2_" + DriveV2Codec.hash(accountId.encodeToByteArray()), Context.MODE_PRIVATE),
+    private val root: File = File(context.applicationContext.filesDir, "drive-v2/" + DriveV2Codec.hash(accountId.encodeToByteArray())),
     private val onDownloadProgress: (DriveDownloadProgress) -> Unit = {},
 ) {
     private val app = context.applicationContext
-    private val media = SyncMediaStore(app)
-    private val accountHash = DriveV2Codec.hash(accountId.encodeToByteArray())
-    private val state = app.getSharedPreferences("drive_v2_" + accountHash, Context.MODE_PRIVATE)
-    private val root = File(app.filesDir, "drive-v2/" + accountHash)
     private val cache = File(root, "documents")
     private val journal = File(root, "outgoing")
     private val mediaQueue = File(root, "media")
@@ -55,8 +55,17 @@ internal class DriveSyncEngine(
         get = ::get, active = ::active,
         classify = { repository.classifyLateMedia(accountId, it) },
         restore = { descriptor, bytes -> repository.restoreLateSyncImage(accountId, descriptor, bytes) })
+    private val measuredLateTransport = object : DriveSyncTransport by drive {
+        override suspend fun get(id: String) = this@DriveSyncEngine.get(id)
+        override suspend fun generateId() = call { drive.generateId() }
+        override suspend fun findFile(name: String) = call { drive.findFile(name) }
+        override suspend fun create(id: String, name: String, mime: String, bytes: ByteArray) {
+            call { drive.create(id, name, mime, bytes) }
+            bytesOut.addAndGet(bytes.size.toLong())
+        }
+    }
     private val latePublisher = DriveLateMediaPublisher(File(root, "late-outgoing"), accountId,
-        drive, ::active, repository::isCurrentLateMedia, repository::readCurrentLateMedia)
+        measuredLateTransport, ::active, repository::isCurrentLateMedia, repository::readCurrentLateMedia)
 
 
     suspend fun sync(): Unit = withContext(Dispatchers.IO) {
@@ -83,6 +92,7 @@ internal class DriveSyncEngine(
         active()
         check(state.edit().putString("late_media_scan", nextMediaCursor).commit())
         publishLateMedia()
+        Log.i("FolioSyncV2", "lateMediaQuarantined=" + received.quarantined)
         check(received.failures == 0) { "Late media transfer pending retry" }
         onDownloadProgress(DriveDownloadProgress(restored, restored))
         check(state.edit().putLong(KEY_SUCCESS, System.currentTimeMillis()).commit())
