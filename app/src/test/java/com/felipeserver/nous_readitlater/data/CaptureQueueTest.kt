@@ -160,6 +160,91 @@ class CaptureQueueTest {
         }
     }
 
+    @Test fun migrationFromHistoricalRoadmapV6PreservesLibraryAndRecoversQueue() = runBlocking(Dispatchers.IO) {
+        val name = "roadmap-v6-${UUID.randomUUID()}.db"
+        var db = Room.databaseBuilder(context, ArticleDatabase::class.java, name).build()
+        try {
+            val articleId = repository(db).captureSharedContent("Existing article")
+            val original = requireNotNull(db.articleDao().getArticle(articleId))
+            db.articleDao().setReadingProgress(articleId, .6f, 123L)
+            db.annotationDao().put(ReaderAnnotationEntity(articleId, "note", "Existing", "Keep this note", 0, 99L))
+            // Reconstruct the exact v6 table from test/folio-roadmap
+            // 1325a5c40ae4dd241392974cd51bc17ef58611fc, confirmed by crash log.
+            // This is a historical schema fixture, not a copy of Felipe's DB.
+            db.close()
+            context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { sqlite ->
+                sqlite.execSQL("DROP TABLE offline_media_jobs")
+                sqlite.execSQL("DROP TABLE capture_queue")
+                sqlite.execSQL("CREATE TABLE IF NOT EXISTS capture_queue (id TEXT NOT NULL PRIMARY KEY, rawText TEXT, title TEXT NOT NULL, requiresNetwork INTEGER NOT NULL, state TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, attempts INTEGER NOT NULL, token TEXT, articleId TEXT, error TEXT)")
+                sqlite.execSQL("CREATE INDEX IF NOT EXISTS index_capture_queue_state_createdAt ON capture_queue(state, createdAt)")
+                val states = listOf("queued", "processing", "downloading", "extracting", "saving", "failed", "saved", "cancelled")
+                states.forEachIndexed { index, state ->
+                    val terminal = state == "saved" || state == "cancelled"
+                    sqlite.execSQL("INSERT INTO capture_queue VALUES (?,?,?,?,?,?,?,?,?,?,?)", arrayOf<Any?>(
+                        state, if (terminal) null else "Payload $state", "Title $state", 0,
+                        index.toLong(), 100L + index, index, "old-lease",
+                        if (state == "saved") articleId else null, if (state == "failed") "offline" else null,
+                    ))
+                }
+                sqlite.version = 6
+            }
+            db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
+                .addMigrations(ArticleDatabase.MIGRATION_6_7).build()
+            val dao = db.captureQueueDao()
+            val migrated = requireNotNull(db.articleDao().getArticle(articleId))
+            assertEquals(original.primaryMarkdown, migrated.primaryMarkdown)
+            assertEquals(.6f, migrated.readProgress)
+            assertEquals(123L, migrated.lastOpenedAt)
+            assertEquals("Keep this note", db.annotationDao().get(articleId, "note")?.note)
+            val recoverable = listOf("queued", "processing", "downloading", "extracting", "saving")
+            assertEquals(recoverable, dao.recoverableIds(20))
+            recoverable.forEachIndexed { index, state ->
+                val row = requireNotNull(dao.get(state))
+                assertEquals("pending", row.status)
+                assertEquals("Payload $state", row.payload)
+                assertEquals(index.toLong(), row.createdAt)
+                assertEquals(index, row.attempts)
+                assertNull(row.lease)
+            }
+            assertEquals("failed", dao.get("failed")?.status)
+            assertEquals("Payload failed", dao.get("failed")?.payload)
+            assertEquals(articleId, dao.get("saved")?.articleId)
+            assertEquals("saved", dao.get("saved")?.status)
+            assertEquals("cancelled", dao.get("cancelled")?.status)
+            assertNull(dao.get("saved")?.payload)
+            assertNull(dao.get("cancelled")?.payload)
+            assertNull(dao.get("saved")?.lease)
+            assertEquals(1, db.articleDao().allArticles().size)
+            // Recovered active work actually commits once, without duplicating
+            // the existing library. Terminal rows stay terminal.
+            val result = requireNotNull(repository(db).captureQueued("processing"))
+            assertEquals("saved", result.status)
+            assertEquals("Payload processing", db.articleDao().getArticle(result.articleId!!)?.primaryMarkdown)
+            assertEquals(result.articleId, repository(db).captureQueued("processing")?.articleId)
+            assertEquals(2, db.articleDao().allArticles().size)
+        } finally { db.close(); context.deleteDatabase(name) }
+    }
+
+    @Test fun migrationFromCanonicalV6PreservesCurrentQueueWithoutRebuilding() = runBlocking(Dispatchers.IO) {
+        val name = "main-v6-${UUID.randomUUID()}.db"
+        var db = Room.databaseBuilder(context, ArticleDatabase::class.java, name).build()
+        try {
+            val id = CaptureQueue(db.captureQueueDao()).enqueue("Current payload")
+            db.captureQueueDao().begin(id, "current-lease")
+            val before = db.captureQueueDao().get(id)
+            db.close()
+            context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { sqlite ->
+                sqlite.execSQL("DROP TABLE offline_media_jobs")
+                sqlite.version = 6
+            }
+            db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
+                .addMigrations(ArticleDatabase.MIGRATION_6_7).build()
+            assertEquals(before, db.captureQueueDao().get(id))
+            assertEquals(listOf(id), db.captureQueueDao().recoverableIds(20))
+            assertTrue(db.offlineMediaDao().pending("", 20).isEmpty())
+        } finally { db.close(); context.deleteDatabase(name) }
+    }
+
     @Test fun outstandingProjectionPrioritizesFailuresAndExcludesTerminalRows() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         try {

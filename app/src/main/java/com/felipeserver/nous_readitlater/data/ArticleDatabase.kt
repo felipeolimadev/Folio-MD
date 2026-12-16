@@ -275,8 +275,48 @@ abstract class ArticleDatabase : RoomDatabase() {
             }
         }
 
+        // Two released/installed development histories used schema version 6.
+        // test/folio-roadmap (1325a5c4) used rawText/state/token, while main uses
+        // payload/status/lease. Room validates the final schema after migration.
+        // Only rebuild the exact known historical layout; unknown layouts fail
+        // closed rather than losing queued content or the article library.
+        private fun reconcileCaptureQueueV6(db: SupportSQLiteDatabase) {
+            val columns = db.query("PRAGMA table_info(capture_queue)").use { cursor ->
+                val name = cursor.getColumnIndexOrThrow("name")
+                buildSet { while (cursor.moveToNext()) add(cursor.getString(name)) }
+            }
+            val canonical = setOf("id", "payload", "status", "createdAt", "attempts", "lease", "articleId")
+            if (columns == canonical) return
+            val legacy = setOf("id", "rawText", "title", "requiresNetwork", "state",
+                "createdAt", "updatedAt", "attempts", "token", "articleId", "error")
+            check(columns == legacy) { "Unsupported capture_queue v6 layout; migration aborted without data loss." }
+
+            db.execSQL("ALTER TABLE capture_queue RENAME TO capture_queue_legacy_v6")
+            db.execSQL("CREATE TABLE capture_queue (id TEXT NOT NULL PRIMARY KEY, payload TEXT, status TEXT NOT NULL, createdAt INTEGER NOT NULL, attempts INTEGER NOT NULL, lease TEXT, articleId TEXT)")
+            // Keep the original payload, ID, time, attempt count and article
+            // reference. Active operations lost their old lease on upgrade:
+            // restart them from pending, never pretend they were saved.
+            // Terminal states remain terminal; unknown states require review.
+            db.execSQL("""
+                INSERT INTO capture_queue (id, payload, status, createdAt, attempts, lease, articleId)
+                SELECT id,
+                    CASE WHEN state IN ('saved','cancelled') THEN NULL ELSE rawText END,
+                    CASE
+                        WHEN state IN ('saved','cancelled','failed') THEN state
+                        WHEN state IN ('queued','processing','downloading','extracting','saving')
+                            AND rawText IS NOT NULL THEN 'pending'
+                        ELSE 'failed'
+                    END,
+                    createdAt, attempts, NULL, articleId
+                FROM capture_queue_legacy_v6
+            """.trimIndent())
+            db.execSQL("DROP TABLE capture_queue_legacy_v6")
+            db.execSQL("CREATE INDEX index_capture_queue_status_createdAt ON capture_queue(status, createdAt)")
+        }
+
         internal val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
+                reconcileCaptureQueueV6(db)
                 db.execSQL("CREATE TABLE IF NOT EXISTS offline_media_jobs (articleId TEXT NOT NULL PRIMARY KEY, status TEXT NOT NULL, eligible INTEGER NOT NULL, present INTEGER NOT NULL, FOREIGN KEY(articleId) REFERENCES articles(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
             }
         }

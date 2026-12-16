@@ -122,7 +122,9 @@ internal class CaptureQueueScheduler(context: Context) {
 
 class CaptureQueueWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val id = inputData.getString(INPUT_ID) ?: return Result.failure()
+        // Outstanding requests from test/folio-roadmap used a different key.
+        // The reconciled journal and lease still decide whether work is needed.
+        val id = inputData.getString(INPUT_ID) ?: inputData.getString("capture_id") ?: return Result.failure()
         val application = applicationContext as ReaderApplication
         val status = application.articleRepository.captureQueued(id, retryTransient = true)?.status
         if (status == "failed") CaptureFailureAlerts.refresh(application)
