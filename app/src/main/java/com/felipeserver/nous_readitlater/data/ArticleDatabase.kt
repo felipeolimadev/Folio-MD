@@ -3,6 +3,8 @@ package com.felipeserver.nous_readitlater.data
 import android.content.Context
 import com.felipeserver.nous_readitlater.sync.OfflineMediaJob
 import com.felipeserver.nous_readitlater.sync.OfflineMediaDao
+import com.felipeserver.nous_readitlater.sync.LateMediaOutboxEntry
+import com.felipeserver.nous_readitlater.sync.LateMediaOutboxDao
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -204,13 +206,14 @@ interface SyncDao {
     suspend fun putState(state: SyncFieldStateEntity)
 }
 
-@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class], version = 7, exportSchema = false)
+@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class], version = 8, exportSchema = false)
 abstract class ArticleDatabase : RoomDatabase() {
     abstract fun articleDao(): ArticleDao
     abstract fun syncDao(): SyncDao
     abstract fun annotationDao(): ReaderAnnotationDao
     abstract fun captureQueueDao(): CaptureQueueDao
     abstract fun offlineMediaDao(): OfflineMediaDao
+    abstract fun lateMediaOutboxDao(): LateMediaOutboxDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -337,6 +340,14 @@ abstract class ArticleDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS late_media_outbox (id TEXT NOT NULL PRIMARY KEY, accountId TEXT NOT NULL, articleId TEXT NOT NULL, bodyRevision INTEGER NOT NULL, bodyOperationId TEXT NOT NULL, reference TEXT NOT NULL, mime TEXT NOT NULL, imageHash TEXT NOT NULL, FOREIGN KEY(articleId) REFERENCES articles(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_late_media_outbox_articleId ON late_media_outbox(articleId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_late_media_outbox_accountId_id ON late_media_outbox(accountId, id)")
+            }
+        }
+
         @Volatile private var instance: ArticleDatabase? = null
 
         fun get(context: Context): ArticleDatabase = instance ?: synchronized(this) {
@@ -344,7 +355,7 @@ abstract class ArticleDatabase : RoomDatabase() {
                 context.applicationContext,
                 ArticleDatabase::class.java,
                 "nous-articles.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build().also { instance = it }
         }
     }
 }

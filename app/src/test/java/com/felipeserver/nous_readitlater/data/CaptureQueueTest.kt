@@ -145,12 +145,13 @@ class CaptureQueueTest {
             // This exercises the real Room migration; not a historical APK backup.
             db.close()
             context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { sqlite ->
+                sqlite.execSQL("DROP TABLE late_media_outbox")
                 sqlite.execSQL("DROP TABLE offline_media_jobs")
                 sqlite.execSQL("DROP TABLE capture_queue")
                 sqlite.version = 5
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_5_6, ArticleDatabase.MIGRATION_6_7).build()
+                .addMigrations(ArticleDatabase.MIGRATION_5_6, ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8).build()
             assertEquals("Existing article", db.articleDao().getArticle(id)?.primaryMarkdown)
             val item = CaptureQueue(db.captureQueueDao()).enqueue("New capture")
             assertEquals("pending", db.captureQueueDao().get(item)?.status)
@@ -175,6 +176,7 @@ class CaptureQueueTest {
             // This is a historical schema fixture, not a copy of Felipe's DB.
             db.close()
             context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { sqlite ->
+                sqlite.execSQL("DROP TABLE late_media_outbox")
                 sqlite.execSQL("DROP TABLE offline_media_jobs")
                 sqlite.execSQL("DROP TABLE capture_queue")
                 sqlite.execSQL("CREATE TABLE IF NOT EXISTS capture_queue (id TEXT NOT NULL PRIMARY KEY, rawText TEXT, title TEXT NOT NULL, requiresNetwork INTEGER NOT NULL, state TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, attempts INTEGER NOT NULL, token TEXT, articleId TEXT, error TEXT)")
@@ -204,7 +206,7 @@ class CaptureQueueTest {
                 sqlite.version = 6
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_6_7).build()
+                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8).build()
             val dao = db.captureQueueDao()
             val migrated = requireNotNull(db.articleDao().getArticle(articleId))
             assertEquals(original.primaryMarkdown, migrated.primaryMarkdown)
@@ -249,11 +251,12 @@ class CaptureQueueTest {
             val before = db.captureQueueDao().get(id)
             db.close()
             context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { sqlite ->
+                sqlite.execSQL("DROP TABLE late_media_outbox")
                 sqlite.execSQL("DROP TABLE offline_media_jobs")
                 sqlite.version = 6
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_6_7).build()
+                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8).build()
             assertEquals(before, db.captureQueueDao().get(id))
             assertEquals(listOf(id), db.captureQueueDao().recoverableIds(20))
             assertTrue(db.offlineMediaDao().pending("", 20).isEmpty())

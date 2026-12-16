@@ -36,6 +36,10 @@ interface OfflineMediaDao {
     @Query("SELECT articleId FROM offline_media_jobs WHERE status = 'pending' AND articleId > :after ORDER BY articleId LIMIT :limit")
     suspend fun pending(after: String, limit: Int): List<String>
 
+    @Query("SELECT articleId FROM offline_media_jobs WHERE articleId > :after ORDER BY articleId LIMIT :limit")
+    suspend fun articleIdsAfter(after: String, limit: Int): List<String>
+
+
     @Query("SELECT * FROM offline_media_jobs WHERE articleId = :id")
     suspend fun get(id: String): OfflineMediaJob?
 

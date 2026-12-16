@@ -168,3 +168,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-offline-media-007] [main] **Novidades:** Mostra no cabeçalho do leitor quantas imagens elegíveis têm cópia local e se a recuperação está na fila. Verifica referências atuais e arquivos fora da thread de interface, sem confundir mídia elegível com disponibilidade integral offline. Validação pendente.
 
 - [folio-offline-media-008] [main] **Correções:** Protege a restauração de imagens do Drive contra exclusão, alteração do artigo ou troca de conta durante o download. Prepara o contrato de mídia independente da revisão do texto para sincronização posterior; transporte incremental ainda não ativado. Validação pendente.
+
+- [folio-offline-media-009] [main] **Melhorias:** Registra imagens persistidas em um journal de sincronização separado do texto, por conta e revisão de conteúdo, com descoberta paginada e deduplicação. Migração Room aditiva preserva artigos e filas existentes. Envio incremental ainda não ativado; validação pendente.

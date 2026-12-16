@@ -67,6 +67,26 @@ class SyncMediaStore(context: Context) {
         }
     }
 
+    /** Read only an actual persisted eligible raster, never Coil/network or a local URL. */
+    internal suspend fun readCapturedImage(articleId: String, reference: String): SyncLocalImage? =
+        withContext(Dispatchers.IO) {
+            if (!OfflineImagePolicy.eligibleUrl(reference)) return@withContext null
+            synchronized(writeGate) {
+                val file = resolvedFile(articleId, reference) ?: return@synchronized null
+                if (Files.isSymbolicLink(root.toPath()) || Files.isSymbolicLink(file.toPath()) || Files.isSymbolicLink(file.parentFile!!.toPath()) ||
+                    file.length() !in 1..OfflineImagePolicy.MAX_IMAGE_BYTES.toLong()) return@synchronized null
+                val bytes = try {
+                    file.inputStream().use { DriveV2Codec.readBounded(it, OfflineImagePolicy.MAX_IMAGE_BYTES) }
+                } catch (_: java.io.IOException) {
+                    return@synchronized null
+                } catch (_: IllegalArgumentException) {
+                    return@synchronized null
+                }
+                val mime = OfflineImagePolicy.rasterMime(bytes) ?: return@synchronized null
+                SyncLocalImage(reference, mime, bytes)
+            }
+        }
+
     /**
      * Caller holds a Room transaction containing the current article IDs.
      * Never remove a live article's media, recent writes, unknown layouts,

@@ -7,6 +7,7 @@ import com.felipeserver.nous_readitlater.sync.OfflineMediaJob
 import com.felipeserver.nous_readitlater.sync.DriveLateMedia
 import com.felipeserver.nous_readitlater.sync.OfflineImagePolicy
 import com.felipeserver.nous_readitlater.sync.DriveV2Codec
+import com.felipeserver.nous_readitlater.sync.lateMediaEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -158,6 +159,51 @@ class ArticleRepository(
         return restoreCurrentSyncImage(accountId, descriptor.articleId, descriptor.bodyRevision,
             descriptor.bodyOperationId, descriptor.reference, descriptor.mime, bytes, eligibleOnly = true)
     }
+
+    /**
+     * Discover a bounded page of previously committed media jobs, including
+     * files written just before process death. Cursor advancement belongs to
+     * the account-scoped caller and happens only after the whole page succeeds.
+     * Journal identity is deterministic; a replay never duplicates entries.
+     */
+    internal suspend fun discoverLateMediaPage(accountId: String, after: String, limit: Int = 8): String =
+        withContext(Dispatchers.IO) {
+            require(limit in 1..8)
+            fun checkAccount() {
+                if (currentSyncAccount() != accountId) throw CancellationException("Drive account changed")
+            }
+            checkAccount()
+            val ids = database.offlineMediaDao().articleIdsAfter(after, limit)
+            for (id in ids) {
+                currentCoroutineContext().ensureActive()
+                checkAccount()
+                val body = database.withTransaction {
+                    checkAccount()
+                    val states = syncDao.states(accountId, id).associateBy { it.field }
+                    val stamp = states["primaryMarkdown"]?.toSyncFieldStamp() ?: return@withTransaction null
+                    val article = dao.getArticle(id) ?: return@withTransaction null
+                    if (states["deleted"]?.toSyncFieldStamp()?.value == "true" ||
+                        stamp.value != article.primaryMarkdown) return@withTransaction null
+                    database.lateMediaOutboxDao().discardSuperseded(accountId, id, stamp.operationId, stamp.revision)
+                    stamp to article.primaryMarkdown
+                } ?: continue
+                for (reference in OfflineImagePolicy.references(body.second)) {
+                    currentCoroutineContext().ensureActive()
+                    checkAccount()
+                    val image = syncMediaStore.readCapturedImage(id, reference) ?: continue
+                    val entry = lateMediaEntry(accountId, id, body.first.revision, body.first.operationId, image)
+                    database.withTransaction {
+                        checkAccount()
+                        if (isCurrentSyncContent(accountId, id, body.first.revision, body.first.operationId) &&
+                            dao.getArticle(id)?.primaryMarkdown == body.second) {
+                            database.lateMediaOutboxDao().insert(entry)
+                        }
+                    }
+                }
+            }
+            checkAccount()
+            if (ids.size < limit) "" else ids.last()
+        }
 
     /** Apply all remote operations in one transaction; a failed page leaves neither fields nor progress partially applied. */
     suspend fun applyRemoteSync(accountId: String, changes: List<SyncChange>) = withContext(Dispatchers.IO) {

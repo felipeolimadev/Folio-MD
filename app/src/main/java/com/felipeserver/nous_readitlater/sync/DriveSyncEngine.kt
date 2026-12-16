@@ -65,6 +65,11 @@ internal class DriveSyncEngine(
         maybeSnapshot()
         restoreMedia()
         active()
+        // Build the local journal incrementally. No new wire object is
+        // published until the transport/replay implementation is validated.
+        val nextMediaCursor = repository.discoverLateMediaPage(accountId, state.getString("late_media_scan", "").orEmpty())
+        active()
+        check(state.edit().putString("late_media_scan", nextMediaCursor).commit())
         onDownloadProgress(DriveDownloadProgress(restored, restored))
         check(state.edit().putLong(KEY_SUCCESS, System.currentTimeMillis()).commit())
         Log.i("FolioSyncV2", "elapsedMs=" + (System.nanoTime() - started) / 1_000_000 +
