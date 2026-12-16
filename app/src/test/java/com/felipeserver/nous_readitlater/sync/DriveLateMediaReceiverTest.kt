@@ -202,4 +202,77 @@ class DriveLateMediaReceiverTest {
         assertEquals(1, requests)
     }
 
+
+    @Test fun missingPackUsesDurableBackoffAndRecoversWhenAvailable() = runBlocking {
+        val wire = wire("a", image())
+        var clock = 100000L
+        var missing = true
+        var descriptors = 0
+        var packs = 0
+        var restored = false
+        fun receiver() = DriveLateMediaReceiver(temporary.root, "a", get = { id ->
+            if (id == wire.ref.id) {
+                descriptors++
+                wire.descriptorBytes
+            } else {
+                packs++
+                if (missing) throw DriveApiException(404, "not found")
+                wire.pack
+            }
+        }, active = {}, classify = { LateMediaDisposition.Ready },
+            restore = { _, _ -> restored = true; true }, now = { clock })
+        receiver().record(wire.ref)
+        val first = receiver().replay("")
+        assertEquals(0, first.failures)
+        assertEquals(1, first.deferred)
+        assertEquals(1, descriptors)
+        assertEquals(1, packs)
+        assertEquals(1, receiver().replay("").deferred)
+        assertEquals(1, packs)
+        clock += DriveLateMediaReceiver.MISSING_DELAY
+        assertEquals(1, receiver().replay("").deferred)
+        assertEquals(1, descriptors)
+        assertEquals(2, packs)
+        missing = false
+        clock += DriveLateMediaReceiver.MISSING_DELAY
+        assertEquals(1, receiver().replay("").deferred)
+        assertFalse(restored)
+        clock += DriveLateMediaReceiver.MISSING_DELAY
+        assertEquals(0, receiver().replay("").deferred)
+        assertTrue(restored)
+        assertEquals(3, packs)
+        assertEquals(1, descriptors)
+    }
+
+    @Test fun authorizationErrorIsNotMistakenForMissingObject() = runBlocking {
+        val wire = wire("a", image())
+        val receiver = DriveLateMediaReceiver(temporary.root, "a",
+            get = { throw DriveAuthorizationException(403, "consent required") },
+            active = {}, classify = { LateMediaDisposition.Ready },
+            restore = { _, _ -> error("must not restore") })
+        receiver.record(wire.ref)
+        assertTrue(runCatching { receiver.replay("") }.exceptionOrNull() is DriveAuthorizationException)
+    }
+
+    @Test fun terminalReceiptCompactsWithoutLosingDeduplication() = runBlocking {
+        val wire = wire("a", image())
+        val dir = java.io.File(temporary.root, DriveV2Codec.hash("a".encodeToByteArray()))
+        val key = DriveV2Codec.hash(wire.ref.id.encodeToByteArray())
+        val receipt = java.io.File(java.io.File(dir, "completed"), key)
+        DriveV2Codec.atomicWrite(receipt, org.json.JSONObject().put("terminal", true)
+            .put("id", wire.ref.id).put("name", wire.ref.name).toString().encodeToByteArray())
+        var requests = 0
+        val receiver = DriveLateMediaReceiver(temporary.root, "a", get = {
+            requests++
+            error("must not download")
+        }, active = {}, classify = { LateMediaDisposition.Stale },
+            restore = { _, _ -> error("must not restore") })
+        assertEquals(0, receiver.auditCompleted("").failures)
+        assertTrue(receipt.isFile)
+        assertEquals(0L, receipt.length())
+        receiver.record(wire.ref)
+        assertEquals(0, receiver.replay("").failures)
+        assertEquals(0, requests)
+    }
+
 }

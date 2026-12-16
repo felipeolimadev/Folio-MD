@@ -96,7 +96,8 @@ internal class DriveSyncEngine(
         check(state.edit().putString("late_media_scan", nextMediaCursor).commit())
         publishLateMedia()
         Log.i("FolioSyncV2", "lateMediaQuarantined=" + received.quarantined +
-            " lateMediaAuditFailures=" + audited.failures)
+            " lateMediaAuditFailures=" + audited.failures +
+            " lateMediaDeferred=" + received.deferred)
         check(received.failures == 0) { "Late media transfer pending retry" }
         onDownloadProgress(DriveDownloadProgress(restored, restored))
         check(state.edit().putLong(KEY_SUCCESS, System.currentTimeMillis()).commit())

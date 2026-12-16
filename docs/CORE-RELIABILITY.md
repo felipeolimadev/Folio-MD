@@ -41,3 +41,5 @@ Fase 7c validada: 49904680722 SUCCESS, 133/133 JVM. Fase 7d: receptor independen
 Fase 7d validada: 49906912014 SUCCESS, 136/136 JVM. Fase 7e: teste integral engine em duas bibliotecas isoladas com Drive simulado; quarentena de payload inválido, preservação de retry transitório e métricas do emissor. Testes preparados, CI pendente. Sem nova migração, dependência ou APK. #133.
 
 Fase 7e validada: 49909001765 SUCCESS, 138/138 JVM, incluindo sincronização integral entre duas bibliotecas isoladas com transporte fake. Fase 7f: auditoria rotativa dos recibos de mídia tardia, reaproveitamento de descritor verificado, reabertura de perda local e compatibilidade de recibos legados. Testes preparados, CI pendente. Sem schema/pin/APK ou conta real. #133.
+
+Fase 7f validada: 49911110952 SUCCESS, 140/140 JVM, incluindo autorrecuperação no teste integrado. Fase 7g: objetos recebidos ausentes têm backoff durável sem bloquear texto; recibos terminais compactados preservando dedup. CI pendente. Sem schema/pin/APK/Drive real. Restam revisão de packs legados, política do emissor, crescimento de índices e validação física. #133.

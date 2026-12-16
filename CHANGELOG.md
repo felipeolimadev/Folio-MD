@@ -178,3 +178,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-offline-media-012] [main] **Correções:** Isola pacotes incrementais inválidos sem bloquear o texto, contabiliza chamadas do emissor e adiciona teste de sincronização entre duas bibliotecas independentes com interrupção e retomada. Validação pendente.
 
 - [folio-offline-media-013] [main] **Correções:** Audita registros de mídia incremental concluída e recupera imagens locais perdidas ou inválidas sem reenviar o artigo. Preserva descritores verificados e revalida o conteúdo atual antes da restauração. Validação pendente.
+
+- [folio-offline-media-014] [main] **Correções:** Espaça tentativas de recuperar objetos de mídia ausentes no Drive, sem interromper a sincronização de texto. Compacta recibos obsoletos mantendo a deduplicação; conserva recuperação e diagnóstico de erros de autorização. Validação pendente.

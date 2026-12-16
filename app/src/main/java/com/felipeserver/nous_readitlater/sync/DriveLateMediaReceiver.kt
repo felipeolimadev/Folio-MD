@@ -7,7 +7,7 @@ import java.nio.file.StandardCopyOption
 import org.json.JSONObject
 
 internal enum class LateMediaDisposition { Waiting, Stale, Ready, Present }
-internal data class LateMediaReplayPage(val cursor: String, val failures: Int, val quarantined: Int = 0)
+internal data class LateMediaReplayPage(val cursor: String, val failures: Int, val quarantined: Int = 0, val deferred: Int = 0)
 
 /**
  * Account-scoped inbox. Discovery is durable before the Drive cursor moves.
@@ -21,6 +21,7 @@ internal class DriveLateMediaReceiver(
     private val active: suspend () -> Unit,
     private val classify: suspend (DriveLateMedia) -> LateMediaDisposition,
     private val restore: suspend (DriveLateMedia, ByteArray) -> Boolean,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val directory = File(root, DriveV2Codec.hash(accountId.encodeToByteArray()))
     private val inbox = File(directory, "inbox")
@@ -49,10 +50,17 @@ internal class DriveLateMediaReceiver(
     private fun finish(file: File, ref: JSONObject, bytes: ByteArray, stale: Boolean = false) {
         // Store the original verified wire bytes. A later audit needs no Drive
         // request for a healthy local image. Persist before the atomic rename.
-        if (stale) ref.remove("descriptor")
-        else ref.put("descriptor", Base64.getEncoder().encodeToString(bytes))
-        ref.put("terminal", stale)
-        DriveV2Codec.atomicWrite(file, ref.toString().encodeToByteArray())
+        ref.remove("missingAttempts")
+        ref.remove("retryAfter")
+        if (stale) {
+            // The hashed filename is the deduplication key; terminal receipts
+            // need no descriptor, article ID or other retained content.
+            DriveV2Codec.atomicWrite(file, ByteArray(0))
+        } else {
+            ref.put("descriptor", Base64.getEncoder().encodeToString(bytes))
+            ref.put("terminal", false)
+            DriveV2Codec.atomicWrite(file, ref.toString().encodeToByteArray())
+        }
         completed.mkdirs()
         Files.move(file.toPath(), File(completed, file.name).toPath(),
             StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
@@ -72,8 +80,12 @@ internal class DriveLateMediaReceiver(
         for (file in files) {
             active()
             try {
+                if (file.length() == 0L) continue
                 val ref = readRef(file)
-                if (ref.optBoolean("terminal")) continue
+                if (ref.optBoolean("terminal")) {
+                    DriveV2Codec.atomicWrite(file, ByteArray(0))
+                    continue
+                }
                 val bytes = cachedDescriptor(ref)
                 val disposition = if (bytes == null) null else
                     classify(DriveLateMedia.decode(ref.getString("name"), bytes))
@@ -84,9 +96,7 @@ internal class DriveLateMediaReceiver(
                             StandardCopyOption.ATOMIC_MOVE)
                     }
                     LateMediaDisposition.Stale -> {
-                        ref.remove("descriptor")
-                        ref.put("terminal", true)
-                        DriveV2Codec.atomicWrite(file, ref.toString().encodeToByteArray())
+                        DriveV2Codec.atomicWrite(file, ByteArray(0))
                     }
                     LateMediaDisposition.Waiting, LateMediaDisposition.Present -> Unit
                 }
@@ -120,12 +130,29 @@ internal class DriveLateMediaReceiver(
         }.sortedBy { it.name }.take(limit)
         var failures = 0
         var quarantined = 0
+        var deferred = 0
         for (file in files) {
             active()
+            var currentRef: JSONObject? = null
             try {
+                if (file.length() == 0L) {
+                    completed.mkdirs()
+                    Files.move(file.toPath(), File(completed, file.name).toPath(),
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    continue
+                }
                 val ref = readRef(file)
+                currentRef = ref
+                val clock = now()
+                // Clamp implausible future timestamps after a wall-clock change.
+                if (ref.optLong("retryAfter", 0L) in (clock + 1)..(clock + MAX_MISSING_DELAY)) {
+                    deferred++
+                    continue
+                }
                 val descriptorBytes = cachedDescriptor(ref) ?: get(ref.getString("id"))
                 val descriptor = validate { DriveLateMedia.decode(ref.getString("name"), descriptorBytes) }
+                // Retain validated descriptor on deferred pack reads.
+                ref.put("descriptor", Base64.getEncoder().encodeToString(descriptorBytes))
                 when (classify(descriptor)) {
                     LateMediaDisposition.Waiting -> Unit
                     LateMediaDisposition.Stale -> finish(file, ref, descriptorBytes, stale = true)
@@ -150,12 +177,36 @@ internal class DriveLateMediaReceiver(
                     quarantined++
                     android.util.Log.w("FolioSyncV2", "Quarantined invalid late-media payload")
                 } catch (_: java.io.IOException) { failures++ }
+            } catch (auth: DriveAuthorizationException) {
+                throw auth
+            } catch (remote: DriveApiException) {
+                if (remote.statusCode == 401) throw remote
+                val ref = currentRef
+                if (remote.statusCode in setOf(404, 410) && ref != null) {
+                    // A missing object may return. Never delete its reference or
+                    // report text failure. Persist backoff across worker restarts.
+                    val attempts = (ref.optInt("missingAttempts").coerceIn(0, 6) + 1).coerceAtMost(6)
+                    val delay = (MISSING_DELAY * (1L shl (attempts - 1))).coerceAtMost(MAX_MISSING_DELAY)
+                    ref.put("missingAttempts", attempts).put("retryAfter", now() + delay)
+                    try {
+                        DriveV2Codec.atomicWrite(file, ref.toString().encodeToByteArray())
+                        deferred++
+                    } catch (_: java.io.IOException) { failures++ }
+                } else {
+                    failures++
+                }
             } catch (_: Exception) {
                 // Keep the reference for retry. One failing object must not starve
                 // the rest of this page. Caller persists cursor before reporting failure.
                 failures++
             }
         }
-        return LateMediaReplayPage(if (files.size < limit) "" else files.last().name, failures, quarantined)
+        return LateMediaReplayPage(if (files.size < limit) "" else files.last().name, failures, quarantined, deferred)
     }
+
+    companion object {
+        internal const val MISSING_DELAY = 6L * 60 * 60 * 1000
+        internal const val MAX_MISSING_DELAY = 7L * 24 * 60 * 60 * 1000
+    }
+
 }
