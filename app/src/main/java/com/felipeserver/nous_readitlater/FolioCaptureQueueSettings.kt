@@ -79,7 +79,7 @@ internal fun FolioCaptureQueuePanel(
     FolioSettingsCard {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Salvamentos", style = MaterialTheme.typography.titleLarge, color = FolioPalette.Ink)
-            Text(if (count == 0) "Nenhuma captura pendente." else "$count captura(s) não concluída(s).",
+            Text(if (count == 0) "Nenhuma captura pendente." else if (count == 1) "1 captura não concluída." else "$count capturas não concluídas.",
                 style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary)
             FolioPrimaryAction(onClick = onToggle, modifier = Modifier.fillMaxWidth()) {
                 Text(if (expanded) "Ocultar fila" else "Ver fila de salvamento")
@@ -100,7 +100,7 @@ internal fun FolioCaptureQueuePanel(
                             Text("Descartar esta solicitação? Artigos já salvos não serão apagados.",
                                 style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FolioSecondaryAction(onClick = { confirm = null }, modifier = Modifier.weight(1f)) { Text("Voltar") }
+                                FolioSecondaryAction(onClick = { confirm = null }, modifier = Modifier.weight(1f)) { Text("Voltar", color = FolioPalette.Ink) }
                                 FolioPrimaryAction(onClick = { confirm = null; onCancel(item.id) },
                                     modifier = Modifier.weight(1f), enabled = item.id !in busy) { Text("Descartar") }
                             }
@@ -109,7 +109,7 @@ internal fun FolioCaptureQueuePanel(
                                 if (item.status == "failed") FolioPrimaryAction(onClick = { onRetry(item.id) },
                                     modifier = Modifier.weight(1f), enabled = item.id !in busy) { Text("Repetir") }
                                 FolioSecondaryAction(onClick = { confirm = item.id }, modifier = Modifier.weight(1f),
-                                    enabled = item.id !in busy) { Text("Cancelar") }
+                                    enabled = item.id !in busy) { Text("Cancelar", color = if (item.id in busy) FolioPalette.Secondary else FolioPalette.Ink) }
                             }
                         }
                     }

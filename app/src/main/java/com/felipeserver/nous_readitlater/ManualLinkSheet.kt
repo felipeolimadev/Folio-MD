@@ -50,38 +50,65 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.felipeserver.nous_readitlater.data.ArticleRepository
+import com.felipeserver.nous_readitlater.data.SharedInputParser
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.net.URI
+import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ManualLinkSheet(repository: ArticleRepository, onDismiss: () -> Unit, onSaved: () -> Unit) {
+internal fun ManualLinkSheet(onDismiss: () -> Unit, onAccepted: (CaptureOutcome) -> Unit) {
+    val app = LocalContext.current.applicationContext
     var input by rememberSaveable { mutableStateOf("") }
+    var operationId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var submitted by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val validationError = validateManualLink(input.trim())
+    fun changeInput(value: String) {
+        if (value.trim() != input.trim()) {
+            operationId = UUID.randomUUID().toString()
+            submitted = false
+        }
+        input = value
+        error = null
+    }
     ManualLinkSheetSurface(
         onDismissRequest = { if (!saving) onDismiss() },
         input = input,
-        onInputChange = { input = it; error = null },
+        onInputChange = ::changeInput,
         error = error ?: if (input.isNotBlank()) validationError else null,
         saving = saving,
-        onPaste = { clipboard.getText()?.text?.let { input = it; error = null } },
+        onPaste = { if (!saving) clipboard.getText()?.text?.let(::changeInput) },
         onSave = {
             val link = input.trim()
             val validationMessage = validateManualLink(link)
             if (validationMessage != null) { error = validationMessage; return@ManualLinkSheetSurface }
             if (!saving) {
                 focus.clearFocus(); saving = true; error = null
+                val retry = submitted
+                val id = operationId
+                submitted = true
                 scope.launch {
-                    try { repository.captureSharedContent(link); onSaved() }
-                    catch (cancel: CancellationException) { throw cancel }
-                    catch (failure: Exception) { error = failure.message?.takeIf(String::isNotBlank) ?: "Não foi possível salvar. Tente novamente." }
+                    try {
+                        val outcome = submitManualLink(link, id, retry) { url, key, repeat ->
+                            submitDurableCapture(app, url, key, repeat)
+                        }
+                        when (outcome) {
+                            is CaptureOutcome.Saved, CaptureOutcome.Queued -> onAccepted(outcome)
+                            CaptureOutcome.Failed -> error = "Não foi possível concluir o salvamento. Tente novamente."
+                            CaptureOutcome.Cancelled -> {
+                                error = "Salvamento cancelado. Você pode enviar o link novamente."
+                                operationId = UUID.randomUUID().toString()
+                                submitted = false
+                            }
+                        }
+                    } catch (cancel: CancellationException) { throw cancel }
+                    catch (_: Exception) { error = "Não foi possível registrar o link. Tente novamente." }
                     finally { saving = false }
                 }
             }
@@ -142,12 +169,30 @@ private fun ManualLinkSheetContent(
     }
 }
 
-private fun validateManualLink(value: String): String? {
+internal fun validateManualLink(value: String): String? {
     if (value.isBlank() || value.any(Char::isWhitespace)) return "Use uma URL individual, sem espaços."
-    return try {
-        val uri = URI(value)
-        if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host.isNullOrBlank()) "Informe uma URL HTTP(S) válida com host." else null
-    } catch (_: Exception) { "Informe uma URL HTTP(S) válida com host." }
+    if (value.toByteArray(Charsets.UTF_8).size > 512 * 1024) return "O link excede o limite de captura."
+    val url = SharedInputParser.validatedHttpUrl(value)
+        ?: return "Informe uma URL HTTP(S) válida, sem credenciais."
+    // The shared parser trims punctuation from prose; reject ambiguous manual
+    // URLs rather than silently fetching a different URL.
+    if (SharedInputParser.parse(value)?.url != url) return "Informe uma URL individual válida."
+    return null
+}
+
+internal suspend fun submitManualLink(
+    input: String, id: String, retry: Boolean,
+    submit: suspend (String, String, Boolean) -> CaptureOutcome,
+): CaptureOutcome {
+    val link = input.trim()
+    require(validateManualLink(link) == null) { "URL inválida." }
+    return submit(link, id, retry)
+}
+
+internal fun manualCaptureConfirmation(outcome: CaptureOutcome): String? = when (outcome) {
+    is CaptureOutcome.Saved -> "Link salvo na biblioteca"
+    CaptureOutcome.Queued -> "Link na fila. Acompanhe em Ajustes > Salvamentos."
+    CaptureOutcome.Failed, CaptureOutcome.Cancelled -> null
 }
 
 @Preview(name = "Manual link · claro", showBackground = true)

@@ -1,6 +1,7 @@
 package com.felipeserver.nous_readitlater
 
 import android.content.Intent
+import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
@@ -165,6 +166,18 @@ internal suspend fun awaitCaptureOutcome(
     }
 }
 
+/** Shared entry point for both Android sharing and manual URL entry. */
+internal suspend fun submitDurableCapture(
+    context: Context, raw: String, id: String, retry: Boolean,
+    onStage: (CaptureStage) -> Unit = {},
+): CaptureOutcome {
+    val app = context.applicationContext
+    val scheduler = CaptureQueueScheduler(app)
+    scheduler.enqueue(raw, id)
+    if (retry) scheduler.retry(id)
+    return awaitCaptureOutcome(ArticleDatabase.get(app).captureQueueDao().observe(id), onStage = onStage)
+}
+
 internal class ShareCaptureViewModel(
     private val captureContent: suspend (String) -> String,
     private val queuedCapture: (suspend (String, String, Boolean, (CaptureStage) -> Unit) -> CaptureOutcome)? = null,
@@ -252,10 +265,7 @@ class ShareOverlayActivity : ComponentActivity() {
                 ShareCaptureViewModel(
                     captureContent = app.articleRepository::captureSharedContent,
                     queuedCapture = { raw, id, retry, onStage ->
-                        val scheduler = CaptureQueueScheduler(app)
-                        scheduler.enqueue(raw, id)
-                        if (retry) scheduler.retry(id)
-                        awaitCaptureOutcome(ArticleDatabase.get(app).captureQueueDao().observe(id), onStage = onStage)
+                        submitDurableCapture(app, raw, id, retry, onStage)
                     },
                     operationId = operationId,
                 ) as T

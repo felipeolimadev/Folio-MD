@@ -1296,9 +1296,11 @@ private fun ReaderApp(
             )
         }
         if (showManualLinkSheet && captureFeedback == null) {
-            ManualLinkSheet(repository, { showManualLinkSheet = false }, {
+            ManualLinkSheet(onDismiss = { showManualLinkSheet = false }, onAccepted = { outcome ->
                 showManualLinkSheet = false
-                scope.launch { snackbarHostState.showSnackbar("Link salvo na biblioteca") }
+                manualCaptureConfirmation(outcome)?.let { message ->
+                    scope.launch { snackbarHostState.showSnackbar(message) }
+                }
             })
         }
         showMessage?.takeIf { captureFeedback == null }?.let { message ->
