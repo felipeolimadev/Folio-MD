@@ -142,3 +142,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 
 - [folio-capture-migration-hotfix-002] [main] **Correções:** Reforça a migração histórica com cópia antes de exclusão e verificações de contagem/payload, abortando em caso de discrepância. Fixture SQLite nativa confere os registros antes da migração; revalidação pendente.
 - [folio-motion-feedback-003] [main] **Design:** Candidato de morph do card com superfície única, âncora inferior, onda após contração e ponta do feixe mais luminosa. Remove texto redundante. Reprodução fiel dos efeitos originais solicitada ao Design System (#53); evidência visual pendente.
+
+- [coordination-v2-20261216] [main] **Melhorias:** Adota leases temporárias e checkpoints não bloqueantes do NOUS v2, sem alterar aplicativo ou pin.
