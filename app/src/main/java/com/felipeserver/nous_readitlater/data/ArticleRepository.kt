@@ -53,6 +53,8 @@ class ArticleRepository(
     private val legacyNotes = context.applicationContext.getSharedPreferences("folio_reader_notes", Context.MODE_PRIVATE)
     private val migratedNotes = context.applicationContext.getSharedPreferences("folio_reader_notes_migrated", Context.MODE_PRIVATE)
     private val captureMutex = Mutex()
+    private val queueMutex = Mutex()
+    private val captureQueueDao = database.captureQueueDao()
     private val starterMutex = Mutex()
 
     fun currentSyncAccount(): String? = syncPreferences.getString("active_account", null)
@@ -216,7 +218,42 @@ class ArticleRepository(
         if (input.kind == SourceKind.TEXT) captureText(input.value) else captureLink(requireNotNull(input.url))
     }
 
-    private suspend fun captureText(text: String): String {
+    /**
+     * Process a journaled capture. A worker may re-enter a running item after
+     * process death. Lease validation occurs inside the article transaction.
+     * Direct/manual capture keeps its previous behavior.
+     */
+    internal suspend fun captureQueued(id: String): CaptureQueueEntry? = withContext(Dispatchers.IO) {
+        queueMutex.withLock {
+            val entry = captureQueueDao.get(id) ?: return@withLock null
+            val raw = entry.payload ?: return@withLock entry
+            val lease = CaptureLease(id, UUID.randomUUID().toString())
+            if (captureQueueDao.begin(id, lease.token) != 1) return@withLock captureQueueDao.get(id)
+            try {
+                val input = requireNotNull(SharedInputParser.parse(raw))
+                if (input.kind == SourceKind.TEXT) captureText(input.value, lease)
+                else captureLink(requireNotNull(input.url), lease)
+            } catch (cancelled: CancellationException) {
+                withContext(NonCancellable) { captureQueueDao.interrupt(id, lease.token) }
+                throw cancelled
+            } catch (_: CaptureLeaseLost) {
+                // Another attempt or cancellation owns the item now.
+            } catch (_: Exception) {
+                captureQueueDao.fail(id, lease.token)
+            }
+            captureQueueDao.get(id)
+        }
+    }
+
+    // Must be called within the transaction that establishes the article result.
+    private suspend fun completeCapture(lease: CaptureLease?, articleId: String): String {
+        if (lease != null && captureQueueDao.complete(lease.id, lease.token, articleId) != 1) {
+            throw CaptureLeaseLost()
+        }
+        return articleId
+    }
+
+    private suspend fun captureText(text: String, lease: CaptureLease? = null): String {
         val id = UUID.randomUUID().toString()
         val title = text.lineSequence().firstOrNull { it.isNotBlank() }?.take(120) ?: "Texto compartilhado"
         val article = ArticleEntity(
@@ -234,6 +271,7 @@ class ArticleRepository(
         database.withTransaction {
             dao.upsertArticle(article)
             currentSyncAccount()?.let { account -> enqueueSync(account, id, articleSyncFields(article)) }
+            completeCapture(lease, id)
         }
         notifyCaptured(article)
         return id
@@ -244,15 +282,19 @@ class ArticleRepository(
      * its processor variants and sync operation together. A duplicate capture reuses the
      * existing ID (including archived articles) without resetting reading state.
      */
-    private suspend fun captureLink(url: String): String = captureMutex.withLock {
+    private suspend fun captureLink(url: String, lease: CaptureLease? = null): String = captureMutex.withLock {
         val normalized = SharedInputParser.validatedHttpUrl(url)
             ?: throw IllegalArgumentException("O link precisa ser HTTP ou HTTPS válido.")
-        dao.findCapturedLink(normalized)?.let { return@withLock it.id }
+        database.withTransaction {
+            dao.findCapturedLink(normalized)?.let { completeCapture(lease, it.id) }
+        }?.let { return@withLock it }
         val fetched = fetcher.fetch(normalized)
         currentCoroutineContext().ensureActive()
         val finalUrl = SharedInputParser.validatedHttpUrl(fetched.finalUrl)
             ?: throw IllegalArgumentException("O destino do link não é HTTP(S) válido.")
-        dao.findCapturedLink(finalUrl)?.let { return@withLock it.id }
+        database.withTransaction {
+            dao.findCapturedLink(finalUrl)?.let { completeCapture(lease, it.id) }
+        }?.let { return@withLock it }
 
         val successes = mutableListOf<Pair<ArticleProcessor, ProcessingOutput>>()
         val failures = mutableListOf<Pair<ArticleProcessor, String>>()
@@ -290,12 +332,12 @@ class ArticleRepository(
         try {
             database.withTransaction {
                 // Recheck after extraction: a sync operation may have inserted the URL.
-                dao.findCapturedLink(finalUrl)?.let { return@withTransaction it.id }
+                dao.findCapturedLink(finalUrl)?.let { return@withTransaction completeCapture(lease, it.id) }
                 dao.upsertArticle(article)
                 successes.forEach { (processor, output) -> persistSuccessfulResult(id, processor, output) }
                 failures.forEach { (processor, message) -> persistFailure(id, processor, message) }
                 currentSyncAccount()?.let { account -> enqueueSync(account, id, articleSyncFields(article)) }
-                id
+                completeCapture(lease, id)
             }.also { if (it == id) notifyCaptured(article) }
         } finally {
             // Cancellation can arrive after a successful COMMIT. Never remove a snapshot
