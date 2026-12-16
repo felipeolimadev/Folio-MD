@@ -144,11 +144,12 @@ class CaptureQueueTest {
             // This exercises the real Room migration; not a historical APK backup.
             db.close()
             context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { sqlite ->
+                sqlite.execSQL("DROP TABLE offline_media_jobs")
                 sqlite.execSQL("DROP TABLE capture_queue")
                 sqlite.version = 5
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_5_6).build()
+                .addMigrations(ArticleDatabase.MIGRATION_5_6, ArticleDatabase.MIGRATION_6_7).build()
             assertEquals("Existing article", db.articleDao().getArticle(id)?.primaryMarkdown)
             val item = CaptureQueue(db.captureQueueDao()).enqueue("New capture")
             assertEquals("pending", db.captureQueueDao().get(item)?.status)

@@ -11,6 +11,8 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.CancellationException
 import com.felipeserver.nous_readitlater.processing.KleadProcessor
 import com.felipeserver.nous_readitlater.sync.DriveSyncSession
+import com.felipeserver.nous_readitlater.sync.OfflineMediaScheduler
+import com.felipeserver.nous_readitlater.data.SourceKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,7 +30,14 @@ class ReaderApplication : Application() {
             context = this,
             dao = ArticleDatabase.get(this).articleDao(),
             processors = listOf(KleadProcessor()),
-            onArticleCaptured = { readerPrewarm.trySend(it) },
+            onArticleCaptured = { article ->
+                readerPrewarm.trySend(article)
+                if (article.sourceKind == SourceKind.LINK) backgroundScope.launch(Dispatchers.IO) {
+                    try { OfflineMediaScheduler(this@ReaderApplication).enqueue(article.id) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { /* journal is recovered periodically */ }
+                }
+            },
         )
     }
 
@@ -43,6 +52,7 @@ class ReaderApplication : Application() {
             try {
                 CaptureQueueScheduler(this@ReaderApplication).recover()
                 CaptureFailureAlerts.refresh(this@ReaderApplication)
+                OfflineMediaScheduler(this@ReaderApplication).recover()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) { /* retry on next launch; journal is untouched */ }

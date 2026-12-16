@@ -1,6 +1,8 @@
 package com.felipeserver.nous_readitlater.data
 
 import android.content.Context
+import com.felipeserver.nous_readitlater.sync.OfflineMediaJob
+import com.felipeserver.nous_readitlater.sync.OfflineMediaDao
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -199,12 +201,13 @@ interface SyncDao {
     suspend fun putState(state: SyncFieldStateEntity)
 }
 
-@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class], version = 6, exportSchema = false)
+@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class], version = 7, exportSchema = false)
 abstract class ArticleDatabase : RoomDatabase() {
     abstract fun articleDao(): ArticleDao
     abstract fun syncDao(): SyncDao
     abstract fun annotationDao(): ReaderAnnotationDao
     abstract fun captureQueueDao(): CaptureQueueDao
+    abstract fun offlineMediaDao(): OfflineMediaDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -272,6 +275,12 @@ abstract class ArticleDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS offline_media_jobs (articleId TEXT NOT NULL PRIMARY KEY, status TEXT NOT NULL, eligible INTEGER NOT NULL, present INTEGER NOT NULL, FOREIGN KEY(articleId) REFERENCES articles(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            }
+        }
+
         @Volatile private var instance: ArticleDatabase? = null
 
         fun get(context: Context): ArticleDatabase = instance ?: synchronized(this) {
@@ -279,7 +288,7 @@ abstract class ArticleDatabase : RoomDatabase() {
                 context.applicationContext,
                 ArticleDatabase::class.java,
                 "nous-articles.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
         }
     }
 }

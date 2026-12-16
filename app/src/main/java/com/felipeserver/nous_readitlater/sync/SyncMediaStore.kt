@@ -59,6 +59,7 @@ class SyncMediaStore(context: Context) {
     internal suspend fun saveCaptured(articleId: String, image: SyncLocalImage): Boolean = withContext(Dispatchers.IO) {
         synchronized(writeGate) {
             if (resolvedFile(articleId, image.originalRef) != null) false
+            else if (root.walkTopDown().filter { it.isFile }.sumOf { it.length() } + image.bytes.size > MAX_CAPTURE_STORAGE) false
             else {
                 writeImage(articleId, image.originalRef, image.mimeType, image.bytes)
                 true
@@ -197,6 +198,7 @@ class SyncMediaStore(context: Context) {
 
     companion object {
         private val writeGate = Any()
+        private const val MAX_CAPTURE_STORAGE = 256L * 1024 * 1024
         const val COVER_REF = "nous:cover"
         private const val MAX_MEDIA_BYTES = 20 * 1024 * 1024
         private val IMAGE_MARKDOWN = Regex("!\\[([^]]*)]\\((<[^>]+>|(?:\\\\.|[^)])+)\\)")

@@ -131,3 +131,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-offline-media-001] [main] **Melhorias:** Prepara descoberta e download limitado de imagens raster HTTPS para leitura offline, reutilizando armazenamento persistente SyncMediaStore e preservando cópias existentes. Valida MIME/dimensões e destinos de rede; não altera Markdown original. Fase de fundação, ainda sem ativação automática. Captura em lote fase 9 aprovada em 98 testes JVM; cinco testes de mídia preparados.
 
 - [folio-offline-media-002] [main] **Correções:** Adapta o resolvedor DNS de mídia à interface da versão OkHttp existente, rejeita respostas mistas e corrige a restrição excessiva de endereços públicos IPv4. Acrescenta teste de contrato; novo CI pendente. Nenhuma dependência alterada nem download automático ativado.
+
+- [folio-offline-media-003] [main] **Novidades:** Agenda imagens elegíveis de novos artigos em segundo plano por tarefa persistente, com rede não tarifada, limite conservador de armazenamento e recuperação após interrupção. O texto é salvo independentemente. Fundação aprovada em 104 testes JVM; integração em validação.

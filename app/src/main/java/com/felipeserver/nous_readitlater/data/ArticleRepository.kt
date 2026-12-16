@@ -3,6 +3,7 @@ package com.felipeserver.nous_readitlater.data
 import android.content.Context
 import com.felipeserver.nous_readitlater.processing.ArticleProcessor
 import com.felipeserver.nous_readitlater.sync.SyncMediaStore
+import com.felipeserver.nous_readitlater.sync.OfflineMediaJob
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -348,6 +349,7 @@ class ArticleRepository(
                 // Recheck after extraction: a sync operation may have inserted the URL.
                 dao.findCapturedLink(finalUrl)?.let { return@withTransaction completeCapture(lease, it.id) }
                 dao.upsertArticle(article)
+                database.offlineMediaDao().insert(OfflineMediaJob(id))
                 successes.forEach { (processor, output) -> persistSuccessfulResult(id, processor, output) }
                 failures.forEach { (processor, message) -> persistFailure(id, processor, message) }
                 currentSyncAccount()?.let { account -> enqueueSync(account, id, articleSyncFields(article)) }

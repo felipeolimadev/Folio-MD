@@ -3,6 +3,7 @@ package com.felipeserver.nous_readitlater.data
 import android.content.Context
 import androidx.work.*
 import com.felipeserver.nous_readitlater.ReaderApplication
+import com.felipeserver.nous_readitlater.sync.OfflineMediaScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -141,6 +142,7 @@ class CaptureQueueRepairWorker(context: Context, params: WorkerParameters) : Cor
         return try {
             CaptureQueueScheduler(applicationContext).repairPending()
             CaptureFailureAlerts.refresh(applicationContext)
+            OfflineMediaScheduler(applicationContext).recover()
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
