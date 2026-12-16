@@ -106,6 +106,29 @@ class OfflineImageCaptureTest {
         assertEquals(6, calls)
     }
 
+    @Test fun laterRoundsReachImagesBeyondFirstSixFailuresAndSkipExistingCopies() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val urls = (1..10).map { "https://example.com/$it.png" }
+        val raw = urls.joinToString("\n") { "![Image]($it)" }
+        val calls = mutableListOf<String>()
+        val bytes = png()
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { ref, _ ->
+            calls += ref
+            if (ref in urls.take(6)) null else SyncLocalImage(ref, "image/png", bytes)
+        }
+        assertEquals(OfflineImageReport(10, 0, 0), capture.prepare(article, raw, round = 0))
+        assertEquals(urls.take(6), calls.toList())
+        calls.clear()
+        assertEquals(OfflineImageReport(10, 4, 4), capture.prepare(article, raw, round = 1))
+        assertEquals(urls.drop(6), calls.take(4))
+        assertEquals(6, calls.size)
+        calls.clear()
+        assertEquals(OfflineImageReport(10, 4, 0), capture.prepare(article, raw, round = 2))
+        assertEquals(6, calls.size)
+        assertTrue(calls.none { it in urls.drop(6) })
+    }
+
     @Test fun cancellationIsNotTreatedAsMissingImage() = runBlocking {
         val capture = OfflineImageCapture(SyncMediaStore(context)) { _, _ ->
             throw CancellationException("interrupted")

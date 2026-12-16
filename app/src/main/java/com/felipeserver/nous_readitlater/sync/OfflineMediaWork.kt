@@ -61,18 +61,32 @@ internal class OfflineMediaScheduler(context: Context) {
     }
 }
 
+internal const val OFFLINE_MEDIA_MAX_ROUNDS = 3
+
 internal class OfflineMediaProcessor(
     private val db: ArticleDatabase,
     private val capture: OfflineImageCapture,
 ) {
-    suspend fun run(id: String) {
-        val job = db.offlineMediaDao().get(id) ?: return
-        if (job.status != "pending") return
-        val article = db.articleDao().getArticle(id) ?: return
-        val report = capture.prepare(id, article.primaryMarkdown)
-        // Never label the entire article offline-ready. Counts cover eligible images only.
-        val status = if (report.eligible == report.present) "eligible_done" else "partial"
-        db.offlineMediaDao().finish(id, status, report.eligible, report.present)
+    /** True only while a bounded WorkManager retry remains necessary. */
+    suspend fun run(id: String, round: Int): Boolean {
+        require(round >= 0)
+        val dao = db.offlineMediaDao()
+        val job = dao.get(id) ?: return false
+        if (job.status != "pending") return false
+        if (round >= OFFLINE_MEDIA_MAX_ROUNDS) {
+            // A worker can be stopped by changing constraints or process death.
+            // Do not issue another network round once its attempt budget is exhausted.
+            dao.finish(id, "partial", job.eligible, job.present)
+            return false
+        }
+        val article = db.articleDao().getArticle(id) ?: return false
+        val report = capture.prepare(id, article.primaryMarkdown, round)
+        val complete = report.eligible == report.present
+        val retry = !complete && round + 1 < OFFLINE_MEDIA_MAX_ROUNDS
+        // Counts cover eligible inline images only. The article text was committed
+        // independently; a partial media result never rolls it back.
+        val status = if (complete) "eligible_done" else if (retry) "pending" else "partial"
+        return dao.finish(id, status, report.eligible, report.present) == 1 && retry
     }
 }
 
@@ -80,14 +94,15 @@ class OfflineMediaWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         val id = inputData.getString("articleId") ?: return Result.failure()
         return try {
-            OfflineMediaProcessor(ArticleDatabase.get(applicationContext),
-                OfflineImageCapture(SyncMediaStore(applicationContext))).run(id)
-            Result.success()
+            val retry = OfflineMediaProcessor(ArticleDatabase.get(applicationContext),
+                OfflineImageCapture(SyncMediaStore(applicationContext))).run(id, runAttemptCount)
+            if (retry) Result.retry() else Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            if (runAttemptCount < 2) Result.retry() else {
-                ArticleDatabase.get(applicationContext).offlineMediaDao().finish(id, "partial", 0, 0)
+            if (runAttemptCount + 1 < OFFLINE_MEDIA_MAX_ROUNDS) Result.retry() else {
+                val dao = ArticleDatabase.get(applicationContext).offlineMediaDao()
+                dao.get(id)?.let { dao.finish(id, "partial", it.eligible, it.present) }
                 Result.failure()
             }
         }

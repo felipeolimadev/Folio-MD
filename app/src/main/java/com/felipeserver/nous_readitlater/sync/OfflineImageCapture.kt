@@ -173,13 +173,19 @@ internal class OfflineImageCapture(
     private val store: SyncMediaStore,
     private val fetch: suspend (String, Int) -> SyncLocalImage? = OfflineImageFetcher()::fetch,
 ) {
-    suspend fun prepare(articleId: String, markdown: String): OfflineImageReport = withContext(Dispatchers.IO) {
+    suspend fun prepare(articleId: String, markdown: String, round: Int = 0): OfflineImageReport = withContext(Dispatchers.IO) {
+        require(round >= 0)
         val refs = OfflineImagePolicy.references(markdown)
         var present = 0
         var downloaded = 0
         var attempts = 0
         var remaining = OfflineImagePolicy.MAX_TOTAL_BYTES
-        for (reference in refs) {
+        // Rotate the starting reference each round. A failed early image
+        // cannot monopolize all six attempts on every retry.
+        val start = if (refs.isEmpty()) 0 else
+            ((round.toLong() * OfflineImagePolicy.MAX_IMAGES) % refs.size).toInt()
+        for (offset in refs.indices) {
+            val reference = refs[(start + offset) % refs.size]
             currentCoroutineContext().ensureActive()
             if (store.resolveFile(articleId, reference) != null) { present++; continue }
             if (attempts >= OfflineImagePolicy.MAX_IMAGES || remaining <= 0) continue

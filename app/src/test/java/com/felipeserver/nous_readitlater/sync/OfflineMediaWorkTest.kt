@@ -31,13 +31,32 @@ class OfflineMediaWorkTest {
             assertEquals(listOf("a"), db.offlineMediaDao().pending("", 10))
             var calls = 0
             val processor = OfflineMediaProcessor(db, OfflineImageCapture(SyncMediaStore(context)) { _, _ -> calls++; null })
-            processor.run("a")
-            assertEquals("partial", db.offlineMediaDao().get("a")?.status)
+            assertTrue(processor.run("a", 0))
+            assertEquals("pending", db.offlineMediaDao().get("a")?.status)
             assertEquals(1, db.offlineMediaDao().get("a")?.eligible)
-            processor.run("a")
-            assertEquals(1, calls)
+            assertEquals(0, db.offlineMediaDao().get("a")?.present)
+            assertTrue(processor.run("a", 1))
+            assertFalse(processor.run("a", 2))
+            assertEquals("partial", db.offlineMediaDao().get("a")?.status)
+            assertFalse(processor.run("a", 3))
+            assertEquals(3, calls)
+            assertNotNull(db.articleDao().getArticle("a"))
             db.articleDao().deleteArticle("a")
             assertNull(db.offlineMediaDao().get("a"))
         } finally { db.close(); context.deleteDatabase(name) }
     }
+
+    @Test fun exhaustedAttemptBudgetPreservesLastCountsWithoutNetwork() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        try {
+            db.articleDao().upsertArticle(article("a"))
+            db.offlineMediaDao().insert(OfflineMediaJob("a", eligible = 8, present = 3))
+            var calls = 0
+            val processor = OfflineMediaProcessor(db, OfflineImageCapture(SyncMediaStore(context)) { _, _ -> calls++; null })
+            assertFalse(processor.run("a", OFFLINE_MEDIA_MAX_ROUNDS))
+            assertEquals(0, calls)
+            assertEquals(OfflineMediaJob("a", "partial", 8, 3), db.offlineMediaDao().get("a"))
+        } finally { db.close() }
+    }
+
 }

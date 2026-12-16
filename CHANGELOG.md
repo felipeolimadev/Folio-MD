@@ -158,3 +158,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-capture-optical-stability-003] [main] **Correções:** Preserva o texto e a composição visual anterior do seletor de desempenho do vidro. Mantém a independência das animações de salvamento, sem modificar screenshots de referência ou desativar testes.
 
 - [folio-capture-dismissal-001] [main] **Melhorias:** Remove a permanência adicional da confirmação de sucesso após a sequência óptica aprovada. O orçamento acompanha a duração da Waves no preset escolhido, sem margem fixa ou piso de 2s para animações; fila, erro, redução de movimento e extensão acessível permanecem preservados. A biblioteca .51 inicia a onda após o morph, portanto fechar no fim geométrico cortaria o efeito.
+
+- [folio-offline-media-004] [main] **Melhorias:** Recupera imagens faltantes em até três rodadas limitadas de download em segundo plano. Alterna a ordem das referências para que uma imagem indisponível não bloqueie as posteriores, preserva cópias locais e contagens de disponibilidade. O artigo permanece salvo mesmo com mídia parcial. Validação JVM pendente.
