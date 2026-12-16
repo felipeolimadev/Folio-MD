@@ -1,15 +1,17 @@
 package com.felipeserver.nous_readitlater.sync
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Base64
 import org.json.JSONObject
 
-internal enum class LateMediaPublishResult { Published, AlreadyPublished, Stale, Missing }
+internal enum class LateMediaPublishResult { Published, AlreadyPublished, Stale, Missing, Deferred }
 
 /**
  * One account-scoped, immutable outgoing stage. No network publication precedes
  * the durable stage. Caller serializes sessions as in DriveSyncWorker.
- * Not yet wired into the live engine: incoming replay must land first.
+ * Remote conflicts are deferred independently; transient errors retain the active stage.
  */
 internal class DriveLateMediaPublisher(
     root: File,
@@ -18,10 +20,13 @@ internal class DriveLateMediaPublisher(
     private val active: suspend () -> Unit,
     private val isCurrent: suspend (LateMediaOutboxEntry) -> Boolean,
     private val loadImage: suspend (LateMediaOutboxEntry) -> SyncLocalImage?,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val directory = File(root, DriveV2Codec.hash(accountId.encodeToByteArray()))
     private val pending = File(directory, "pending.json")
     private val receipts = File(directory, "receipts")
+    private val deferred = File(directory, "deferred")
+    private class RemoteMismatch : Exception("Remote media checksum mismatch")
 
     private data class Stage(
         val entry: LateMediaOutboxEntry,
@@ -37,9 +42,9 @@ internal class DriveLateMediaPublisher(
         return File(receipts, entry.id)
     }
 
-    private fun readStage(): Stage? {
-        if (!pending.isFile) return null
-        val raw = pending.inputStream().use { DriveV2Codec.readBounded(it, MAX_STAGE) }
+    private fun readStage(file: File = pending): Stage? {
+        if (!file.isFile) return null
+        val raw = file.inputStream().use { DriveV2Codec.readBounded(it, MAX_STAGE) }
         val doc = JSONObject(raw.decodeToString())
         require(doc.getString("account") == accountId)
         val descriptorId = doc.getString("descriptorId")
@@ -68,7 +73,7 @@ internal class DriveLateMediaPublisher(
         val existing = drive.findFile(PACK_PREFIX + hash)
         val packId = if (existing != null) {
             active()
-            require(drive.get(existing.id).contentEquals(pack)) { "Existing media pack checksum mismatch" }
+            if (!drive.get(existing.id).contentEquals(pack)) throw RemoteMismatch()
             existing.id
         } else {
             active()
@@ -82,7 +87,7 @@ internal class DriveLateMediaPublisher(
         val previous = drive.findFile(name)
         val descriptorId = if (previous != null) {
             active()
-            require(drive.get(previous.id).contentEquals(bytes)) { "Existing media descriptor checksum mismatch" }
+            if (!drive.get(previous.id).contentEquals(bytes)) throw RemoteMismatch()
             previous.id
         } else {
             active()
@@ -100,7 +105,87 @@ internal class DriveLateMediaPublisher(
         return Stage(entry, descriptorId, descriptor, bytes, pack, existing != null)
     }
 
+    private fun parked(entry: LateMediaOutboxEntry): File {
+        receipt(entry) // validate account and deterministic filename
+        return File(deferred, entry.id + ".json")
+    }
+
+    private fun retryFile(entry: LateMediaOutboxEntry): File {
+        receipt(entry)
+        return File(deferred, entry.id + ".retry")
+    }
+
+    private fun parkedFiles(): List<File> = deferred.listFiles().orEmpty()
+        .filter { it.isFile && it.name.matches(Regex("[0-9a-f]{64}[.]json")) }
+
+    /** Reclaim only stages whose exact body is no longer current. */
+    suspend fun maintainDeferred() {
+        for (file in parkedFiles().take(MAX_PARKED)) {
+            active()
+            val staged = readStage(file) ?: continue
+            if (!isCurrent(staged.entry)) {
+                check(file.delete())
+                val retry = retryFile(staged.entry)
+                if (retry.exists()) check(retry.delete())
+            }
+        }
+    }
+
+    private fun parkActive(entry: LateMediaOutboxEntry) {
+        val saved = readStage() ?: return
+        require(saved.entry == entry)
+        val target = parked(entry)
+        check(!target.exists())
+        target.parentFile?.mkdirs()
+        Files.move(pending.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+    }
+
+    private fun defer(entry: LateMediaOutboxEntry): LateMediaPublishResult {
+        DriveV2Codec.atomicWrite(retryFile(entry), (now() + RETRY_DELAY).toString().encodeToByteArray())
+        parkActive(entry)
+        return LateMediaPublishResult.Deferred
+    }
+
     suspend fun publish(entry: LateMediaOutboxEntry): LateMediaPublishResult {
+        active()
+        val parked = parked(entry)
+        val retry = retryFile(entry)
+        val saved = readStage()
+        require(saved == null || saved.entry == entry) { "Resume pending media before selecting another item" }
+        if (!isCurrent(entry)) {
+            if (saved != null) check(pending.delete())
+            if (parked.exists()) check(parked.delete())
+            if (retry.exists()) check(retry.delete())
+            return LateMediaPublishResult.Stale
+        }
+        val clock = now()
+        val retryAfter = if (retry.isFile) retry.readText().toLongOrNull() ?: 0L else 0L
+        if (retryAfter in (clock + 1)..(clock + RETRY_DELAY)) {
+            if (saved != null) parkActive(entry) // recover interruption before rename
+            return LateMediaPublishResult.Deferred
+        }
+        if (parked.isFile) {
+            check(saved == null)
+            Files.move(parked.toPath(), pending.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        } else if (saved == null && parkedFiles().size >= MAX_PARKED && !receipt(entry).isFile) {
+            // Bound retained payloads. Existing deferred items can still resume.
+            return LateMediaPublishResult.Deferred
+        }
+        val result = try {
+            publishActive(entry)
+        } catch (auth: DriveAuthorizationException) {
+            throw auth
+        } catch (remote: DriveApiException) {
+            if (remote.statusCode !in setOf(404, 409, 410)) throw remote
+            return defer(entry)
+        } catch (_: RemoteMismatch) {
+            return defer(entry)
+        }
+        if (retry.exists()) check(retry.delete())
+        return result
+    }
+
+    private suspend fun publishActive(entry: LateMediaOutboxEntry): LateMediaPublishResult {
         active()
         val receipt = receipt(entry)
         val saved = readStage()
@@ -121,7 +206,7 @@ internal class DriveLateMediaPublisher(
         }
         val descriptor = staged.descriptor
         if (staged.reusedPack) {
-            require(drive.get(descriptor.packId).contentEquals(staged.pack))
+            if (!drive.get(descriptor.packId).contentEquals(staged.pack)) throw RemoteMismatch()
         } else {
             createOrVerify(drive, descriptor.packId, PACK_PREFIX + descriptor.packHash, "application/zip", staged.pack)
         }
@@ -141,6 +226,8 @@ internal class DriveLateMediaPublisher(
     }
 
     companion object {
+        internal const val RETRY_DELAY = 24L * 60 * 60 * 1000
+        private const val MAX_PARKED = 8
         private const val MAX_STAGE = 8 * 1024 * 1024
         private const val PACK_PREFIX = "folio-v2-pack-"
     }

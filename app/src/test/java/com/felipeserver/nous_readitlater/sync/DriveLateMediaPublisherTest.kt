@@ -32,9 +32,11 @@ class DriveLateMediaPublisherTest {
         val objects = linkedMapOf<String, Pair<String, ByteArray>>()
         var generated = 0
         var failAfterDescriptor = false
+        var missingCreateId: String? = null
         var afterPack: () -> Unit = {}
         override suspend fun generateId() = "reserved-${++generated}"
         override suspend fun create(id: String, name: String, mime: String, bytes: ByteArray) {
+            if (id == missingCreateId) throw DriveApiException(404, "reserved object unavailable")
             if (id in objects) throw DriveApiException(409, "exists")
             objects[id] = name to bytes.copyOf()
             if (name.startsWith("folio-v2-pack-")) afterPack()
@@ -100,4 +102,50 @@ class DriveLateMediaPublisherTest {
         assertTrue(runCatching { differentAccount.publish(a) }.isFailure)
         assertNull(differentAccount.pendingEntry())
     }
+
+    @Test fun deferredStageDoesNotBlockOtherImagesAndResumesWithSameIds() = runBlocking {
+        val drive = MemoryDrive()
+        val image = image()
+        val other = image.copy(originalRef = "https://example.com/other.png")
+        val a = lateMediaEntry("account-a", "article", 1L, "body", image)
+        val b = lateMediaEntry("account-a", "article", 1L, "body", other)
+        var clock = 100000L
+        fun publisher() = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { true },
+            { if (it == a) image else other }, now = { clock })
+        drive.missingCreateId = "reserved-2"
+        assertEquals(LateMediaPublishResult.Deferred, publisher().publish(a))
+        assertNull(publisher().pendingEntry())
+        assertEquals(2, drive.generated)
+        assertEquals(1, drive.objects.size)
+        assertEquals(LateMediaPublishResult.Published, publisher().publish(b))
+        assertEquals(3, drive.generated)
+        assertEquals(2, drive.objects.size)
+        drive.missingCreateId = null
+        assertEquals(LateMediaPublishResult.Deferred, publisher().publish(a))
+        assertEquals(2, drive.objects.size)
+        clock += DriveLateMediaPublisher.RETRY_DELAY
+        assertEquals(LateMediaPublishResult.Published, publisher().publish(a))
+        assertTrue(drive.objects.containsKey("reserved-2"))
+        assertEquals(3, drive.generated)
+        assertEquals(3, drive.objects.size)
+        assertEquals(LateMediaPublishResult.AlreadyPublished, publisher().publish(a))
+    }
+
+    @Test fun supersededDeferredStageIsRemovedWithoutPublishing() = runBlocking {
+        val drive = MemoryDrive()
+        val image = image()
+        val a = lateMediaEntry("account-a", "article", 1L, "body", image)
+        var current = true
+        fun publisher() = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { current }, { image })
+        drive.missingCreateId = "reserved-2"
+        assertEquals(LateMediaPublishResult.Deferred, publisher().publish(a))
+        current = false
+        publisher().maintainDeferred()
+        assertEquals(LateMediaPublishResult.Stale, publisher().publish(a))
+        assertNull(publisher().pendingEntry())
+        assertEquals(1, drive.objects.size)
+        val dir = java.io.File(temporary.root, DriveV2Codec.hash("account-a".encodeToByteArray()))
+        assertTrue(java.io.File(dir, "deferred").listFiles().orEmpty().isEmpty())
+    }
+
 }

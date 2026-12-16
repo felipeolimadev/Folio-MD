@@ -203,18 +203,21 @@ internal class DriveSyncEngine(
     }
 
     private suspend fun publishLateMedia() {
+        latePublisher.maintainDeferred()
+        var deferred = 0
         val pending = latePublisher.pendingEntry()
-        if (pending != null) latePublisher.publish(pending)
+        if (pending != null && latePublisher.publish(pending) == LateMediaPublishResult.Deferred) deferred++
         val limit = if (pending == null) 4 else 3
         val rows = repository.lateMediaPage(accountId, state.getString("late_media_send", "").orEmpty(), limit)
         for (row in rows) {
             active()
-            latePublisher.publish(row)
-            // Completed/missing/stale entries are revisited on a later sweep.
-            // A transfer failure leaves the stage and this cursor unchanged.
+            if (latePublisher.publish(row) == LateMediaPublishResult.Deferred) deferred++
+            // Completed/missing/stale/deferred entries are revisited on a later sweep.
+            // Transient transfer failure leaves the stage and cursor unchanged.
             check(state.edit().putString("late_media_send", row.id).commit())
         }
         if (rows.size < limit) check(state.edit().putString("late_media_send", "").commit())
+        Log.i("FolioSyncV2", "lateMediaSendDeferred=" + deferred)
     }
 
     private suspend fun document(id: String, name: String, prefix: String): JSONObject {
