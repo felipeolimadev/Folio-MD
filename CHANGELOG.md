@@ -144,3 +144,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-motion-feedback-003] [main] **Design:** Candidato de morph do card com superfície única, âncora inferior, onda após contração e ponta do feixe mais luminosa. Remove texto redundante. Reprodução fiel dos efeitos originais solicitada ao Design System (#53); evidência visual pendente.
 
 - [coordination-v2-20261216] [main] **Melhorias:** Adota leases temporárias e checkpoints não bloqueantes do NOUS v2, sem alterar aplicativo ou pin.
+
+- [folio-capture-morph-compile-001] [main] **Correções:** Corrige a leitura da altura disponível no card de captura durante a transformação para cápsula, desbloqueando a compilação Kotlin. Revalidação da migração histórica e dos previews pendente.

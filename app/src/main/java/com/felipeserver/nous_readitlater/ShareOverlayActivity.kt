@@ -455,6 +455,7 @@ private fun ShareOverlaySurface(
         Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 16.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
+        val availableHeight = maxHeight
         val targetWidth = if (capsule) minOf(maxWidth, 292.dp) else minOf(maxWidth, 420.dp)
         val width by animateDpAsState(targetWidth, animationSpec = if (reduceMotion) snap() else tween(300),
             label = "capture-width")
@@ -497,7 +498,7 @@ private fun ShareOverlaySurface(
                 ),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(rememberScrollState())
+            Column(Modifier.fillMaxWidth().heightIn(max = availableHeight).verticalScroll(rememberScrollState())
                 .padding(if (capsule) 14.dp else 20.dp),
                 verticalArrangement = Arrangement.spacedBy(if (capsule) 0.dp else 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),

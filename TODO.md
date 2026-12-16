@@ -59,3 +59,5 @@
 
 ### Revisão física Motion Feedback (16/12)
 Felipe rejeitou fidelidade dos efeitos e autorizou copiar código MIT das referências. Hub #53 solicita reprodução fiel de Border Beam e Waves no DS, não duplicar renderizadores no Folio. Card candidato: uma superfície com dimensões/fundo/contorno/sombra coordenados, âncora inferior, wave após 340 ms e beam com ponta branca mais luminosa, remove texto redundante; .50 mantida até nova publicação. Evidência visual e CI pendentes; não declarar equivalência à referência.
+
+Checkpoint R6: 3518de7 (Reference/Elegant), catálogo 91.1 aprovado; pacote Maven pareado ainda .50, pedido Hub #102 para publicação do R6. Felipe autorizou integração e APK. CI 49834641863 falhou por receiver DSL maxHeight; correção captura altura no escopo BoxWithConstraints. Revalidar fixture histórica e morph antes de distribuição.
