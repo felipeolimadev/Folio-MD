@@ -33,9 +33,20 @@ internal data class DriveLateMedia(
         .put("packId", packId).put("packHash", packHash))
 
     fun verifyImage(pack: ByteArray): ByteArray {
-        require(pack.size <= DriveV2Codec.LIMIT && DriveV2Codec.hash(pack) == packHash)
-        val image = requireNotNull(DriveV2Codec.unpack(pack)[imageHash])
-        require(image.size in 1..OfflineImagePolicy.MAX_IMAGE_BYTES)
+        // Late-media packs are single-raster objects. Bound decompression to
+        // the image budget, rather than the general V2 multi-image pack budget.
+        require(pack.size <= OfflineImagePolicy.MAX_IMAGE_BYTES + 64 * 1024 &&
+            DriveV2Codec.hash(pack) == packHash)
+        val image = java.util.zip.ZipInputStream(pack.inputStream()).use { zip ->
+            val entry = requireNotNull(zip.nextEntry)
+            require(!entry.isDirectory && entry.name == imageHash)
+            val data = DriveV2Codec.readBounded(zip, OfflineImagePolicy.MAX_IMAGE_BYTES)
+            require(DriveV2Codec.hash(data) == imageHash)
+            zip.closeEntry()
+            require(zip.nextEntry == null)
+            data
+        }
+        require(image.isNotEmpty())
         require(OfflineImagePolicy.rasterMime(image) == mime)
         return image
     }

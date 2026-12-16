@@ -1,0 +1,131 @@
+package com.felipeserver.nous_readitlater.sync
+
+import android.app.Application
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.felipeserver.nous_readitlater.data.*
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.util.UUID
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DriveLateMediaReceiverTest {
+    @get:Rule val temporary = TemporaryFolder()
+
+    private fun image(): SyncLocalImage {
+        val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+        return try {
+            SyncLocalImage("https://example.com/p.png", "image/png", ByteArrayOutputStream().use {
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                it.toByteArray()
+            })
+        } finally { bitmap.recycle() }
+    }
+
+    private data class Wire(val ref: DriveFileRef, val descriptor: DriveLateMedia,
+        val descriptorBytes: ByteArray, val pack: ByteArray)
+
+    private fun wire(article: String, image: SyncLocalImage, revision: Long = 2L, operation: String = "body"): Wire {
+        val pack = DriveV2Codec.mediaPack(listOf(image))
+        val descriptor = DriveLateMedia(article, revision, operation, image.originalRef,
+            image.mimeType, DriveV2Codec.hash(image.bytes), "pack-" + article, DriveV2Codec.hash(pack))
+        val bytes = descriptor.encode()
+        return Wire(DriveFileRef("descriptor-" + article, DriveLateMedia.PREFIX + DriveV2Codec.hash(bytes)),
+            descriptor, bytes, pack)
+    }
+
+    @Test fun outOfOrderMediaSurvivesReceiverReopenAndRestoresOnlyCurrentBody() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val prefs = context.getSharedPreferences("receiver-test-${UUID.randomUUID()}", Context.MODE_PRIVATE)
+        val repo = ArticleRepository(context, db.articleDao(), emptyList(), database = db, syncPreferences = prefs)
+        val account = "account-a"
+        val article = UUID.randomUUID().toString()
+        val image = image()
+        val wire = wire(article, image)
+        val store = SyncMediaStore(context)
+        var packRequests = 0
+        var descriptorRequests = 0
+        fun receiver() = DriveLateMediaReceiver(temporary.root, account, get = { id ->
+            if (id == wire.ref.id) { descriptorRequests++; wire.descriptorBytes }
+            else { assertEquals(wire.descriptor.packId, id); packRequests++; wire.pack }
+        }, active = {}, classify = { repo.classifyLateMedia(account, it) },
+            restore = { descriptor, bytes -> repo.restoreLateSyncImage(account, descriptor, bytes) })
+        try {
+            repo.beginSync(account)
+            receiver().record(wire.ref)
+            assertEquals(0, receiver().replay("").failures)
+            assertEquals(0, packRequests)
+            assertNull(db.articleDao().getArticle(article))
+            repo.applyRemoteSync(account, listOf(SyncChange(article, "body", 2L, mapOf(
+                "title" to "Saved", "sourceKind" to "link",
+                "primaryMarkdown" to "![Image](${image.originalRef})", "createdAt" to "1"))))
+            assertNotNull(db.articleDao().getArticle(article))
+            assertEquals(0, receiver().replay("").failures)
+            assertEquals(1, packRequests)
+            assertArrayEquals(image.bytes, store.resolveFile(article, image.originalRef)?.readBytes())
+            receiver().record(wire.ref)
+            assertEquals(0, receiver().replay("").failures)
+            assertEquals(2, descriptorRequests)
+            assertEquals(1, packRequests)
+            assertTrue(repo.readPendingSync(account).isEmpty())
+            repo.applyRemoteSync(account, listOf(SyncChange(article, "delete", 3L, mapOf("deleted" to "true"))))
+            assertEquals(LateMediaDisposition.Stale, repo.classifyLateMedia(account, wire.descriptor))
+        } finally { db.close() }
+    }
+
+    @Test fun failedPackRemainsDurableAndOtherObjectsProgress() = runBlocking {
+        val image = image()
+        val first = wire("a", image)
+        val second = wire("b", image)
+        val restored = mutableSetOf<String>()
+        var fail = true
+        fun receiver() = DriveLateMediaReceiver(temporary.root, "account-a", get = { id ->
+            when (id) {
+                first.ref.id -> first.descriptorBytes
+                second.ref.id -> second.descriptorBytes
+                first.descriptor.packId -> {
+                    if (fail) throw DriveApiException(503, "offline")
+                    first.pack
+                }
+                second.descriptor.packId -> second.pack
+                else -> error("unexpected")
+            }
+        }, active = {}, classify = { LateMediaDisposition.Ready },
+            restore = { descriptor, _ -> restored += descriptor.articleId; true })
+        receiver().record(first.ref)
+        receiver().record(second.ref)
+        assertEquals(1, receiver().replay("").failures)
+        assertEquals(setOf("b"), restored)
+        fail = false
+        assertEquals(0, receiver().replay("").failures)
+        assertEquals(setOf("a", "b"), restored)
+    }
+
+    @Test fun staleOrAlreadyPresentDoesNotFetchPackAndAccountsDoNotShareInbox() = runBlocking {
+        val wire = wire("a", image())
+        var requests = 0
+        fun receiver(account: String) = DriveLateMediaReceiver(temporary.root, account,
+            get = { id -> assertEquals(wire.ref.id, id); requests++; wire.descriptorBytes },
+            active = {}, classify = { LateMediaDisposition.Stale }, restore = { _, _ -> error("must not restore") })
+        receiver("a").record(wire.ref)
+        receiver("b").replay("")
+        assertEquals(0, requests)
+        receiver("a").replay("")
+        receiver("a").record(wire.ref)
+        receiver("a").replay("")
+        assertEquals(1, requests)
+    }
+}

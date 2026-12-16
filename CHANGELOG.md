@@ -172,3 +172,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-offline-media-009] [main] **Melhorias:** Registra imagens persistidas em um journal de sincronização separado do texto, por conta e revisão de conteúdo, com descoberta paginada e deduplicação. Migração Room aditiva preserva artigos e filas existentes. Envio incremental ainda não ativado; validação pendente.
 
 - [folio-offline-media-010] [main] **Melhorias:** Prepara o emissor incremental de imagens com staging durável, retomada de transferência e verificação de objetos por digest. Não altera a revisão do texto. Emissor ainda isolado para testes, sem ativação do protocolo remoto no ciclo de sincronização.
+
+- [folio-offline-media-011] [main] **Melhorias:** Integra o transporte incremental de imagens ao Sync V2, com fila de entrada durável, bootstrap de referências, retomada e proteção contra corpo ausente ou obsoleto. Mantém o texto independente e preserva raster local válido. Validação CI e física pendentes.

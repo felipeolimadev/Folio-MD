@@ -5,6 +5,7 @@ import com.felipeserver.nous_readitlater.processing.ArticleProcessor
 import com.felipeserver.nous_readitlater.sync.SyncMediaStore
 import com.felipeserver.nous_readitlater.sync.OfflineMediaJob
 import com.felipeserver.nous_readitlater.sync.DriveLateMedia
+import com.felipeserver.nous_readitlater.sync.LateMediaDisposition
 import com.felipeserver.nous_readitlater.sync.OfflineImagePolicy
 import com.felipeserver.nous_readitlater.sync.DriveV2Codec
 import com.felipeserver.nous_readitlater.sync.lateMediaEntry
@@ -147,7 +148,11 @@ class ArticleRepository(
         if (eligibleOnly && reference !in OfflineImagePolicy.references(article.primaryMarkdown)) {
             return@withTransaction false
         }
-        syncMediaStore.saveRestored(articleId, reference, mime, bytes)
+        // Incremental media never replaces a valid local raster for the same
+        // reference. This also prevents competing devices from oscillating it.
+        if (!eligibleOnly || syncMediaStore.readCapturedImage(articleId, reference) == null) {
+            syncMediaStore.saveRestored(articleId, reference, mime, bytes)
+        }
         true
     }
 
@@ -160,6 +165,33 @@ class ArticleRepository(
         require(OfflineImagePolicy.rasterMime(bytes) == descriptor.mime)
         return restoreCurrentSyncImage(accountId, descriptor.articleId, descriptor.bodyRevision,
             descriptor.bodyOperationId, descriptor.reference, descriptor.mime, bytes, eligibleOnly = true)
+    }
+
+    internal suspend fun classifyLateMedia(accountId: String, descriptor: DriveLateMedia): LateMediaDisposition =
+        database.withTransaction {
+            if (currentSyncAccount() != accountId) throw CancellationException("Drive account changed")
+            val states = syncDao.states(accountId, descriptor.articleId).associateBy { it.field }
+            if (states["deleted"]?.toSyncFieldStamp()?.value == "true") return@withTransaction LateMediaDisposition.Stale
+            val body = states["primaryMarkdown"]?.toSyncFieldStamp()
+                ?: return@withTransaction LateMediaDisposition.Waiting
+            if (body.revision != descriptor.bodyRevision || body.operationId != descriptor.bodyOperationId) {
+                return@withTransaction if (syncFieldWins("primaryMarkdown",
+                        SyncFieldStamp(descriptor.bodyRevision, descriptor.bodyOperationId, null),
+                        states.mapValues { it.value.toSyncFieldStamp() }))
+                    LateMediaDisposition.Waiting else LateMediaDisposition.Stale
+            }
+            val article = dao.getArticle(descriptor.articleId) ?: return@withTransaction LateMediaDisposition.Waiting
+            if (body.value != article.primaryMarkdown) return@withTransaction LateMediaDisposition.Waiting
+            if (descriptor.reference !in OfflineImagePolicy.references(article.primaryMarkdown))
+                return@withTransaction LateMediaDisposition.Stale
+            if (syncMediaStore.readCapturedImage(descriptor.articleId, descriptor.reference) != null)
+                LateMediaDisposition.Present else LateMediaDisposition.Ready
+        }
+
+    internal suspend fun lateMediaPage(accountId: String, after: String, limit: Int): List<LateMediaOutboxEntry> {
+        require(limit in 1..8)
+        if (currentSyncAccount() != accountId) throw CancellationException("Drive account changed")
+        return database.lateMediaOutboxDao().page(accountId, after, limit)
     }
 
     internal suspend fun isCurrentLateMedia(entry: LateMediaOutboxEntry): Boolean =

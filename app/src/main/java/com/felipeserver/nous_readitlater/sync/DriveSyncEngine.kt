@@ -51,6 +51,14 @@ internal class DriveSyncEngine(
     private val bytesOut = AtomicLong()
     private var restored = 0
 
+    private val lateReceiver = DriveLateMediaReceiver(File(root, "late-incoming"), accountId,
+        get = ::get, active = ::active,
+        classify = { repository.classifyLateMedia(accountId, it) },
+        restore = { descriptor, bytes -> repository.restoreLateSyncImage(accountId, descriptor, bytes) })
+    private val latePublisher = DriveLateMediaPublisher(File(root, "late-outgoing"), accountId,
+        drive, ::active, repository::isCurrentLateMedia, repository::readCurrentLateMedia)
+
+
     suspend fun sync(): Unit = withContext(Dispatchers.IO) {
         active()
         val started = System.nanoTime()
@@ -65,11 +73,17 @@ internal class DriveSyncEngine(
         maybeSnapshot()
         restoreMedia()
         active()
-        // Build the local journal incrementally. No new wire object is
-        // published until the transport/replay implementation is validated.
+        // Bootstrap existing accounts whose saved changes cursor predates this
+        // object type; new changes are journaled independently of that scan.
+        bootstrapLateMedia()
+        val received = lateReceiver.replay(state.getString("late_media_receive", "").orEmpty())
+        active()
+        check(state.edit().putString("late_media_receive", received.cursor).commit())
         val nextMediaCursor = repository.discoverLateMediaPage(accountId, state.getString("late_media_scan", "").orEmpty())
         active()
         check(state.edit().putString("late_media_scan", nextMediaCursor).commit())
+        publishLateMedia()
+        check(received.failures == 0) { "Late media transfer pending retry" }
         onDownloadProgress(DriveDownloadProgress(restored, restored))
         check(state.edit().putLong(KEY_SUCCESS, System.currentTimeMillis()).commit())
         Log.i("FolioSyncV2", "elapsedMs=" + (System.nanoTime() - started) / 1_000_000 +
@@ -126,6 +140,9 @@ internal class DriveSyncEngine(
             persist(snapshotCount = seen.size)
         }
         receive(refs.filter { it.name.startsWith(SEGMENT) })
+        active()
+        refs.filter { it.name.startsWith(DriveLateMedia.PREFIX) }.forEach(lateReceiver::record)
+        check(state.edit().putBoolean("late_media_bootstrapped", true).remove("late_media_list_page").commit())
         drain(start)
     }
 
@@ -135,11 +152,49 @@ internal class DriveSyncEngine(
             val page = call { drive.changes(cursor) }
             page.files.filter { !it.removed && it.name.startsWith(PACK) }.forEach { packIndex[it.name] = it.id }
             receive(page.files.filter { !it.removed && it.name.startsWith(SEGMENT) }.map { DriveFileRef(it.id, it.name) })
+            active()
+            page.files.filter { !it.removed && it.name.startsWith(DriveLateMedia.PREFIX) }
+                .forEach { lateReceiver.record(DriveFileRef(it.id, it.name)) }
             val next = page.nextPage
             persist(next ?: requireNotNull(page.newStartCursor))
             if (next == null) return
             cursor = next
         }
+    }
+
+    private suspend fun bootstrapLateMedia() {
+        if (state.getBoolean("late_media_bootstrapped", false)) return
+        val page = state.getString("late_media_list_page", null)
+        val batch = try { call { drive.listFiles(page) } }
+        catch (failure: DriveApiException) {
+            if (page != null && failure.statusCode == 400) {
+                check(state.edit().remove("late_media_list_page").commit())
+                return
+            }
+            throw failure
+        }
+        active()
+        batch.files.filter { !it.removed && it.name.startsWith(DriveLateMedia.PREFIX) }
+            .forEach(lateReceiver::record)
+        val edit = state.edit()
+        if (batch.nextPage == null) edit.putBoolean("late_media_bootstrapped", true).remove("late_media_list_page")
+        else edit.putString("late_media_list_page", batch.nextPage)
+        check(edit.commit())
+    }
+
+    private suspend fun publishLateMedia() {
+        val pending = latePublisher.pendingEntry()
+        if (pending != null) latePublisher.publish(pending)
+        val limit = if (pending == null) 4 else 3
+        val rows = repository.lateMediaPage(accountId, state.getString("late_media_send", "").orEmpty(), limit)
+        for (row in rows) {
+            active()
+            latePublisher.publish(row)
+            // Completed/missing/stale entries are revisited on a later sweep.
+            // A transfer failure leaves the stage and this cursor unchanged.
+            check(state.edit().putString("late_media_send", row.id).commit())
+        }
+        if (rows.size < limit) check(state.edit().putString("late_media_send", "").commit())
     }
 
     private suspend fun document(id: String, name: String, prefix: String): JSONObject {
