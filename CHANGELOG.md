@@ -107,3 +107,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-share-capture-003] [main] **Correções:** Mantém o tempo restante da confirmação quando outra captura, janela ou mudança de configuração interrompe a exibição; conta somente a atividade retomada e ignora encerramentos de observadores antigos. Testes de orçamento e isolamento preparados; validação JVM pendente.
 
 - [folio-share-capture-004] [main] **Melhorias:** Torna toda a cápsula de confirmação um alvo de toque acessível para abrir o artigo salvo, inclusive suas margens internas, sem aumentar sua altura nem introduzir botões adicionais. Preserva processamento sem ação de abertura e erro com retry; teste de toque nas margens e papel Button preparado.
+
+- [folio-share-capture-005] [main] **Correções:** Libera a referência de retry ao conteúdo bruto após salvamento bem-sucedido e exige erro recuperável para repetir a operação. Acrescenta testes controlados de processamento até o retorno do repositório, falha, retry sem duplicação, capturas simultâneas, cancelamento e entradas inválidas. Validação R4 pendente; R2/R3 com 59 testes aprovados cada.

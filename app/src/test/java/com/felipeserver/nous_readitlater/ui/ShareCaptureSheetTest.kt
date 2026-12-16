@@ -1,6 +1,7 @@
 package com.felipeserver.nous_readitlater.ui
 
 import android.app.Application
+import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,9 +22,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -80,6 +84,106 @@ class ShareCaptureSheetTest {
         assertTrue(!first.tryFinish())
         assertTrue(second.tryFinish())
         assertTrue(!second.tryFinish())
+    }
+
+    private class ControlledCapture {
+        val inputs = mutableListOf<String>()
+        val pending = mutableListOf<CompletableDeferred<String>>()
+
+        suspend fun save(text: String): String {
+            inputs += text
+            val result = CompletableDeferred<String>()
+            pending += result
+            return result.await()
+        }
+    }
+
+    private fun drainMain() = shadowOf(Looper.getMainLooper()).idle()
+
+    @Test fun successWaitsForRepositoryAndRepeatedStartCannotDuplicateCapture() {
+        val capture = ControlledCapture()
+        val model = ShareCaptureViewModel(capture::save)
+        val raw = "https://example.com/article"
+        model.start(raw, "Editorial")
+        model.start("https://example.com/other", null)
+        model.retry()
+        drainMain()
+        assertEquals(listOf(raw), capture.inputs)
+        assertTrue(model.state.value is ShareCaptureState.Saving)
+        assertEquals("example.com", model.state.value.presentation.source)
+        capture.pending.single().complete("committed-id")
+        drainMain()
+        val saved = model.state.value as ShareCaptureState.Saved
+        assertEquals("committed-id", saved.articleId)
+        assertEquals("Editorial", saved.presentation.title)
+        model.retry()
+        model.start(raw, null)
+        drainMain()
+        assertEquals(1, capture.inputs.size)
+    }
+
+    @Test fun repositoryFailureRemainsRetryableAndRetryCannotRunTwice() {
+        val capture = ControlledCapture()
+        val model = ShareCaptureViewModel(capture::save)
+        val raw = "https://example.com/retry"
+        model.start(raw, null)
+        drainMain()
+        capture.pending.single().completeExceptionally(IllegalStateException("network"))
+        drainMain()
+        val failed = model.state.value as ShareCaptureState.Failed
+        assertTrue(failed.canRetry)
+        model.retry()
+        model.retry()
+        drainMain()
+        assertEquals(listOf(raw, raw), capture.inputs)
+        assertTrue(model.state.value is ShareCaptureState.Saving)
+        capture.pending.last().complete("retry-id")
+        drainMain()
+        assertEquals("retry-id", (model.state.value as ShareCaptureState.Saved).articleId)
+    }
+
+    @Test fun simultaneousViewModelsDoNotShareResultsOrRetryPayload() {
+        val capture = ControlledCapture()
+        val first = ShareCaptureViewModel(capture::save)
+        val second = ShareCaptureViewModel(capture::save)
+        first.start("First text", null)
+        second.start("Second text", null)
+        drainMain()
+        assertEquals(listOf("First text", "Second text"), capture.inputs)
+        capture.pending[1].complete("second")
+        drainMain()
+        assertTrue(first.state.value is ShareCaptureState.Saving)
+        assertEquals("second", (second.state.value as ShareCaptureState.Saved).articleId)
+        capture.pending[0].complete("first")
+        drainMain()
+        assertEquals("first", (first.state.value as ShareCaptureState.Saved).articleId)
+        assertEquals("second", (second.state.value as ShareCaptureState.Saved).articleId)
+    }
+
+    @Test fun invalidOrOversizedInputNeverInvokesRepository() {
+        val capture = ControlledCapture()
+        for (raw in listOf(null, "   ", "x".repeat(1_000_001))) {
+            val model = ShareCaptureViewModel(capture::save)
+            model.start(raw, null)
+            drainMain()
+            assertTrue(!(model.state.value as ShareCaptureState.Failed).canRetry)
+            model.retry()
+            drainMain()
+        }
+        assertTrue(capture.inputs.isEmpty())
+    }
+
+    @Test fun cancelledRepositoryOperationDoesNotReportFalseSuccessOrRetryableError() {
+        val capture = ControlledCapture()
+        val model = ShareCaptureViewModel(capture::save)
+        model.start("Cancelled text", null)
+        drainMain()
+        capture.pending.single().completeExceptionally(CancellationException("cancelled"))
+        drainMain()
+        assertTrue(model.state.value is ShareCaptureState.Saving)
+        model.retry()
+        drainMain()
+        assertEquals(1, capture.inputs.size)
     }
 
     private fun exercise(dark: Boolean, suffix: String) {

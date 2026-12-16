@@ -51,7 +51,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
-import com.felipeserver.nous_readitlater.data.ArticleRepository
 import com.felipeserver.nous_readitlater.data.SharedInputParser
 import com.nous.designsystem.ui.glass.*
 import com.nous.designsystem.ui.theme.FrauncesDisplay
@@ -123,7 +122,9 @@ internal class ShareCaptureCompletion {
     }
 }
 
-private class ShareCaptureViewModel(private val repository: ArticleRepository) : ViewModel() {
+internal class ShareCaptureViewModel(
+    private val captureContent: suspend (String) -> String,
+) : ViewModel() {
     val completion = ShareCaptureCompletion()
     private val _state = MutableStateFlow<ShareCaptureState>(ShareCaptureState.Saving(CapturePresentation()))
     val state = _state.asStateFlow()
@@ -151,14 +152,14 @@ private class ShareCaptureViewModel(private val repository: ArticleRepository) :
     }
 
     fun retry() {
-        if (_state.value is ShareCaptureState.Failed) sharedText?.let(::save)
+        if ((_state.value as? ShareCaptureState.Failed)?.canRetry == true) sharedText?.let(::save)
     }
 
     private fun save(text: String) {
         _state.value = ShareCaptureState.Saving(initialPresentation)
         viewModelScope.launch {
             val id = try {
-                repository.captureSharedContent(text)
+                captureContent(text)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -167,6 +168,8 @@ private class ShareCaptureViewModel(private val repository: ArticleRepository) :
             }
             // The repository returned the committed (or already captured) ID.
             // The compact confirmation does not require a second metadata query.
+            // The retry payload is no longer needed after a successful commit.
+            sharedText = null
             _state.value = ShareCaptureState.Saved(id, initialPresentation)
         }
     }
@@ -180,7 +183,7 @@ class ShareOverlayActivity : ComponentActivity() {
         captureModel = ViewModelProvider(this, object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                ShareCaptureViewModel((application as ReaderApplication).articleRepository) as T
+                ShareCaptureViewModel((application as ReaderApplication).articleRepository::captureSharedContent) as T
         })[ShareCaptureViewModel::class.java]
         captureModel.start(readSharedText(intent), intent.getStringExtra(Intent.EXTRA_SUBJECT))
         setContent {
