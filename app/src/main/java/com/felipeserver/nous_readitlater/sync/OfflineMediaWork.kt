@@ -105,6 +105,10 @@ internal class OfflineMediaScheduler(context: Context) {
     }
 }
 
+/** The DB -> filesystem lock order is shared with guarded capture writes. */
+internal suspend fun cleanupOfflineMedia(db: ArticleDatabase, store: SyncMediaStore): Int =
+    db.withTransaction { store.cleanupOrphans(db.articleDao().mediaArticleIds()) }
+
 internal const val OFFLINE_MEDIA_MAX_ROUNDS = 3
 
 internal class OfflineMediaProcessor(
@@ -124,13 +128,28 @@ internal class OfflineMediaProcessor(
             return false
         }
         val article = db.articleDao().getArticle(id) ?: return false
-        val report = capture.prepare(id, article.primaryMarkdown, round)
-        val complete = report.eligible == report.present
-        val retry = !complete && round + 1 < OFFLINE_MEDIA_MAX_ROUNDS
-        // Counts cover eligible inline images only. The article text was committed
-        // independently; a partial media result never rolls it back.
-        val status = if (complete) "eligible_done" else if (retry) "pending" else "partial"
-        return dao.finish(id, status, report.eligible, report.present) == 1 && retry
+        val report = capture.prepare(id, article.primaryMarkdown, round) { articleId, image ->
+            db.withTransaction {
+                if (db.articleDao().getArticle(articleId)?.primaryMarkdown != article.primaryMarkdown ||
+                    dao.get(articleId)?.status != "pending") false
+                else capture.persistImage(articleId, image)
+            }
+        }
+        return db.withTransaction {
+            val current = db.articleDao().getArticle(id) ?: return@withTransaction false
+            if (dao.get(id)?.status != "pending") return@withTransaction false
+            // Reprocessing can replace the markdown during I/O. Never certify
+            // the old reference counts against new content.
+            if (current.primaryMarkdown != article.primaryMarkdown) {
+                val retry = round + 1 < OFFLINE_MEDIA_MAX_ROUNDS
+                dao.finish(id, if (retry) "pending" else "partial", 0, 0)
+                return@withTransaction retry
+            }
+            val complete = report.eligible == report.present
+            val retry = !complete && round + 1 < OFFLINE_MEDIA_MAX_ROUNDS
+            val status = if (complete) "eligible_done" else if (retry) "pending" else "partial"
+            dao.finish(id, status, report.eligible, report.present) == 1 && retry
+        }
     }
 }
 

@@ -67,6 +67,42 @@ class SyncMediaStore(context: Context) {
         }
     }
 
+    /**
+     * Caller holds a Room transaction containing the current article IDs.
+     * Never remove a live article's media, recent writes, unknown layouts,
+     * symlinks, or anything outside the dedicated hashed sync-media directory.
+     * Late Drive writes may create new orphans; future passes revisit them.
+     */
+    internal suspend fun cleanupOrphans(
+        liveArticleIds: List<String>,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): Int = withContext(Dispatchers.IO) {
+        val live = liveArticleIds.mapTo(hashSetOf(), ::sha256)
+        val cutoff = nowMillis - ORPHAN_GRACE_MILLIS
+        synchronized(writeGate) {
+            if (Files.isSymbolicLink(root.toPath()) || !root.isDirectory) return@synchronized 0
+            var removed = 0
+            val directories = root.listFiles().orEmpty().asSequence()
+                .filter { it.name !in live && HASH_NAME.matches(it.name) }
+                .filter { !Files.isSymbolicLink(it.toPath()) && it.isDirectory }
+                .filter { it.lastModified() in 1..cutoff }
+                .sortedBy { it.lastModified() }
+            var attempted = 0
+            for (directory in directories) {
+                if (attempted >= MAX_ORPHAN_DIRECTORIES) break
+                val children = directory.listFiles() ?: continue
+                if (children.any { child ->
+                        Files.isSymbolicLink(child.toPath()) || !child.isFile ||
+                            !MEDIA_FILE_NAME.matches(child.name) || child.lastModified() !in 1..cutoff
+                    }) continue
+                attempted++
+                // No recursion. Only store-generated filenames may be removed.
+                if (children.all { it.delete() } && directory.delete()) removed++
+            }
+            removed
+        }
+    }
+
     private fun writeImage(articleId: String, originalRef: String, mimeType: String, bytes: ByteArray) {
         require(articleId.isNotBlank() && originalRef.isNotBlank())
         require(mimeType.startsWith("image/", ignoreCase = true))
@@ -198,6 +234,10 @@ class SyncMediaStore(context: Context) {
 
     companion object {
         private val writeGate = Any()
+        internal const val ORPHAN_GRACE_MILLIS = 24L * 60 * 60 * 1000
+        private const val MAX_ORPHAN_DIRECTORIES = 32
+        private val HASH_NAME = Regex("[0-9a-f]{64}")
+        private val MEDIA_FILE_NAME = Regex("[0-9a-f]{64}(\\.mime|-[0-9]+\\.tmp)?")
         private const val MAX_CAPTURE_STORAGE = 256L * 1024 * 1024
         const val COVER_REF = "nous:cover"
         private const val MAX_MEDIA_BYTES = 20 * 1024 * 1024

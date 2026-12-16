@@ -173,7 +173,13 @@ internal class OfflineImageCapture(
     private val store: SyncMediaStore,
     private val fetch: suspend (String, Int) -> SyncLocalImage? = OfflineImageFetcher()::fetch,
 ) {
-    suspend fun prepare(articleId: String, markdown: String, round: Int = 0): OfflineImageReport = withContext(Dispatchers.IO) {
+    internal suspend fun persistImage(articleId: String, image: SyncLocalImage): Boolean =
+        store.saveCaptured(articleId, image)
+
+    suspend fun prepare(
+        articleId: String, markdown: String, round: Int = 0,
+        persist: suspend (String, SyncLocalImage) -> Boolean = store::saveCaptured,
+    ): OfflineImageReport = withContext(Dispatchers.IO) {
         require(round >= 0)
         val refs = OfflineImagePolicy.references(markdown)
         var present = 0
@@ -197,7 +203,7 @@ internal class OfflineImageCapture(
                 val image = fetch(reference, limit) ?: continue
                 if (image.originalRef != reference || image.bytes.size !in 1..limit ||
                     OfflineImagePolicy.rasterMime(image.bytes) != image.mimeType) continue
-                if (store.saveCaptured(articleId, image)) downloaded++
+                if (persist(articleId, image)) downloaded++
                 if (store.resolveFile(articleId, reference) != null) present++
             } catch (cancelled: CancellationException) {
                 throw cancelled

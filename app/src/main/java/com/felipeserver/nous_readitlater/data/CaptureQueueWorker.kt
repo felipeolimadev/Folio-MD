@@ -145,6 +145,10 @@ class CaptureQueueRepairWorker(context: Context, params: WorkerParameters) : Cor
             CaptureQueueScheduler(applicationContext).repairPending()
             CaptureFailureAlerts.refresh(applicationContext)
             OfflineMediaScheduler(applicationContext).recover()
+            com.felipeserver.nous_readitlater.sync.cleanupOfflineMedia(
+                ArticleDatabase.get(applicationContext),
+                com.felipeserver.nous_readitlater.sync.SyncMediaStore(applicationContext),
+            )
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled

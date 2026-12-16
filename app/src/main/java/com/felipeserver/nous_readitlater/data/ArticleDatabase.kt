@@ -108,6 +108,9 @@ interface ArticleDao {
     @Query("SELECT * FROM articles WHERE id = :articleId LIMIT 1")
     fun observeArticle(articleId: String): Flow<ArticleEntity?>
 
+    @Query("SELECT id FROM articles")
+    suspend fun mediaArticleIds(): List<String>
+
     @Query("SELECT * FROM articles WHERE id = :articleId LIMIT 1")
     suspend fun getArticle(articleId: String): ArticleEntity?
 
