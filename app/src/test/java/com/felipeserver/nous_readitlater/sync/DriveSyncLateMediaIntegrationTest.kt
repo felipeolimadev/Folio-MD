@@ -154,8 +154,21 @@ class DriveSyncLateMediaIntegrationTest {
             repoA.beginSync(account)
             repoB.beginSync(account)
             engineA().sync()
+            // The initial restore must commit text and retain its media journal
+            // even when the original pack is unavailable.
+            drive.failPackReads = true
+            engineB().sync()
+            assertEquals(markdown, b.articleDao().getArticle(id)?.primaryMarkdown)
+            assertNull(mediaB.resolveFile(id, ref))
+            assertTrue(File(dirB, "drive/media").listFiles().orEmpty().any { it.extension == "gz" })
+            val initialRetryKey = prefs("drive-b").all.keys.single { it.startsWith("legacy_media_retry:") }
+            drive.failPackReads = false
+            engineB().sync()
+            assertNull(mediaB.resolveFile(id, ref))
+            assertTrue(prefs("drive-b").edit().putLong(initialRetryKey, 1L).commit())
             engineB().sync()
             assertArrayEquals(image, mediaB.resolveFile(id, ref)?.readBytes())
+            assertTrue(File(dirB, "drive/media").listFiles().orEmpty().none { it.extension == "gz" })
             val originalBody = b.syncDao().states(account, id).single { it.field == "primaryMarkdown" }
             val objectCount = drive.objects.size
             assertTrue(drive.objects.values.none { it.first.startsWith(DriveLateMedia.PREFIX) })

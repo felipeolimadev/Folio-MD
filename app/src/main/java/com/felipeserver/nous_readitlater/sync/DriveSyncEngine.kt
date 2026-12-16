@@ -425,32 +425,96 @@ internal class DriveSyncEngine(
     }
 
     private suspend fun restoreMedia() {
-        // Prioritize text: all Room transactions and the cursor have completed before media I/O.
-        for (file in mediaQueue.listFiles().orEmpty().filter { it.extension == "gz" }) {
+        // The text and change cursor are already committed. Progress through
+        // each legacy pack independently; never let one missing pack starve
+        // the incremental receiver or another article's initial restore.
+        val after = state.getString("initial_media_cursor", "").orEmpty()
+        val files = mediaQueue.listFiles().orEmpty().filter {
+            it.isFile && it.name.endsWith(".gz") && it.name > after
+        }.sortedBy { it.name }.take(4)
+        var deferred = 0
+        for (file in files) {
             active()
-            val entry = DriveV2Codec.decode(file.readBytes())
-            val article = entry.getString("articleId")
-            val revision = entry.getLong("revision")
-            val operation = entry.getString("operationId")
-            if (repository.isCurrentSyncContent(accountId, article, revision, operation)) {
-                for (pack in DriveV2Codec.objects(entry.getJSONArray("packs"))) {
-                    val bytes = get(pack.getString("id"))
+            val entry = try {
+                DriveV2Codec.decode(file.inputStream().use { DriveV2Codec.readBounded(it, DriveV2Codec.LIMIT) })
+            } catch (_: Exception) {
+                // Retain an unreadable journal for diagnosis; advance the sweep.
+                deferred++
+                continue
+            }
+            try {
+                val article = entry.getString("articleId")
+                val revision = entry.getLong("revision")
+                val operation = entry.getString("operationId")
+                if (!repository.isCurrentSyncContent(accountId, article, revision, operation)) {
+                    check(file.delete())
+                    continue
+                }
+                val packs = entry.getJSONArray("packs")
+                val next = entry.optInt("nextPack", 0)
+                require(next in 0..packs.length())
+                if (next == packs.length()) {
+                    check(file.delete())
+                    continue
+                }
+                val pack = packs.getJSONObject(next)
+                val packId = pack.getString("id")
+                val retryKey = "legacy_media_retry:" + DriveV2Codec.hash(
+                    (operation + ":" + packId).encodeToByteArray())
+                val now = System.currentTimeMillis()
+                if (state.getLong(retryKey, 0L) in (now + 1)..(now + INITIAL_MEDIA_RETRY)) {
+                    deferred++
+                    continue
+                }
+                try {
+                    val bytes = get(packId)
                     require(DriveV2Codec.hash(bytes) == pack.getString("hash"))
                     val images = DriveV2Codec.unpack(bytes)
-                    if (!repository.isCurrentSyncContent(accountId, article, revision, operation)) break
-                    for (ref in DriveV2Codec.objects(pack.getJSONArray("images"))) {
-                        active()
-                        if (!repository.restoreCurrentSyncImage(accountId, article, revision, operation,
-                                ref.getString("ref"), ref.getString("mime"),
-                                requireNotNull(images[ref.getString("hash")]))) break
+                    if (repository.isCurrentSyncContent(accountId, article, revision, operation)) {
+                        for (ref in DriveV2Codec.objects(pack.getJSONArray("images"))) {
+                            active()
+                            if (!repository.restoreCurrentSyncImage(accountId, article, revision, operation,
+                                    ref.getString("ref"), ref.getString("mime"),
+                                    requireNotNull(images[ref.getString("hash")]))) break
+                        }
                     }
+                    active()
+                    // Advance only after the entire pack has been processed.
+                    // A crash before this write safely replays the same pack.
+                    entry.put("nextPack", next + 1)
+                    DriveV2Codec.atomicWrite(file, DriveV2Codec.encode(entry))
+                    check(state.edit().remove(retryKey).commit())
+                    if (next + 1 == packs.length()) check(file.delete())
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (auth: DriveAuthorizationException) {
+                    throw auth
+                } catch (remote: DriveApiException) {
+                    if (remote.statusCode == 401) throw remote
+                    check(state.edit().putLong(retryKey, System.currentTimeMillis() + INITIAL_MEDIA_RETRY).commit())
+                    deferred++
+                } catch (_: Exception) {
+                    check(state.edit().putLong(retryKey, System.currentTimeMillis() + INITIAL_MEDIA_RETRY).commit())
+                    deferred++
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (auth: DriveAuthorizationException) {
+                throw auth
+            } catch (remote: DriveApiException) {
+                throw remote
+            } catch (_: Exception) {
+                deferred++
             }
-            check(file.delete())
         }
+        active()
+        check(state.edit().putString("initial_media_cursor",
+            if (files.size < 4) "" else files.last().name).commit())
+        Log.i("FolioSyncV2", "initialMediaDeferred=" + deferred)
     }
 
     companion object {
+        private const val INITIAL_MEDIA_RETRY = 24L * 60 * 60 * 1000
         const val KEY_SUCCESS = "last_success"
         private const val SEGMENT = "folio-v2-segment-"
         private const val PACK = "folio-v2-pack-"

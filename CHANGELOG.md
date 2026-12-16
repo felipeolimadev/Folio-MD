@@ -182,3 +182,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-offline-media-014] [main] **Correções:** Espaça tentativas de recuperar objetos de mídia ausentes no Drive, sem interromper a sincronização de texto. Compacta recibos obsoletos mantendo a deduplicação; conserva recuperação e diagnóstico de erros de autorização. Validação pendente.
 
 - [folio-offline-media-015] [main] **Correções:** Recupera imagens offline elegíveis de pacotes históricos do Sync V2 a partir dos documentos locais, preservando a revisão do artigo e imagens válidas. Limita a auditoria e adia novas tentativas de reparação quando o pacote não estiver disponível. Validação pendente.
+
+- [folio-offline-media-016] [main] **Correções:** Preserva a fila de restauração inicial dos pacotes históricos do Drive quando houver falhas, com progresso persistente por pacote e tentativas espaçadas. Evita interromper a sincronização de artigos e das demais mídias. Validação pendente.
