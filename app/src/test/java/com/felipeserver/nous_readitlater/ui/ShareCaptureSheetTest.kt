@@ -343,13 +343,24 @@ class ShareCaptureSheetTest {
         assertEquals(FolioCaptureEffectStyle.Reference, FolioCaptureEffectStyle.parse(null))
         assertEquals(FolioCaptureEffectStyle.Reference, FolioCaptureEffectStyle.parse("unknown"))
         assertEquals(FolioCaptureEffectStyle.Elegant, FolioCaptureEffectStyle.parse("Elegant"))
-        assertEquals(4800, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, true, false))
+        assertEquals(4180, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, true, false))
         assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, false, false))
         assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, true, true))
-        assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false))
-        assertEquals(4070, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false, 3f))
+        assertEquals(1150, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false))
+        assertEquals(3450, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false, 3f))
         assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, true, 3f))
         assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, false, false, 3f))
+    }
+
+    @Test fun animatedConfirmationHasNoExtraDwellButHonorsAccessibleTimeout() {
+        val base = captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false)
+        val completion = ShareCaptureCompletion()
+        val window = completion.beginVisible(1000L, base, minimumMillis = base)
+        assertEquals(1150L, window.remainingMillis)
+        completion.endVisible(window, 1450L)
+        assertEquals(700L, completion.beginVisible(9000L, base, minimumMillis = base).remainingMillis)
+        val accessible = ShareCaptureCompletion()
+        assertEquals(8000L, accessible.beginVisible(1000L, 8000, minimumMillis = base).remainingMillis)
     }
 
     @Test fun restoredSuccessKeepsSuccessContentAndActionWithoutReplayingWave() {

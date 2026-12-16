@@ -104,9 +104,10 @@ internal fun captureConfirmationMillis(
         FolioCaptureEffectStyle.Reference -> NousWaveStyle.ReferenceCenter
         FolioCaptureEffectStyle.Elegant -> NousWaveStyle.Elegant
     }
-    // Budget starts after morph and includes a small settled confirmation margin.
-    return (wave.durationMillis * durationScale.coerceIn(.3f, 3f) + 620).toInt()
-        .coerceAtLeast(CAPTURE_CONFIRMATION_MILLIS)
+    // The optical sequence finishes the confirmation; no extra dwell.
+    // The shared .51 component launches its wave only after morph settles.
+    return (wave.durationMillis * durationScale.coerceIn(.3f, 3f)).toInt()
+        .coerceAtLeast(1)
 }
 
 internal data class CapturePresentation(
@@ -150,9 +151,9 @@ internal class ShareCaptureCompletion(waveAlreadyClaimed: Boolean = false) {
     fun hasClaimedWave(): Boolean = waveClaimed
 
     @Synchronized
-    fun beginVisible(now: Long, recommendedMillis: Int): VisibilityWindow {
+    fun beginVisible(now: Long, recommendedMillis: Int, minimumMillis: Int = CAPTURE_CONFIRMATION_MILLIS): VisibilityWindow {
         settleVisibleTime(now)
-        val budget = remaining ?: recommendedMillis.coerceAtLeast(CAPTURE_CONFIRMATION_MILLIS).toLong()
+        val budget = remaining ?: recommendedMillis.coerceAtLeast(minimumMillis).toLong()
         remaining = budget
         visibleSince = now
         return VisibilityWindow(++generation, budget)
@@ -415,13 +416,17 @@ class ShareOverlayActivity : ComponentActivity() {
                     if (confirmation && morphSettled) {
                         val accessibility = getSystemService(AccessibilityManager::class.java)
                         val baseTimeout = captureConfirmationMillis(effectStyle, saved,
-                            reduceMotion || reduceTransparency, MotionSettings.duration)
+                            reduceMotion || reduceTransparency || (saved && !playWave), MotionSettings.duration)
                         val timeout = accessibility?.getRecommendedTimeoutMillis(
                             baseTimeout,
                             AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS,
                         ) ?: baseTimeout
                         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                            val window = captureModel.completion.beginVisible(SystemClock.elapsedRealtime(), timeout)
+                            // Align the first visible budget with the frame that starts
+                            // the shared wave. No fixed post-animation delay.
+                            if (saved && playWave && !reduceMotion && !reduceTransparency) withFrameNanos { }
+                            val window = captureModel.completion.beginVisible(
+                                SystemClock.elapsedRealtime(), timeout, minimumMillis = baseTimeout)
                             try {
                                 delay(window.remainingMillis)
                                 if (!isFinishing && !isDestroyed &&
