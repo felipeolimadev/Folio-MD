@@ -291,14 +291,20 @@ abstract class ArticleDatabase : RoomDatabase() {
                 "createdAt", "updatedAt", "attempts", "token", "articleId", "error")
             check(columns == legacy) { "Unsupported capture_queue v6 layout; migration aborted without data loss." }
 
-            db.execSQL("ALTER TABLE capture_queue RENAME TO capture_queue_legacy_v6")
-            db.execSQL("CREATE TABLE capture_queue (id TEXT NOT NULL PRIMARY KEY, payload TEXT, status TEXT NOT NULL, createdAt INTEGER NOT NULL, attempts INTEGER NOT NULL, lease TEXT, articleId TEXT)")
+            fun count(sql: String): Long = db.query(sql).use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getLong(0)
+            }
+            val originalCount = count("SELECT COUNT(*) FROM capture_queue")
+            // Copy before renaming/dropping the source. Abort the entire Room
+            // migration if a single row is lost or an active payload disappears.
+            db.execSQL("CREATE TABLE capture_queue_v7 (id TEXT NOT NULL PRIMARY KEY, payload TEXT, status TEXT NOT NULL, createdAt INTEGER NOT NULL, attempts INTEGER NOT NULL, lease TEXT, articleId TEXT)")
             // Keep the original payload, ID, time, attempt count and article
             // reference. Active operations lost their old lease on upgrade:
             // restart them from pending, never pretend they were saved.
             // Terminal states remain terminal; unknown states require review.
             db.execSQL("""
-                INSERT INTO capture_queue (id, payload, status, createdAt, attempts, lease, articleId)
+                INSERT INTO capture_queue_v7 (id, payload, status, createdAt, attempts, lease, articleId)
                 SELECT id,
                     CASE WHEN state IN ('saved','cancelled') THEN NULL ELSE rawText END,
                     CASE
@@ -308,9 +314,16 @@ abstract class ArticleDatabase : RoomDatabase() {
                         ELSE 'failed'
                     END,
                     createdAt, attempts, NULL, articleId
-                FROM capture_queue_legacy_v6
+                FROM capture_queue
             """.trimIndent())
-            db.execSQL("DROP TABLE capture_queue_legacy_v6")
+            check(count("SELECT COUNT(*) FROM capture_queue_v7") == originalCount) {
+                "Capture migration row count mismatch"
+            }
+            check(count("SELECT COUNT(*) FROM capture_queue AS old LEFT JOIN capture_queue_v7 AS new ON old.id = new.id WHERE new.id IS NULL OR (old.state NOT IN ('saved','cancelled') AND old.rawText IS NOT new.payload)") == 0L) {
+                "Capture migration payload mismatch"
+            }
+            db.execSQL("DROP TABLE capture_queue")
+            db.execSQL("ALTER TABLE capture_queue_v7 RENAME TO capture_queue")
             db.execSQL("CREATE INDEX index_capture_queue_status_createdAt ON capture_queue(status, createdAt)")
         }
 

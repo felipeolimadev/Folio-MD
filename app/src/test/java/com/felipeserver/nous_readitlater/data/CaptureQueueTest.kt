@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.SQLiteMode
 import java.io.IOException
 import java.util.UUID
 
@@ -160,6 +161,7 @@ class CaptureQueueTest {
         }
     }
 
+    @SQLiteMode(SQLiteMode.Mode.NATIVE)
     @Test fun migrationFromHistoricalRoadmapV6PreservesLibraryAndRecoversQueue() = runBlocking(Dispatchers.IO) {
         val name = "roadmap-v6-${UUID.randomUUID()}.db"
         var db = Room.databaseBuilder(context, ArticleDatabase::class.java, name).build()
@@ -185,6 +187,10 @@ class CaptureQueueTest {
                         index.toLong(), 100L + index, index, "old-lease",
                         if (state == "saved") articleId else null, if (state == "failed") "offline" else null,
                     ))
+                }
+                sqlite.rawQuery("SELECT COUNT(*) FROM capture_queue WHERE state IN ('queued','processing','downloading','extracting','saving') AND rawText IS NOT NULL", null).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("Historical fixture must contain active rows before migration", 5, cursor.getInt(0))
                 }
                 sqlite.version = 6
             }

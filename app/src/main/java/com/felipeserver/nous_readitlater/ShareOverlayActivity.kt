@@ -434,6 +434,16 @@ private fun ShareOverlaySurface(
 ) {
     val reduceMotion = LocalReduceMotion.current || LocalNousMorphMotion.current == NousMorphMotion.Reduced
     val capsule = state is ShareCaptureState.Saved || state is ShareCaptureState.Queued
+    // A single shape owns all painting and hit testing during the size change.
+    // The wave must sample the settled confirmation, not the disappearing card.
+    var settledWave by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(state is ShareCaptureState.Saved, waveEventId, reduceMotion) {
+        settledWave = null
+        if (state is ShareCaptureState.Saved && waveEventId != null && !reduceMotion) {
+            delay(340)
+            settledWave = waveEventId
+        }
+    }
     var entered by remember { mutableStateOf(reduceMotion) }
     LaunchedEffect(Unit) { entered = true }
     val entrance by animateFloatAsState(if (entered) 1f else 0f,
@@ -448,25 +458,28 @@ private fun ShareOverlaySurface(
         val targetWidth = if (capsule) minOf(maxWidth, 292.dp) else minOf(maxWidth, 420.dp)
         val width by animateDpAsState(targetWidth, animationSpec = if (reduceMotion) snap() else tween(300),
             label = "capture-width")
-        FolioGlassSurface(
+        Box(
             modifier = Modifier.width(width).graphicsLayer {
                 alpha = entrance
                 translationY = (1f - entrance) * 24.dp.toPx()
                 scaleX = .96f + .04f * entrance
                 scaleY = scaleX
             }.shadow(16.dp, shape, clip = false)
+                .clip(shape)
                 .border(1.dp, FolioPalette.Border, shape)
-                .animateContentSize(animationSpec = if (reduceMotion) snap() else tween(300))
                 // Shared optical primitives, not copies of the renderer. The retained
                 // Folio owner still controls dismissal (including queued confirmations).
                 .nousDistortionWave(
-                    eventId = if (state is ShareCaptureState.Saved) waveEventId else null,
+                    eventId = if (state is ShareCaptureState.Saved) settledWave else null,
                     origin = Offset(.22f, .5f), shape = shape,
                     color = FolioPalette.Olive,
                 )
                 .nousActivityBeam(
                     active = state is ShareCaptureState.Saving, shape = shape,
-                    color = FolioPalette.Olive, style = NousBeamStyle(exitMillis = 0),
+                    color = FolioPalette.Olive,
+                    headColor = Color.White,
+                    style = NousBeamStyle(thickness = 2.dp, glow = 7.dp, glowIntensity = .45f,
+                        intensity = 1f, lapMillis = 1800, exitMillis = 0),
                 )
                 .testTag("share-capture-card")
                 .then(if (state is ShareCaptureState.Saved) {
@@ -476,8 +489,13 @@ private fun ShareOverlaySurface(
                             onOpen(state.articleId)
                         }
                         .semantics { liveRegion = LiveRegionMode.Polite }
-                } else Modifier),
-            shape = shape, optical = false,
+                } else Modifier)
+                .background(FolioPalette.Surface)
+                .animateContentSize(
+                    animationSpec = if (reduceMotion) snap() else tween(300),
+                    alignment = Alignment.BottomCenter,
+                ),
+            contentAlignment = Alignment.BottomCenter,
         ) {
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(rememberScrollState())
                 .padding(if (capsule) 14.dp else 20.dp),
@@ -536,7 +554,7 @@ private fun ShareOverlaySurface(
                         }
                     }
                     when (state) {
-                        is ShareCaptureState.Saving -> Text("Aguarde a confirmação do salvamento.", style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
+                        is ShareCaptureState.Saving -> Unit // Real stage label already communicates progress.
                         is ShareCaptureState.Saved, is ShareCaptureState.Queued -> Unit // Confirmations are compact.
                         is ShareCaptureState.Failed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically) {
