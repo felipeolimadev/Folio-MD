@@ -1311,11 +1311,9 @@ private fun ReaderApp(
             )
         }
         if (showManualLinkSheet && captureFeedback == null) {
-            ManualLinkSheet(onDismiss = { showManualLinkSheet = false }, onAccepted = { outcome ->
+            ManualLinkSheet(onDismiss = { showManualLinkSheet = false }, onAccepted = { message ->
                 showManualLinkSheet = false
-                manualCaptureConfirmation(outcome)?.let { message ->
-                    scope.launch { snackbarHostState.showSnackbar(message) }
-                }
+                scope.launch { snackbarHostState.showSnackbar(message) }
             })
         }
         showMessage?.takeIf { captureFeedback == null }?.let { message ->

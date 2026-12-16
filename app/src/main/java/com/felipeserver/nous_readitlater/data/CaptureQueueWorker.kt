@@ -67,6 +67,15 @@ internal class CaptureQueueScheduler(context: Context) {
         return accepted
     }
 
+    suspend fun enqueueBatch(raw: String, batchId: String): Int {
+        ensureRepair()
+        // All rows commit before the first dispatch; recovery covers any
+        // interrupted dispatch. Existing terminal rows are never reopened.
+        val ids = CaptureQueue(dao).enqueueBatch(raw, batchId)
+        ids.forEach { dispatchBestEffort(it) }
+        return ids.size
+    }
+
     suspend fun retry(id: String) {
         ensureRepair()
         if (dao.retry(id) == 1) {

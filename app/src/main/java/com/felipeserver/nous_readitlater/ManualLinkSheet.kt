@@ -51,6 +51,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.felipeserver.nous_readitlater.data.SharedInputParser
+import com.felipeserver.nous_readitlater.data.CaptureBatch
+import com.felipeserver.nous_readitlater.data.CaptureQueueScheduler
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -58,7 +60,7 @@ import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ManualLinkSheet(onDismiss: () -> Unit, onAccepted: (CaptureOutcome) -> Unit) {
+internal fun ManualLinkSheet(onDismiss: () -> Unit, onAccepted: (String) -> Unit) {
     val app = LocalContext.current.applicationContext
     var input by rememberSaveable { mutableStateOf("") }
     var operationId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
@@ -68,8 +70,9 @@ internal fun ManualLinkSheet(onDismiss: () -> Unit, onAccepted: (CaptureOutcome)
     val clipboard = LocalClipboardManager.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    val validationError = validateManualLink(input.trim())
+    val validationError = validateManualEntry(input)
     fun changeInput(value: String) {
+        if (saving) return
         if (value.trim() != input.trim()) {
             operationId = UUID.randomUUID().toString()
             submitted = false
@@ -86,7 +89,7 @@ internal fun ManualLinkSheet(onDismiss: () -> Unit, onAccepted: (CaptureOutcome)
         onPaste = { if (!saving) clipboard.getText()?.text?.let(::changeInput) },
         onSave = {
             val link = input.trim()
-            val validationMessage = validateManualLink(link)
+            val validationMessage = validateManualEntry(link)
             if (validationMessage != null) { error = validationMessage; return@ManualLinkSheetSurface }
             if (!saving) {
                 focus.clearFocus(); saving = true; error = null
@@ -95,11 +98,16 @@ internal fun ManualLinkSheet(onDismiss: () -> Unit, onAccepted: (CaptureOutcome)
                 submitted = true
                 scope.launch {
                     try {
+                        if (isBatchEntry(link)) {
+                            val count = CaptureQueueScheduler(app).enqueueBatch(link, id)
+                            onAccepted(batchCaptureConfirmation(count))
+                            return@launch
+                        }
                         val outcome = submitManualLink(link, id, retry) { url, key, repeat ->
                             submitDurableCapture(app, url, key, repeat)
                         }
                         when (outcome) {
-                            is CaptureOutcome.Saved, CaptureOutcome.Queued -> onAccepted(outcome)
+                            is CaptureOutcome.Saved, CaptureOutcome.Queued -> manualCaptureConfirmation(outcome)?.let(onAccepted)
                             CaptureOutcome.Failed -> error = "Não foi possível concluir o salvamento. Tente novamente."
                             CaptureOutcome.Cancelled -> {
                                 error = "Salvamento cancelado. Você pode enviar o link novamente."
@@ -134,7 +142,7 @@ private fun ManualLinkSheetSurface(
 }
 
 @Composable
-private fun ManualLinkSheetContent(
+internal fun ManualLinkSheetContent(
     input: String,
     onInputChange: (String) -> Unit,
     error: String?,
@@ -144,30 +152,44 @@ private fun ManualLinkSheetContent(
 ) {
     val focus = LocalFocusManager.current
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Adicionar link", style = MaterialTheme.typography.headlineSmall, color = FolioPalette.Ink)
-        Text("URL", style = MaterialTheme.typography.labelMedium, color = FolioPalette.Secondary)
+        Text("Adicionar links", style = MaterialTheme.typography.headlineSmall, color = FolioPalette.Ink)
+        Text("Um link ou até 20 URLs, uma por linha.", style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
         GlassTextField(value = input, onValueChange = onInputChange,
-            placeholder = "https://exemplo.com/artigo", modifier = Modifier.fillMaxWidth(),
+            placeholder = "https://exemplo.com/artigo", modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp),
+            singleLine = false,
             enabled = !saving, error = error != null, accent = FolioPalette.Olive, errorColor = FolioPalette.Clay,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Default),
             keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassTextAction("Colar link", onPaste, enabled = !saving, accent = FolioPalette.Olive)
+            GlassTextAction("Colar", onPaste, enabled = !saving, accent = FolioPalette.Olive)
             FolioPrimaryAction(
                 onClick = onSave,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                enabled = validateManualLink(input.trim()) == null && !saving,
+                enabled = validateManualEntry(input) == null && !saving,
             ) {
                 if (saving) {
                     GlassLoader(size = 28.dp, color = FolioPalette.Olive, label = "Salvando")
                 } else {
-                    Text("Salvar")
+                    Text(if (isBatchEntry(input)) "Registrar lote" else "Salvar")
                 }
             }
         }
     }
 }
+
+internal fun isBatchEntry(raw: String): Boolean =
+    raw.lineSequence().count { it.isNotBlank() } > 1
+
+internal fun validateManualEntry(raw: String): String? =
+    if (isBatchEntry(raw)) {
+        try { CaptureBatch.urls(raw); null }
+        catch (failure: IllegalArgumentException) { failure.message ?: "Lote inválido." }
+    } else validateManualLink(raw.trim())
+
+internal fun batchCaptureConfirmation(count: Int): String =
+    if (count == 1) "1 link registrado. Acompanhe em Ajustes > Salvamentos."
+    else "$count links registrados. Acompanhe em Ajustes > Salvamentos."
 
 internal fun validateManualLink(value: String): String? {
     if (value.isBlank() || value.any(Char::isWhitespace)) return "Use uma URL individual, sem espaços."

@@ -35,6 +35,10 @@ interface CaptureQueueDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(entry: CaptureQueueEntry): Long
 
+    // Room executes a list insertion in one transaction.
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertBatch(entries: List<CaptureQueueEntry>): List<Long>
+
     @Query("SELECT * FROM capture_queue WHERE id = :id")
     suspend fun get(id: String): CaptureQueueEntry?
 
@@ -78,6 +82,28 @@ interface CaptureQueueDao {
     suspend fun cancel(id: String): Int
 }
 
+internal object CaptureBatch {
+    const val MAX_LINKS = 20
+    const val MAX_BYTES = 64 * 1024
+
+    fun urls(raw: String): List<String> {
+        require(raw.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "O lote excede 64 KiB." }
+        val lines = raw.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+        require(lines.size in 1..MAX_LINKS) { "Informe de 1 a 20 links, um por linha." }
+        return lines.mapIndexed { index, line ->
+            val normalized = SharedInputParser.validatedHttpUrl(line)
+            require(normalized != null && !line.any(Char::isWhitespace) &&
+                SharedInputParser.parse(line)?.url == normalized) {
+                "Link inválido na posição ${index + 1}. Use URLs HTTP(S) sem credenciais."
+            }
+            normalized
+        }.distinct()
+    }
+
+    fun itemId(batchId: String, url: String): String =
+        UUID.nameUUIDFromBytes("folio-capture-batch:$batchId:$url".toByteArray(Charsets.UTF_8)).toString()
+}
+
 internal class CaptureQueue(private val dao: CaptureQueueDao) {
     // Keep each journal row safely below the Android CursorWindow limit.
     // Reject oversized payloads explicitly; the existing direct capture path is unchanged.
@@ -90,6 +116,18 @@ internal class CaptureQueue(private val dao: CaptureQueueDao) {
         dao.insert(CaptureQueueEntry(id, raw, "pending", System.currentTimeMillis()))
         return id
     }
+
+    suspend fun enqueueBatch(raw: String, batchId: String): List<String> {
+        require(UUID.fromString(batchId).toString() == batchId) { "Identificador de lote inválido." }
+        val urls = CaptureBatch.urls(raw)
+        val now = System.currentTimeMillis()
+        val entries = urls.map { url ->
+            CaptureQueueEntry(CaptureBatch.itemId(batchId, url), url, "pending", now)
+        }
+        dao.insertBatch(entries)
+        return entries.map { it.id }
+    }
+
 }
 
 internal enum class CaptureStage(val status: String, val label: String) {

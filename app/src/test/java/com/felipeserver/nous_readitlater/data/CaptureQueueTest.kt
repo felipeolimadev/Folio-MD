@@ -222,6 +222,29 @@ class CaptureQueueTest {
         } finally { db.close() }
     }
 
+    @Test fun batchValidatesEveryLinkBeforeInsertAndReusesStableIds() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        try {
+            val dao = db.captureQueueDao()
+            val queue = CaptureQueue(dao)
+            val batchId = UUID.randomUUID().toString()
+            val invalid = "https://example.com/ok\ninvalid"
+            assertTrue(runCatching { queue.enqueueBatch(invalid, batchId) }.exceptionOrNull() is IllegalArgumentException)
+            assertTrue(dao.recoverableIds(20).isEmpty())
+            val raw = "https://example.com/one\nhttps://example.com/a/../one\n\nhttps://example.com/two"
+            val ids = queue.enqueueBatch(raw, batchId)
+            assertEquals(2, ids.size)
+            assertEquals(ids.toSet(), dao.recoverableIds(20).toSet())
+            assertEquals("https://example.com/one", dao.get(ids[0])?.payload)
+            dao.cancel(ids[0])
+            assertEquals(ids, queue.enqueueBatch(raw, batchId))
+            assertEquals("cancelled", dao.get(ids[0])?.status)
+            assertEquals(listOf(ids[1]), dao.recoverableIds(20))
+            val newIds = queue.enqueueBatch(raw, UUID.randomUUID().toString())
+            assertTrue(newIds.none { it in ids })
+        } finally { db.close() }
+    }
+
     @Test fun invalidAndOversizedPayloadsDoNotCreateRows() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         try {
