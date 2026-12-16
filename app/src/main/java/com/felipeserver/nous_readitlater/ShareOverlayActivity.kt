@@ -415,7 +415,24 @@ internal fun ShareOverlayContent(
     onOpen: (String) -> Unit,
     waveEventId: Long? = null,
 ) {
-    val reduceMotion = LocalReduceMotion.current
+    // Folio's retained motion preference must also reach the remote optical
+    // primitives. Quiet material alone does not stop the beam's frame loop.
+    ProvideNousMorphMotion(
+        if (LocalReduceMotion.current) NousMorphMotion.Reduced else LocalNousMorphMotion.current,
+    ) {
+        ShareOverlaySurface(state, onRetry, onClose, onOpen, waveEventId)
+    }
+}
+
+@Composable
+private fun ShareOverlaySurface(
+    state: ShareCaptureState,
+    onRetry: () -> Unit,
+    onClose: () -> Unit,
+    onOpen: (String) -> Unit,
+    waveEventId: Long?,
+) {
+    val reduceMotion = LocalReduceMotion.current || LocalNousMorphMotion.current == NousMorphMotion.Reduced
     val capsule = state is ShareCaptureState.Saved || state is ShareCaptureState.Queued
     var entered by remember { mutableStateOf(reduceMotion) }
     LaunchedEffect(Unit) { entered = true }

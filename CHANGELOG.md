@@ -135,3 +135,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-offline-media-003] [main] **Novidades:** Agenda imagens elegíveis de novos artigos em segundo plano por tarefa persistente, com rede não tarifada, limite conservador de armazenamento e recuperação após interrupção. O texto é salvo independentemente. Fundação aprovada em 104 testes JVM; integração em validação.
 
 - [folio-motion-feedback-001] [main] **Design:** Integra as primitivas compartilhadas de contorno luminoso em processamento e onda de confirmação após artigo efetivamente salvo, com pin candidato NOUS .50. Mantém cápsula neutra para fila, estado de erro e ciclo de vida acessível existente. O componente transitório compartilhado aguarda modo de lifecycle externo (#27); CI e evidências pendentes.
+
+- [folio-motion-feedback-002] [main] **Correções:** Propaga a preferência de movimento reduzido do card ao contrato de motion do Design System, evitando loop contínuo do contorno quando o movimento deve ser estático. Mantém a animação normal e os testes visuais existentes. CI anterior bloqueado no preflight por AppNotIdleException; revalidação pendente.
