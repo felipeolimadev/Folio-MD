@@ -85,6 +85,9 @@ internal class DriveSyncEngine(
         // Bootstrap existing accounts whose saved changes cursor predates this
         // object type; new changes are journaled independently of that scan.
         bootstrapLateMedia()
+        val audited = lateReceiver.auditCompleted(state.getString("late_media_audit", "").orEmpty())
+        active()
+        check(state.edit().putString("late_media_audit", audited.cursor).commit())
         val received = lateReceiver.replay(state.getString("late_media_receive", "").orEmpty())
         active()
         check(state.edit().putString("late_media_receive", received.cursor).commit())
@@ -92,7 +95,8 @@ internal class DriveSyncEngine(
         active()
         check(state.edit().putString("late_media_scan", nextMediaCursor).commit())
         publishLateMedia()
-        Log.i("FolioSyncV2", "lateMediaQuarantined=" + received.quarantined)
+        Log.i("FolioSyncV2", "lateMediaQuarantined=" + received.quarantined +
+            " lateMediaAuditFailures=" + audited.failures)
         check(received.failures == 0) { "Late media transfer pending retry" }
         onDownloadProgress(DriveDownloadProgress(restored, restored))
         check(state.edit().putLong(KEY_SUCCESS, System.currentTimeMillis()).commit())

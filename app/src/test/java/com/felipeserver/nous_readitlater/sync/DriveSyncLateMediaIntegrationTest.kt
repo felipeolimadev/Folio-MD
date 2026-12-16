@@ -111,6 +111,14 @@ class DriveSyncLateMediaIntegrationTest {
             assertTrue(repoB.readPendingSync(account).isEmpty())
             engineA().sync()
             engineB().sync()
+            // A receipt is not proof that the file is still present. Simulate
+            // local loss after successful sync, then restart the engine.
+            assertTrue(requireNotNull(mediaB.resolveFile(id, ref)).delete())
+            assertNull(mediaB.resolveFile(id, ref))
+            engineB().sync()
+            assertArrayEquals(image, mediaB.resolveFile(id, ref)?.readBytes())
+            assertEquals(markdown, b.articleDao().getArticle(id)?.primaryMarkdown)
+            assertTrue(repoB.readPendingSync(account).isEmpty())
             assertEquals(1, drive.objects.count { it.value.first.startsWith(DriveLateMedia.PREFIX) })
             assertEquals(segments, drive.objects.count { it.value.first.startsWith("folio-v2-segment-") })
         } finally { a.close(); b.close() }

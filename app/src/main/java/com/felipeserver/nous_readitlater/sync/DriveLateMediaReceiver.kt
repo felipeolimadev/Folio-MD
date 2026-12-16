@@ -1,6 +1,7 @@
 package com.felipeserver.nous_readitlater.sync
 
 import java.io.File
+import java.util.Base64
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import org.json.JSONObject
@@ -11,7 +12,7 @@ internal data class LateMediaReplayPage(val cursor: String, val failures: Int, v
 /**
  * Account-scoped inbox. Discovery is durable before the Drive cursor moves.
  * Deferred entries remain in the inbox; a round-robin cursor prevents them
- * from starving later images. Completed objects are never downloaded again.
+ * from starving later images. Completed references are audited for local loss.
  */
 internal class DriveLateMediaReceiver(
     root: File,
@@ -39,10 +40,63 @@ internal class DriveLateMediaReceiver(
             JSONObject().put("id", ref.id).put("name", ref.name).toString().encodeToByteArray())
     }
 
-    private fun finish(file: File) {
+    private fun readRef(file: File): JSONObject =
+        JSONObject(file.inputStream().use { DriveV2Codec.readBounded(it, 128 * 1024) }.decodeToString())
+
+    private fun cachedDescriptor(ref: JSONObject): ByteArray? =
+        if (ref.has("descriptor")) Base64.getDecoder().decode(ref.getString("descriptor")) else null
+
+    private fun finish(file: File, ref: JSONObject, bytes: ByteArray, stale: Boolean = false) {
+        // Store the original verified wire bytes. A later audit needs no Drive
+        // request for a healthy local image. Persist before the atomic rename.
+        if (stale) ref.remove("descriptor")
+        else ref.put("descriptor", Base64.getEncoder().encodeToString(bytes))
+        ref.put("terminal", stale)
+        DriveV2Codec.atomicWrite(file, ref.toString().encodeToByteArray())
         completed.mkdirs()
         Files.move(file.toPath(), File(completed, file.name).toPath(),
             StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    /**
+     * Bounded rotating audit of completed references. Legacy receipts contain
+     * only the remote ref; requeue them once to obtain a verified descriptor.
+     * No downloads here; replay retains the existing per-session network cap.
+     */
+    suspend fun auditCompleted(after: String, limit: Int = 4): LateMediaReplayPage {
+        require(limit in 1..8)
+        val files = completed.listFiles().orEmpty().filter {
+            it.isFile && it.name.matches(Regex("[0-9a-f]{64}")) && it.name > after
+        }.sortedBy { it.name }.take(limit)
+        var failures = 0
+        for (file in files) {
+            active()
+            try {
+                val ref = readRef(file)
+                if (ref.optBoolean("terminal")) continue
+                val bytes = cachedDescriptor(ref)
+                val disposition = if (bytes == null) null else
+                    classify(DriveLateMedia.decode(ref.getString("name"), bytes))
+                when (disposition) {
+                    null, LateMediaDisposition.Ready -> {
+                        inbox.mkdirs()
+                        Files.move(file.toPath(), File(inbox, file.name).toPath(),
+                            StandardCopyOption.ATOMIC_MOVE)
+                    }
+                    LateMediaDisposition.Stale -> {
+                        ref.remove("descriptor")
+                        ref.put("terminal", true)
+                        DriveV2Codec.atomicWrite(file, ref.toString().encodeToByteArray())
+                    }
+                    LateMediaDisposition.Waiting, LateMediaDisposition.Present -> Unit
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                failures++
+            }
+        }
+        return LateMediaReplayPage(if (files.size < limit) "" else files.last().name, failures)
     }
 
     private class InvalidWire(cause: Exception) : Exception(cause)
@@ -69,17 +123,18 @@ internal class DriveLateMediaReceiver(
         for (file in files) {
             active()
             try {
-                val ref = JSONObject(file.inputStream().use { DriveV2Codec.readBounded(it, 4096) }.decodeToString())
-                val descriptorBytes = get(ref.getString("id"))
+                val ref = readRef(file)
+                val descriptorBytes = cachedDescriptor(ref) ?: get(ref.getString("id"))
                 val descriptor = validate { DriveLateMedia.decode(ref.getString("name"), descriptorBytes) }
                 when (classify(descriptor)) {
                     LateMediaDisposition.Waiting -> Unit
-                    LateMediaDisposition.Stale, LateMediaDisposition.Present -> finish(file)
+                    LateMediaDisposition.Stale -> finish(file, ref, descriptorBytes, stale = true)
+                    LateMediaDisposition.Present -> finish(file, ref, descriptorBytes)
                     LateMediaDisposition.Ready -> {
                         val pack = get(descriptor.packId)
                         val bytes = validate { descriptor.verifyImage(pack) }
                         active()
-                        if (restore(descriptor, bytes)) finish(file)
+                        if (restore(descriptor, bytes)) finish(file, ref, descriptorBytes)
                         // A race at commit leaves the entry for classification next time.
                     }
                 }

@@ -155,4 +155,51 @@ class DriveLateMediaReceiverTest {
         assertEquals(1, badRequests)
     }
 
+
+    @Test fun auditRequeuesMissingRasterWithoutRedownloadingDescriptor() = runBlocking {
+        val wire = wire("a", image())
+        var present = false
+        var descriptors = 0
+        var packs = 0
+        fun receiver() = DriveLateMediaReceiver(temporary.root, "a", get = { id ->
+            if (id == wire.ref.id) { descriptors++; wire.descriptorBytes }
+            else { assertEquals(wire.descriptor.packId, id); packs++; wire.pack }
+        }, active = {}, classify = {
+            if (present) LateMediaDisposition.Present else LateMediaDisposition.Ready
+        }, restore = { _, _ -> present = true; true })
+        receiver().record(wire.ref)
+        assertEquals(0, receiver().replay("").failures)
+        assertTrue(present)
+        assertEquals(0, receiver().auditCompleted("").failures)
+        receiver().replay("")
+        assertEquals(1, descriptors)
+        assertEquals(1, packs)
+        present = false
+        assertEquals(0, receiver().auditCompleted("").failures)
+        assertEquals(0, receiver().replay("").failures)
+        assertTrue(present)
+        assertEquals(1, descriptors)
+        assertEquals(2, packs)
+    }
+
+    @Test fun legacyReceiptIsReconciledOnceAndStaleReceiptDoesNotRestore() = runBlocking {
+        val wire = wire("a", image())
+        val dir = java.io.File(temporary.root, DriveV2Codec.hash("a".encodeToByteArray()))
+        val receipt = java.io.File(java.io.File(dir, "completed"), DriveV2Codec.hash(wire.ref.id.encodeToByteArray()))
+        DriveV2Codec.atomicWrite(receipt, org.json.JSONObject().put("id", wire.ref.id)
+            .put("name", wire.ref.name).toString().encodeToByteArray())
+        var requests = 0
+        val receiver = DriveLateMediaReceiver(temporary.root, "a", get = { id ->
+            assertEquals(wire.ref.id, id); requests++; wire.descriptorBytes
+        }, active = {}, classify = { LateMediaDisposition.Stale }, restore = { _, _ -> error("must not restore") })
+        assertEquals(0, receiver.auditCompleted("").failures)
+        assertEquals(0, receiver.replay("").failures)
+        assertEquals(1, requests)
+        assertTrue(receipt.isFile)
+        assertEquals(0, receiver.auditCompleted("").failures)
+        receiver.record(wire.ref)
+        receiver.replay("")
+        assertEquals(1, requests)
+    }
+
 }
