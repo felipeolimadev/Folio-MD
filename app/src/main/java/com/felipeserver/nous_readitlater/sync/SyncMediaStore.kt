@@ -53,19 +53,32 @@ class SyncMediaStore(context: Context) {
     }
 
     suspend fun saveRestored(articleId: String, originalRef: String, mimeType: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
-        require(articleId.isNotBlank())
-        require(originalRef.isNotBlank())
+        synchronized(writeGate) { writeImage(articleId, originalRef, mimeType, bytes) }
+    }
+
+    internal suspend fun saveCaptured(articleId: String, image: SyncLocalImage): Boolean = withContext(Dispatchers.IO) {
+        synchronized(writeGate) {
+            if (resolvedFile(articleId, image.originalRef) != null) false
+            else {
+                writeImage(articleId, image.originalRef, image.mimeType, image.bytes)
+                true
+            }
+        }
+    }
+
+    private fun writeImage(articleId: String, originalRef: String, mimeType: String, bytes: ByteArray) {
+        require(articleId.isNotBlank() && originalRef.isNotBlank())
         require(mimeType.startsWith("image/", ignoreCase = true))
         require(bytes.isNotEmpty())
         val directory = articleDirectory(articleId)
         directory.mkdirs()
         val target = File(directory, referenceKey(originalRef))
-        val temporary = File(directory, target.name + ".tmp")
-        temporary.outputStream().buffered().use { it.write(bytes) }
+        val temporary = File.createTempFile(target.name + "-", ".tmp", directory)
         try {
+            temporary.outputStream().buffered().use { it.write(bytes) }
             try {
                 Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } catch (_: Exception) {
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
                 Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
             File(directory, target.name + ".mime").writeText(mimeType)
@@ -183,6 +196,7 @@ class SyncMediaStore(context: Context) {
         .joinToString("") { "%02x".format(it) }
 
     companion object {
+        private val writeGate = Any()
         const val COVER_REF = "nous:cover"
         private const val MAX_MEDIA_BYTES = 20 * 1024 * 1024
         private val IMAGE_MARKDOWN = Regex("!\\[([^]]*)]\\((<[^>]+>|(?:\\\\.|[^)])+)\\)")

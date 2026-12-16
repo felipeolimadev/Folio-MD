@@ -1,0 +1,102 @@
+package com.felipeserver.nous_readitlater.sync
+
+import android.app.Application
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.net.InetAddress
+import java.util.UUID
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class OfflineImageCaptureTest {
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private fun png(): ByteArray {
+        val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+        return try {
+            ByteArrayOutputStream().use { stream ->
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
+                stream.toByteArray()
+            }
+        } finally { bitmap.recycle() }
+    }
+
+    @Test fun discoveryOnlyIncludesSupportedInlineImageReferences() {
+        val raw = """
+            ![one](https://example.com/one.png)
+            ![duplicate](https://example.com/one.png)
+            ![two](<https://example.com/two.png>)
+            [normal link](https://example.com/link)
+            ![insecure](http://example.com/insecure.png)
+            ![local](file:///data/secret)
+            ![credentials](https://user:pass@example.com/secret.png)
+            ![relative](relative.png)
+            `![code](https://example.com/code.png)`
+        """.trimIndent()
+        assertEquals(listOf("https://example.com/one.png", "https://example.com/two.png"),
+            OfflineImagePolicy.references(raw))
+        assertFalse(OfflineImagePolicy.eligibleUrl("https://example.com:8443/image"))
+    }
+
+    @Test fun addressPolicyRejectsLocalAndSpecialNetworks() {
+        for (host in listOf("127.0.0.1", "10.0.0.1", "192.168.1.2", "172.16.1.2",
+            "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fc00::1", "fe80::1",
+            "::ffff:127.0.0.1", "2001:db8::1", "203.0.113.1")) {
+            assertFalse(host, OfflineImagePolicy.publicAddress(InetAddress.getByName(host)))
+        }
+        assertTrue(OfflineImagePolicy.publicAddress(InetAddress.getByName("8.8.8.8")))
+        assertTrue(OfflineImagePolicy.publicAddress(InetAddress.getByName("2606:4700:4700::1111")))
+    }
+
+    @Test fun persistentCopiesResolveAcrossStoreInstancesAndAreNotDownloadedAgain() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val url = "https://example.com/photo.png"
+        val markdown = "![Photo]($url)"
+        val bytes = png()
+        var calls = 0
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { reference, _ ->
+            calls++
+            SyncLocalImage(reference, "image/png", bytes)
+        }
+        assertEquals(OfflineImageReport(1, 1, 1), capture.prepare(article, markdown))
+        val reopened = SyncMediaStore(context)
+        assertArrayEquals(bytes, reopened.resolveFile(article, url)?.readBytes())
+        assertTrue(reopened.resolveMarkdown(article, markdown).contains("file:"))
+        assertEquals(OfflineImageReport(1, 1, 0), capture.prepare(article, markdown))
+        assertEquals(1, calls)
+        assertArrayEquals(bytes, reopened.localImages(article, markdown).single().bytes)
+    }
+
+    @Test fun invalidMediaAndFailedDownloadsStayMissingAndAttemptsAreBounded() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val raw = (1..10).joinToString("\n") { "![Image](https://example.com/$it.png)" }
+        var calls = 0
+        val capture = OfflineImageCapture(SyncMediaStore(context)) { reference, limit ->
+            calls++
+            assertEquals(OfflineImagePolicy.MAX_IMAGE_BYTES, limit)
+            SyncLocalImage(reference, "image/png", "not an image".toByteArray())
+        }
+        assertEquals(OfflineImageReport(10, 0, 0), capture.prepare(article, raw))
+        assertEquals(6, calls)
+    }
+
+    @Test fun cancellationIsNotTreatedAsMissingImage() = runBlocking {
+        val capture = OfflineImageCapture(SyncMediaStore(context)) { _, _ ->
+            throw CancellationException("interrupted")
+        }
+        assertTrue(runCatching {
+            capture.prepare(UUID.randomUUID().toString(), "![x](https://example.com/x.png)")
+        }.exceptionOrNull() is CancellationException)
+    }
+}

@@ -7,3 +7,9 @@ Three foreground attempts maximum. Retry only selected temporary HTTP responses 
 A durable queue and rendered-page fallback are not yet implemented. Process death before the atomic commit still requires recapture; a crash between writing the snapshot and committing Room may leave an orphan for later cleanup. Images, asset persistence, and real-device Sync V2 validation remain subsequent tasks. OAuth is deliberately untouched.
 
 Validation: unit retry-policy tests and Android repository regression tests added; CI FAST publishes after compilation, then runs unit tests and lint. Instrumentation tests must be run separately on a real or authorized emulator device. See TODO.md for open acceptance criteria.
+
+## Checkpoint 16/12/2026 — captura durável e mídia
+
+P0.2 agora possui journal Room e WorkManager, captura individual/manual/lote, estados observáveis, retry/cancelamento e aviso opt-in. CI 49820305351: 98 testes JVM aprovados; reinício físico ainda pendente. O parágrafo histórico acima descreve a primeira fase, não o estado atual.
+
+P0.4 fase 1: OfflineImageCapture usa o diretório persistente já utilizado pelo SyncMediaStore, sem alterar Markdown original ou schema. Descobre somente imagens inline HTTPS compatíveis com a resolução existente. Seis tentativas de até 4 MiB por rodada; valida MIME/dimensões de raster, destinos públicos e redirects HTTPS, não envia cookies ou referrer. O relatório cobre apenas referências elegíveis, não prova completude do artigo. Ainda não ligado a captura/worker: validar testes, recuperação, armazenamento global, descarte e sync de mídia adquirida depois do commit.
