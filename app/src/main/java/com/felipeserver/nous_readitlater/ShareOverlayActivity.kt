@@ -214,10 +214,11 @@ internal suspend fun submitDurableCapture(
     context: Context, raw: String, id: String, retry: Boolean,
     onStage: (CaptureStage) -> Unit = {},
     waitMillis: Long = CAPTURE_FOREGROUND_WAIT_MILLIS,
+    selectedText: Boolean = false,
 ): CaptureOutcome {
     val app = context.applicationContext
     val scheduler = CaptureQueueScheduler(app)
-    scheduler.enqueue(raw, id)
+    scheduler.enqueue(raw, id, selectedText)
     if (retry) scheduler.retry(id)
     return awaitCaptureOutcome(ArticleDatabase.get(app).captureQueueDao().observe(id), waitMillis = waitMillis, onStage = onStage)
 }
@@ -238,6 +239,7 @@ internal class ShareCaptureViewModel(
     private val operationId: String = UUID.randomUUID().toString(),
     private val batchCapture: (suspend (String, String) -> Int)? = null,
     waveAlreadyClaimed: Boolean = false,
+    private val selectedText: Boolean = false,
 ) : ViewModel() {
     val completion = ShareCaptureCompletion(waveAlreadyClaimed)
     private val _state = MutableStateFlow<ShareCaptureState>(ShareCaptureState.Saving(CapturePresentation()))
@@ -251,6 +253,24 @@ internal class ShareCaptureViewModel(
         if (started) return
         started = true
         val text = raw?.takeIf { it.length <= MAX_SHARED_TEXT_CHARS }
+        if (selectedText) {
+            if (text.isNullOrBlank() || text.length > 512 * 1024 ||
+                text.toByteArray(Charsets.UTF_8).size > 512 * 1024 || queuedCapture == null) {
+                _state.value = ShareCaptureState.Failed(
+                    "Não foi possível salvar o texto selecionado. Selecione até 512 KiB.",
+                    canRetry = false,
+                )
+                return
+            }
+            initialPresentation = CapturePresentation(
+                title = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(120)
+                    ?: "Texto selecionado",
+                source = "Texto selecionado",
+            )
+            sharedText = text
+            save(text)
+            return
+        }
         val parsed = SharedInputParser.parse(text)
         if (parsed == null || text == null) {
             _state.value = ShareCaptureState.Failed("Não foi possível ler o conteúdo compartilhado.", canRetry = false)
@@ -308,11 +328,18 @@ internal class ShareCaptureViewModel(
                     queuedCapture.invoke(text, operationId, retry) { stage ->
                         _state.value = ShareCaptureState.Saving(initialPresentation, stage)
                     }
-                } else CaptureOutcome.Saved(captureContent(text))
+                } else {
+                    check(!selectedText) { "Selected text requires a durable capture" }
+                    CaptureOutcome.Saved(captureContent(text))
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                _state.value = ShareCaptureState.Failed("Confira sua conexão e tente novamente.", presentation = initialPresentation)
+                _state.value = ShareCaptureState.Failed(
+                    if (selectedText) "Não foi possível salvar o texto. Tente novamente."
+                    else "Confira sua conexão e tente novamente.",
+                    presentation = initialPresentation,
+                )
                 return@launch
             }
             _state.value = when (outcome) {
@@ -345,17 +372,19 @@ class ShareOverlayActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         operationId = savedInstanceState?.getString(CAPTURE_OPERATION_KEY) ?: UUID.randomUUID().toString()
         val app = application as ReaderApplication
+        val selectedText = intent.action == Intent.ACTION_PROCESS_TEXT
         captureModel = ViewModelProvider(this, object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 ShareCaptureViewModel(
                     captureContent = app.articleRepository::captureSharedContent,
                     queuedCapture = { raw, id, retry, onStage ->
-                        submitDurableCapture(app, raw, id, retry, onStage, waitMillis = SHARE_FOREGROUND_WAIT_MILLIS)
+                        submitDurableCapture(app, raw, id, retry, onStage, waitMillis = SHARE_FOREGROUND_WAIT_MILLIS, selectedText = selectedText)
                     },
                     operationId = operationId,
                     batchCapture = { raw, id -> CaptureQueueScheduler(app).enqueueBatch(raw, id) },
                     waveAlreadyClaimed = savedInstanceState?.getBoolean(CAPTURE_WAVE_CLAIMED_KEY) ?: false,
+                    selectedText = selectedText,
                 ) as T
         })[ShareCaptureViewModel::class.java]
         captureModel.start(readSharedText(intent), intent.getStringExtra(Intent.EXTRA_SUBJECT))
@@ -461,9 +490,18 @@ class ShareOverlayActivity : ComponentActivity() {
         finish()
     }
 
-    private fun readSharedText(source: Intent): String? =
-        source.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+    private fun readSharedText(source: Intent): String? = captureIntentText(source)
+}
+
+/** PROCESS_TEXT is a save-only action: never return replacement text to the caller. */
+internal fun captureIntentText(source: Intent): String? {
+    if (source.type != "text/plain") return null
+    return when (source.action) {
+        Intent.ACTION_PROCESS_TEXT -> source.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+        Intent.ACTION_SEND -> source.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             ?: source.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+        else -> null
+    }
 }
 
 /** Other apps' pixels are outside our window's Compose backdrop. Use the Folio

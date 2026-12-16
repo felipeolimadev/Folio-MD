@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Folio</string>
+    <string name="save_selection">Salvar no Folio</string>
 </resources>

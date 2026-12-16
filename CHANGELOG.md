@@ -198,3 +198,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-capture-022] [main] **Correções:** Corrige a fixture de streaming SSR e prepara a captura explícita de texto selecionado que preserva URLs internas sem baixar outra página. Integração ao compartilhamento e validação pendentes.
 
 - [folio-capture-023] [main] **Melhorias:** Prepara persistência da modalidade de texto selecionado na fila de captura, preservando URLs literais e retomada sem rede. Migração Room aditiva mantém as capturas anteriores. Integração ao menu Android e validação pendentes.
+
+- [folio-capture-024] [main] **Novidades:** Integra a opção Salvar no Folio ao menu de seleção de texto do Android, com captura literal pela fila persistente e confirmação no card existente. Validação pendente.

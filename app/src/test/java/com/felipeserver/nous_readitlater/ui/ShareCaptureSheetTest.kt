@@ -1,6 +1,7 @@
 package com.felipeserver.nous_readitlater.ui
 
 import android.app.Application
+import android.content.Intent
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -450,4 +451,57 @@ class ShareCaptureSheetTest {
         compose.runOnIdle { state.value = ShareCaptureState.Failed("Conteúdo inválido.", canRetry = false) }
         compose.onNodeWithText("Tentar novamente").assertDoesNotExist()
     }
+
+    @Test fun processTextIntentReadsOnlyExplicitSelection() {
+        val selection = "  Selected passage https://example.com/reference  "
+        val intent = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+            .putExtra(Intent.EXTRA_PROCESS_TEXT, selection)
+            .putExtra(Intent.EXTRA_TEXT, "https://example.com/not-selection")
+            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        assertEquals(selection, captureIntentText(intent))
+        assertEquals(null, captureIntentText(Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, "not a selection")))
+        assertEquals(null, captureIntentText(Intent(Intent.ACTION_VIEW).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, selection)))
+        assertEquals(selection, captureIntentText(Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, selection)))
+    }
+
+    @Test fun selectedTextUsesDurableCaptureNotLinkBatchAndKeepsOperationOnRetry() {
+        val raw = "https://example.com/one\nhttps://example.com/two"
+        val calls = mutableListOf<Triple<String, String, Boolean>>()
+        val model = ShareCaptureViewModel(
+            captureContent = { error("must not use direct capture") },
+            queuedCapture = { text, id, retry, _ ->
+                calls += Triple(text, id, retry)
+                if (retry) CaptureOutcome.Saved("selection-id") else CaptureOutcome.Failed
+            },
+            operationId = "selection-operation",
+            batchCapture = { _, _ -> error("selection is never a link batch") },
+            selectedText = true,
+        )
+        model.start(raw, "Ignored subject")
+        drainMain()
+        assertTrue(model.state.value is ShareCaptureState.Failed)
+        assertEquals("Texto selecionado", model.state.value.presentation.source)
+        model.retry()
+        drainMain()
+        assertEquals(listOf(Triple(raw, "selection-operation", false),
+            Triple(raw, "selection-operation", true)), calls)
+        assertEquals("selection-id", (model.state.value as ShareCaptureState.Saved).articleId)
+    }
+
+    @Test fun selectedTextOversizeOrBlankNeverFallsBackToDirectCapture() {
+        for (raw in listOf("   ", "é".repeat(300_000))) {
+            val model = ShareCaptureViewModel(
+                captureContent = { error("must not use direct capture") },
+                queuedCapture = { _, _, _, _ -> error("must reject invalid selection") },
+                selectedText = true,
+            )
+            model.start(raw, null)
+            drainMain()
+            assertTrue(!(model.state.value as ShareCaptureState.Failed).canRetry)
+        }
+    }
+
 }
