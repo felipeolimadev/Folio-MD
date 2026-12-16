@@ -55,6 +55,9 @@ internal class DriveSyncEngine(
         get = ::get, active = ::active,
         classify = { repository.classifyLateMedia(accountId, it) },
         restore = { descriptor, bytes -> repository.restoreLateSyncImage(accountId, descriptor, bytes) })
+    private val legacyMediaRepair = DriveLegacyMediaRepair(cache, state, ::get, ::active,
+        classify = { repository.classifyLateMedia(accountId, it) },
+        restore = { descriptor, bytes -> repository.restoreLateSyncImage(accountId, descriptor, bytes) })
     private val measuredLateTransport = object : DriveSyncTransport by drive {
         override suspend fun get(id: String) = this@DriveSyncEngine.get(id)
         override suspend fun generateId() = call { drive.generateId() }
@@ -81,6 +84,8 @@ internal class DriveSyncEngine(
         publishPending()
         maybeSnapshot()
         restoreMedia()
+        active()
+        legacyMediaRepair.scan()
         active()
         // Bootstrap existing accounts whose saved changes cursor predates this
         // object type; new changes are journaled independently of that scan.

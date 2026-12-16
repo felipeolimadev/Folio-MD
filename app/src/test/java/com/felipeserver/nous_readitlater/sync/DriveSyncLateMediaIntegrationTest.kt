@@ -123,4 +123,64 @@ class DriveSyncLateMediaIntegrationTest {
             assertEquals(segments, drive.objects.count { it.value.first.startsWith("folio-v2-segment-") })
         } finally { a.close(); b.close() }
     }
+
+    @Test fun legacyPackRepairsMissingRasterWithoutPublishingNewTextOrMediaDescriptor() = runBlocking {
+        val a = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val b = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val id = UUID.randomUUID().toString()
+        val ref = "https://example.com/${UUID.randomUUID()}.png"
+        val markdown = "![Saved image]($ref)"
+        val drive = MemoryDrive()
+        val dirA = temporary.newFolder("legacy-a")
+        val dirB = temporary.newFolder("legacy-b")
+        val mediaA = SyncMediaStore(context, dirA)
+        val mediaB = SyncMediaStore(context, dirB)
+        fun prefs(name: String) = context.getSharedPreferences("$id-$name", Context.MODE_PRIVATE)
+        val repoA = ArticleRepository(context, a.articleDao(), emptyList(), database = a,
+            syncPreferences = prefs("account-a"), syncMediaStore = mediaA)
+        val repoB = ArticleRepository(context, b.articleDao(), emptyList(), database = b,
+            syncPreferences = prefs("account-b"), syncMediaStore = mediaB)
+        fun engineA() = DriveSyncEngine(context, account, drive, repository = repoA,
+            media = mediaA, state = prefs("drive-a"), root = File(dirA, "drive"))
+        fun engineB() = DriveSyncEngine(context, account, drive, repository = repoB,
+            media = mediaB, state = prefs("drive-b"), root = File(dirB, "drive"))
+        try {
+            a.articleDao().upsertArticle(ArticleEntity(id, "https://example.com/article", "Saved",
+                null, null, "link", null, markdown, null, 1L))
+            // Legacy save: media exists before the original text sync and
+            // there is no offline-media job or independent descriptor.
+            val image = png()
+            mediaA.saveRestored(id, ref, "image/png", image)
+            repoA.beginSync(account)
+            repoB.beginSync(account)
+            engineA().sync()
+            engineB().sync()
+            assertArrayEquals(image, mediaB.resolveFile(id, ref)?.readBytes())
+            val originalBody = b.syncDao().states(account, id).single { it.field == "primaryMarkdown" }
+            val objectCount = drive.objects.size
+            assertTrue(drive.objects.values.none { it.first.startsWith(DriveLateMedia.PREFIX) })
+            assertTrue(requireNotNull(mediaB.resolveFile(id, ref)).delete())
+            assertNull(mediaB.resolveFile(id, ref))
+            // Legacy repair failures cannot mark text sync as failed.
+            drive.failPackReads = true
+            engineB().sync()
+            assertNull(mediaB.resolveFile(id, ref))
+            assertEquals(markdown, b.articleDao().getArticle(id)?.primaryMarkdown)
+            val retryKey = prefs("drive-b").all.keys.single { it.startsWith("legacy_media_retry:") }
+            assertTrue(prefs("drive-b").getLong(retryKey, 0L) > System.currentTimeMillis())
+            // A new engine respects the durable delay.
+            drive.failPackReads = false
+            engineB().sync()
+            assertNull(mediaB.resolveFile(id, ref))
+            // Simulate expiry of the persisted backoff.
+            assertTrue(prefs("drive-b").edit().putLong(retryKey, 1L).commit())
+            engineB().sync()
+            assertArrayEquals(image, mediaB.resolveFile(id, ref)?.readBytes())
+            assertEquals(originalBody, b.syncDao().states(account, id).single { it.field == "primaryMarkdown" })
+            assertTrue(repoB.readPendingSync(account).isEmpty())
+            assertEquals(objectCount, drive.objects.size)
+            assertFalse(prefs("drive-b").contains(retryKey))
+        } finally { a.close(); b.close() }
+    }
+
 }
