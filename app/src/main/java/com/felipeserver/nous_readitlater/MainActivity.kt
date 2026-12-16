@@ -3753,7 +3753,10 @@ private fun SettingsScreen(
                 .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-        if (syncRepository != null) com.felipeserver.nous_readitlater.sync.DriveSyncSettings(syncRepository)
+        if (syncRepository != null) {
+            com.felipeserver.nous_readitlater.sync.DriveSyncSettings(syncRepository)
+            FolioCaptureQueueSettings()
+        }
         FolioSettingsCard {
             Column {
                 Text(

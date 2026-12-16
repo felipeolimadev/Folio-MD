@@ -41,7 +41,7 @@ internal class CaptureQueueScheduler(context: Context) {
     private val dao get() = ArticleDatabase.get(app).captureQueueDao()
     private val manager get() = WorkManager.getInstance(app)
 
-    private fun dispatcher() = CaptureQueueDispatcher(dao) { id, needsNetwork ->
+    private fun dispatcher(policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP) = CaptureQueueDispatcher(dao) { id, needsNetwork ->
         val request = OneTimeWorkRequestBuilder<CaptureQueueWorker>()
             .setInputData(workDataOf(CaptureQueueWorker.INPUT_ID to id))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(
@@ -50,7 +50,7 @@ internal class CaptureQueueScheduler(context: Context) {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, CaptureQueueRetry.BACKOFF_SECONDS, TimeUnit.SECONDS)
             .build()
         withContext(Dispatchers.IO) {
-            manager.enqueueUniqueWork(workName(id), ExistingWorkPolicy.KEEP, request).result.get()
+            manager.enqueueUniqueWork(workName(id), policy, request).result.get()
         }
     }
 
@@ -69,7 +69,7 @@ internal class CaptureQueueScheduler(context: Context) {
 
     suspend fun retry(id: String) {
         ensureRepair()
-        if (dao.retry(id) == 1) dispatchBestEffort(id)
+        if (dao.retry(id) == 1) dispatchBestEffort(id, ExistingWorkPolicy.REPLACE)
     }
 
     suspend fun cancel(id: String) {
@@ -80,9 +80,9 @@ internal class CaptureQueueScheduler(context: Context) {
         }
     }
 
-    private suspend fun dispatchBestEffort(id: String) {
+    private suspend fun dispatchBestEffort(id: String, policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP) {
         try {
-            dispatcher().dispatch(id)
+            dispatcher(policy).dispatch(id)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

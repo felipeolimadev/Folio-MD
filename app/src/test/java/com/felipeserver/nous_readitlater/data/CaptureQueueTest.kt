@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.felipeserver.nous_readitlater.processing.ArticleProcessor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -156,6 +157,25 @@ class CaptureQueueTest {
             db.close()
             context.deleteDatabase(name)
         }
+    }
+
+    @Test fun outstandingProjectionPrioritizesFailuresAndExcludesTerminalRows() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        try {
+            val dao = db.captureQueueDao()
+            val queue = CaptureQueue(dao)
+            val pending = queue.enqueue("x".repeat(300))
+            val failed = queue.enqueue("Failed capture")
+            val cancelled = queue.enqueue("Discard")
+            dao.begin(failed, "attempt")
+            dao.fail(failed, "attempt")
+            dao.cancel(cancelled)
+            assertEquals(2, dao.observeOutstandingCount().first())
+            assertEquals(failed, dao.observeOutstanding(1, 0).first().single().id)
+            val second = dao.observeOutstanding(1, 1).first().single()
+            assertEquals(pending, second.id)
+            assertEquals(160, second.preview.length)
+        } finally { db.close() }
     }
 
     @Test fun invalidAndOversizedPayloadsDoNotCreateRows() = runBlocking {

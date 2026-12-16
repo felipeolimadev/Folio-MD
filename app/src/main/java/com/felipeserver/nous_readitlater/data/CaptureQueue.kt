@@ -22,6 +22,14 @@ data class CaptureQueueEntry(
     val articleId: String? = null,
 )
 
+/** Bounded projection for the settings list, never loads full article payloads. */
+data class CaptureQueueSummary(
+    val id: String,
+    val preview: String,
+    val status: String,
+    val attempts: Int,
+)
+
 @Dao
 interface CaptureQueueDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -32,6 +40,12 @@ interface CaptureQueueDao {
 
     @Query("SELECT * FROM capture_queue WHERE id = :id")
     fun observe(id: String): Flow<CaptureQueueEntry?>
+
+    @Query("SELECT COUNT(*) FROM capture_queue WHERE status IN ('pending', 'running', 'failed')")
+    fun observeOutstandingCount(): Flow<Int>
+
+    @Query("SELECT id, substr(COALESCE(payload, ''), 1, 160) AS preview, status, attempts FROM capture_queue WHERE status IN ('pending', 'running', 'failed') ORDER BY CASE WHEN status = 'failed' THEN 0 ELSE 1 END, createdAt, id LIMIT :limit OFFSET :offset")
+    fun observeOutstanding(limit: Int, offset: Int): Flow<List<CaptureQueueSummary>>
 
     @Query("SELECT id FROM capture_queue WHERE status IN ('pending', 'running') ORDER BY createdAt, id LIMIT :limit")
     suspend fun recoverableIds(limit: Int): List<String>
