@@ -133,3 +133,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-offline-media-002] [main] **Correções:** Adapta o resolvedor DNS de mídia à interface da versão OkHttp existente, rejeita respostas mistas e corrige a restrição excessiva de endereços públicos IPv4. Acrescenta teste de contrato; novo CI pendente. Nenhuma dependência alterada nem download automático ativado.
 
 - [folio-offline-media-003] [main] **Novidades:** Agenda imagens elegíveis de novos artigos em segundo plano por tarefa persistente, com rede não tarifada, limite conservador de armazenamento e recuperação após interrupção. O texto é salvo independentemente. Fundação aprovada em 104 testes JVM; integração em validação.
+
+- [folio-motion-feedback-001] [main] **Design:** Integra as primitivas compartilhadas de contorno luminoso em processamento e onda de confirmação após artigo efetivamente salvo, com pin candidato NOUS .50. Mantém cápsula neutra para fila, estado de erro e ciclo de vida acessível existente. O componente transitório compartilhado aguarda modo de lifecycle externo (#27); CI e evidências pendentes.

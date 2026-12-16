@@ -250,7 +250,7 @@ Pins devem ser exatos e registrados em `gradle/nous-design-system.lock.json`. At
 
 Publicações do Design System **não podem disparar builds, migrações ou atualização automática de pins** nos aplicativos. Cada consumidor sincroniza manualmente quando uma tarefa autorizar. Builds continuam seguindo alterações relevantes do próprio app e/ou `workflow_dispatch`, conforme a política local. Preservar IDs de pacote, assinatura, dados locais, armazenamento e integrações de cada aplicativo. Não criar branches sem autorização e não misturar esta atualização documental com migração de código.
 
-**Estado deste consumidor (promoção autorizada em 15/12/2026):** a main do Folio contém a integração Artefact com.nous:designsystem:0.1.0-artefact.13. Trabalhar exclusivamente na main, sem novas branches. Preservar a publicação histórica da dependência e não alterar o pin durante o merge.
+**Estado deste consumidor (integração autorizada em 16/12/2026):** pin candidato exato com.nous:designsystem:0.1.0-artefact.50, publicação main d8b47ab / run 49826267953; promoção histórica .13 preservada acima. Gate obrigatório de POM e testes no CI antes de distribuição. Trabalhar exclusivamente na main, sem novas branches ou atualizações automáticas.
 
 ## GitHub Actions e distribuição
 APK bruto em Actions; canal oficial rolling main em GitHub Releases com Folio.apk, update.json, CHANGELOG.md, SHA256SUMS.txt, signing.txt e build-info.json. Publicar somente APK validado e assinado, com código monotônico e SHA atual. Releases experimentais anteriores são histórico imutável; não publicar novos APKs nelas. Não substituir assinatura nem pacote.

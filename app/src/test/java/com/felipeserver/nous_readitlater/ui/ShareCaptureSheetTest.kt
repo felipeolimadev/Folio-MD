@@ -60,6 +60,19 @@ class ShareCaptureSheetTest {
         assertEquals(9000L, accessible.beginVisible(9000L, 2000).remainingMillis)
     }
 
+    @Test fun successWaveClaimIsOneShotAndRestorable() {
+        val first = ShareCaptureCompletion()
+        val second = ShareCaptureCompletion()
+        assertTrue(first.claimSuccessWave())
+        assertTrue(!first.claimSuccessWave())
+        assertTrue(first.hasClaimedWave())
+        assertTrue(!ShareCaptureCompletion(first.hasClaimedWave()).claimSuccessWave())
+        assertTrue(second.claimSuccessWave())
+        val closed = ShareCaptureCompletion()
+        assertTrue(closed.tryFinish())
+        assertTrue(!closed.claimSuccessWave())
+    }
+
     @Test fun staleVisibilityObserverCannotPauseReplacement() {
         val completion = ShareCaptureCompletion()
         val original = completion.beginVisible(1000L, 2000)
@@ -326,7 +339,7 @@ class ShareCaptureSheetTest {
         compose.setContent {
             FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("capture-preview")) {
-                    ShareOverlayContent(state.value, { retries++ }, { closes++ }, { opened = it })
+                    ShareOverlayContent(state.value, { retries++ }, { closes++ }, { opened = it }, waveEventId = 1L)
                 }
             }
         }

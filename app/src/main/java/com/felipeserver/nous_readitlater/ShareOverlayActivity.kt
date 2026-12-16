@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -76,6 +77,7 @@ import kotlinx.coroutines.launch
 internal const val CAPTURE_CONFIRMATION_MILLIS = 2000
 private const val CAPTURE_FOREGROUND_WAIT_MILLIS = 3000L
 private const val CAPTURE_OPERATION_KEY = "folio.capture.operation"
+private const val CAPTURE_WAVE_CLAIMED_KEY = "folio.capture.wave_claimed"
 private const val MAX_SHARED_TEXT_CHARS = 1_000_000
 internal const val EXTRA_CAPTURE_DESTINATION = "com.felipeserver.nous_readitlater.CAPTURE_DESTINATION"
 
@@ -100,13 +102,24 @@ internal sealed interface ShareCaptureState {
  * a lease so a cancelled observer from a previous configuration cannot pause
  * a newer observer. Tap, dismiss and timeout still share one terminal gate.
  */
-internal class ShareCaptureCompletion {
+internal class ShareCaptureCompletion(waveAlreadyClaimed: Boolean = false) {
     internal data class VisibilityWindow(val generation: Long, val remainingMillis: Long)
 
     private var remaining: Long? = null
     private var visibleSince: Long? = null
     private var generation = 0L
     private var finished = false
+    private var waveClaimed = waveAlreadyClaimed
+
+    @Synchronized
+    fun claimSuccessWave(): Boolean {
+        if (finished || waveClaimed) return false
+        waveClaimed = true
+        return true
+    }
+
+    @Synchronized
+    fun hasClaimedWave(): Boolean = waveClaimed
 
     @Synchronized
     fun beginVisible(now: Long, recommendedMillis: Int): VisibilityWindow {
@@ -194,8 +207,9 @@ internal class ShareCaptureViewModel(
     private val queuedCapture: (suspend (String, String, Boolean, (CaptureStage) -> Unit) -> CaptureOutcome)? = null,
     private val operationId: String = UUID.randomUUID().toString(),
     private val batchCapture: (suspend (String, String) -> Int)? = null,
+    waveAlreadyClaimed: Boolean = false,
 ) : ViewModel() {
-    val completion = ShareCaptureCompletion()
+    val completion = ShareCaptureCompletion(waveAlreadyClaimed)
     private val _state = MutableStateFlow<ShareCaptureState>(ShareCaptureState.Saving(CapturePresentation()))
     val state = _state.asStateFlow()
     private var sharedText: String? = null
@@ -311,6 +325,7 @@ class ShareOverlayActivity : ComponentActivity() {
                     },
                     operationId = operationId,
                     batchCapture = { raw, id -> CaptureQueueScheduler(app).enqueueBatch(raw, id) },
+                    waveAlreadyClaimed = savedInstanceState?.getBoolean(CAPTURE_WAVE_CLAIMED_KEY) ?: false,
                 ) as T
         })[ShareCaptureViewModel::class.java]
         captureModel.start(readSharedText(intent), intent.getStringExtra(Intent.EXTRA_SUBJECT))
@@ -327,9 +342,17 @@ class ShareOverlayActivity : ComponentActivity() {
                 glass = FolioGlassStyle.copy(contour = readFolioContour(this@ShareOverlayActivity)),
                 performance = readFolioPerformance(this@ShareOverlayActivity), performanceWindow = window) {
                 val state by captureModel.state.collectAsState()
+                // A retained, operation-scoped gate prevents replay on rotation or recreation.
+                var waveEvent by remember { mutableStateOf<Long?>(null) }
+                val saved = state is ShareCaptureState.Saved
+                LaunchedEffect(saved) {
+                    if (saved && captureModel.completion.claimSuccessWave()) {
+                        waveEvent = UUID.fromString(operationId).mostSignificantBits
+                    } else if (!saved) waveEvent = null
+                }
                 ShareOverlayContent(
                     state, captureModel::retry, ::closeCapture,
-                    onOpen = ::openFolio,
+                    onOpen = ::openFolio, waveEventId = waveEvent,
                 )
                 // Confirm once for this retained operation, not each presentation object. Rotation
                 // does not restart the confirmation budget or permit a second action.
@@ -360,6 +383,7 @@ class ShareOverlayActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(CAPTURE_OPERATION_KEY, operationId)
+        outState.putBoolean(CAPTURE_WAVE_CLAIMED_KEY, captureModel.completion.hasClaimedWave())
         super.onSaveInstanceState(outState)
     }
 
@@ -389,6 +413,7 @@ internal fun ShareOverlayContent(
     onRetry: () -> Unit,
     onClose: () -> Unit,
     onOpen: (String) -> Unit,
+    waveEventId: Long? = null,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val capsule = state is ShareCaptureState.Saved || state is ShareCaptureState.Queued
@@ -415,6 +440,17 @@ internal fun ShareOverlayContent(
             }.shadow(16.dp, shape, clip = false)
                 .border(1.dp, FolioPalette.Border, shape)
                 .animateContentSize(animationSpec = if (reduceMotion) snap() else tween(300))
+                // Shared optical primitives, not copies of the renderer. The retained
+                // Folio owner still controls dismissal (including queued confirmations).
+                .nousDistortionWave(
+                    eventId = if (state is ShareCaptureState.Saved) waveEventId else null,
+                    origin = Offset(.22f, .5f), shape = shape,
+                    color = FolioPalette.Olive,
+                )
+                .nousActivityBeam(
+                    active = state is ShareCaptureState.Saving, shape = shape,
+                    color = FolioPalette.Olive, style = NousBeamStyle(exitMillis = 0),
+                )
                 .testTag("share-capture-card")
                 .then(if (state is ShareCaptureState.Saved) {
                     // The entire capsule, including its padding, is a single accessible action.
