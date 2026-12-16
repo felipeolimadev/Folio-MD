@@ -14,6 +14,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
+import java.net.UnknownHostException
+import okhttp3.Dns
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
@@ -56,6 +58,19 @@ class OfflineImageCaptureTest {
         }
         assertTrue(OfflineImagePolicy.publicAddress(InetAddress.getByName("8.8.8.8")))
         assertTrue(OfflineImagePolicy.publicAddress(InetAddress.getByName("2606:4700:4700::1111")))
+    }
+
+    @Test fun dnsRejectsMixedAnswersAndDoesNotDiscardPublicAddressesByPrefix() {
+        val public = InetAddress.getByName("192.30.252.1")
+        val local = InetAddress.getByName("192.168.1.1")
+        assertTrue(OfflineImagePolicy.publicAddress(public))
+        assertFalse(OfflineImagePolicy.publicAddress(InetAddress.getByName("192.0.2.1")))
+        fun resolver(vararg addresses: InetAddress) = PublicMediaDns(object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> = addresses.toList()
+        })
+        assertEquals(listOf(public), resolver(public).lookup("example.com"))
+        assertTrue(runCatching { resolver(public, local).lookup("example.com") }.exceptionOrNull() is UnknownHostException)
+        assertTrue(runCatching { resolver().lookup("example.com") }.exceptionOrNull() is UnknownHostException)
     }
 
     @Test fun persistentCopiesResolveAcrossStoreInstancesAndAreNotDownloadedAgain() = runBlocking {

@@ -43,7 +43,10 @@ internal object OfflineImagePolicy {
         return when (address) {
             is Inet4Address -> {
                 val a = bytes[0]; val b = bytes[1]
-                a in 1..223 && a != 127 && a != 10 && a != 192 && a != 169 &&
+                a in 1..223 && a != 127 && a != 10 &&
+                    !(a == 169 && b == 254) &&
+                    !(a == 192 && (b == 168 || (b == 0 && bytes[2] in listOf(0, 2)) ||
+                        (b == 88 && bytes[2] == 99))) &&
                     !(a == 172 && b in 16..31) && !(a == 100 && b in 64..127) &&
                     !(a == 198 && b in 18..19) &&
                     !(a == 198 && b == 51 && bytes[2] == 100) &&
@@ -89,14 +92,21 @@ internal object OfflineImagePolicy {
     }
 }
 
+/** OkHttp 4.x exposes a regular interface, not a SAM constructor.
+ * Reject a mixed public/private answer as a whole, before connecting.
+ */
+internal class PublicMediaDns(private val upstream: Dns = Dns.SYSTEM) : Dns {
+    override fun lookup(hostname: String): List<InetAddress> =
+        upstream.lookup(hostname).also { addresses ->
+            if (addresses.isEmpty() || addresses.any { !OfflineImagePolicy.publicAddress(it) }) {
+                throw UnknownHostException("Non-public media destination")
+            }
+        }
+}
+
 internal class OfflineImageFetcher {
     private val client = OkHttpClient.Builder()
-        .dns(Dns { host ->
-            Dns.SYSTEM.lookup(host).also { addresses ->
-                if (addresses.isEmpty() || addresses.any { !OfflineImagePolicy.publicAddress(it) })
-                    throw UnknownHostException("Non-public media destination")
-            }
-        })
+        .dns(PublicMediaDns())
         .proxy(Proxy.NO_PROXY)
         .followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false)
