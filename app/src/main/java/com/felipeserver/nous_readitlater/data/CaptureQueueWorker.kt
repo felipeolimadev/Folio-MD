@@ -21,7 +21,7 @@ internal class CaptureQueueDispatcher(
         val entry = dao.get(id) ?: return
         if (CaptureStage.fromStatus(entry.status) == null) return
         val payload = entry.payload ?: return
-        val requiresNetwork = SharedInputParser.parse(payload)?.kind == SourceKind.LINK
+        val requiresNetwork = !entry.selectedText && SharedInputParser.parse(payload)?.kind == SourceKind.LINK
         schedule(id, requiresNetwork)
     }
 
@@ -61,9 +61,9 @@ internal class CaptureQueueScheduler(context: Context) {
         manager.enqueueUniquePeriodicWork(REPAIR_WORK, ExistingPeriodicWorkPolicy.KEEP, request).result.get()
     }
 
-    suspend fun enqueue(raw: String, id: String): String {
+    suspend fun enqueue(raw: String, id: String, selectedText: Boolean = false): String {
         ensureRepair()
-        val accepted = CaptureQueue(dao).enqueue(raw, id)
+        val accepted = CaptureQueue(dao).enqueue(raw, id, selectedText)
         dispatchBestEffort(accepted)
         return accepted
     }

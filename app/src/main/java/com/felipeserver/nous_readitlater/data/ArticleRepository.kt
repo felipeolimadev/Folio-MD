@@ -384,9 +384,15 @@ class ArticleRepository(
             val lease = CaptureLease(id, UUID.randomUUID().toString())
             if (captureQueueDao.begin(id, lease.token) != 1) return@withLock captureQueueDao.get(id)
             try {
-                val input = requireNotNull(SharedInputParser.parse(raw))
-                if (input.kind == SourceKind.TEXT) captureText(input.value, lease)
-                else captureLink(requireNotNull(input.url), lease)
+                if (entry.selectedText) {
+                    require(raw.isNotBlank() && raw.length <= 512 * 1024 &&
+                        raw.toByteArray(Charsets.UTF_8).size <= 512 * 1024)
+                    captureText(raw, lease)
+                } else {
+                    val input = requireNotNull(SharedInputParser.parse(raw))
+                    if (input.kind == SourceKind.TEXT) captureText(input.value, lease)
+                    else captureLink(requireNotNull(input.url), lease)
+                }
             } catch (cancelled: CancellationException) {
                 withContext(NonCancellable) { captureQueueDao.interrupt(id, lease.token) }
                 throw cancelled

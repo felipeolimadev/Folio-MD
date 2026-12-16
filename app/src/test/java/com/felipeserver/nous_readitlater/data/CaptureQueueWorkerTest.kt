@@ -26,6 +26,7 @@ class CaptureQueueWorkerTest {
             val queue = CaptureQueue(dao)
             val link = queue.enqueue("https://example.com/one")
             val text = queue.enqueue("Plain text")
+            val selected = queue.enqueue("Selection with https://example.com/embedded", selectedText = true)
             val running = queue.enqueue("https://example.com/two")
             val cancelled = queue.enqueue("Discard")
             val failed = queue.enqueue("Failed")
@@ -37,8 +38,8 @@ class CaptureQueueWorkerTest {
             val scheduled = mutableListOf<Pair<String, Boolean>>()
             val dispatcher = CaptureQueueDispatcher(dao) { id, network -> scheduled += id to network }
             dispatcher.repair(pageSize = 1)
-            assertEquals(mapOf(link to true, text to false, running to true), scheduled.toMap())
-            assertEquals(3, scheduled.size)
+            assertEquals(mapOf(link to true, text to false, running to true, selected to false), scheduled.toMap())
+            assertEquals(4, scheduled.size)
             assertFalse(CaptureQueueScheduler.workName(link) == CaptureQueueScheduler.workName(text))
             assertEquals("folio:capture:item:$link", CaptureQueueScheduler.workName(link))
             assertEquals("extracting", dao.get(running)?.status)

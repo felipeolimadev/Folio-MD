@@ -88,10 +88,15 @@ class DriveLateMediaOutboxTest {
             db.close()
             context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use {
                 it.execSQL("DROP TABLE late_media_outbox")
+                it.execSQL("CREATE TABLE capture_queue_old (id TEXT NOT NULL PRIMARY KEY, payload TEXT, status TEXT NOT NULL, createdAt INTEGER NOT NULL, attempts INTEGER NOT NULL, lease TEXT, articleId TEXT)")
+                it.execSQL("INSERT INTO capture_queue_old SELECT id, payload, status, createdAt, attempts, lease, articleId FROM capture_queue")
+                it.execSQL("DROP TABLE capture_queue")
+                it.execSQL("ALTER TABLE capture_queue_old RENAME TO capture_queue")
+                it.execSQL("CREATE INDEX index_capture_queue_status_createdAt ON capture_queue(status, createdAt)")
                 it.version = 7
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_7_8).build()
+                .addMigrations(ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9).build()
             assertEquals(article, db.articleDao().getArticle(id))
             assertEquals(job, db.offlineMediaDao().get(id))
             val entry = lateMediaEntry("a", id, 1, "op", SyncLocalImage(reference, "image/png", png()))

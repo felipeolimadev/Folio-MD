@@ -20,6 +20,7 @@ data class CaptureQueueEntry(
     val attempts: Int = 0,
     val lease: String? = null,
     val articleId: String? = null,
+    @ColumnInfo(defaultValue = "0") val selectedText: Boolean = false,
 )
 
 /** Bounded projection for the settings list, never loads full article payloads. */
@@ -107,13 +108,14 @@ internal object CaptureBatch {
 internal class CaptureQueue(private val dao: CaptureQueueDao) {
     // Keep each journal row safely below the Android CursorWindow limit.
     // Reject oversized payloads explicitly; the existing direct capture path is unchanged.
-    suspend fun enqueue(raw: String, id: String = UUID.randomUUID().toString()): String {
+    suspend fun enqueue(raw: String, id: String = UUID.randomUUID().toString(), selectedText: Boolean = false): String {
         require(raw.length <= 1_000_000 && raw.toByteArray(Charsets.UTF_8).size <= 512 * 1024) {
             "Conteúdo excede o limite da fila de captura."
         }
-        require(SharedInputParser.parse(raw) != null) { "O compartilhamento está vazio." }
+        require(if (selectedText) raw.isNotBlank() else SharedInputParser.parse(raw) != null) { "O compartilhamento está vazio." }
+        if (selectedText) require(raw.length <= 512 * 1024) { "O texto selecionado excede o limite." }
         require(UUID.fromString(id).toString() == id) { "Identificador de captura inválido." }
-        dao.insert(CaptureQueueEntry(id, raw, "pending", System.currentTimeMillis()))
+        dao.insert(CaptureQueueEntry(id, raw, "pending", System.currentTimeMillis(), selectedText = selectedText))
         return id
     }
 
