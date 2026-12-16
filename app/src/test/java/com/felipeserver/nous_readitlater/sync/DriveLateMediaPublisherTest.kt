@@ -1,0 +1,103 @@
+package com.felipeserver.nous_readitlater.sync
+
+import android.app.Application
+import android.graphics.Bitmap
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DriveLateMediaPublisherTest {
+    @get:Rule val temporary = TemporaryFolder()
+    private fun image(): SyncLocalImage {
+        val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+        return try {
+            SyncLocalImage("https://example.com/p.png", "image/png", ByteArrayOutputStream().use {
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                it.toByteArray()
+            })
+        } finally { bitmap.recycle() }
+    }
+
+    private class MemoryDrive : DriveSyncTransport {
+        val objects = linkedMapOf<String, Pair<String, ByteArray>>()
+        var generated = 0
+        var failAfterDescriptor = false
+        var afterPack: () -> Unit = {}
+        override suspend fun generateId() = "reserved-${++generated}"
+        override suspend fun create(id: String, name: String, mime: String, bytes: ByteArray) {
+            if (id in objects) throw DriveApiException(409, "exists")
+            objects[id] = name to bytes.copyOf()
+            if (name.startsWith("folio-v2-pack-")) afterPack()
+            if (name.startsWith(DriveLateMedia.PREFIX) && failAfterDescriptor) {
+                failAfterDescriptor = false
+                throw DriveApiException(503, "response lost")
+            }
+        }
+        override suspend fun get(id: String): ByteArray = requireNotNull(objects[id]).second.copyOf()
+        override suspend fun findFile(name: String): DriveFileRef? =
+            objects.entries.firstOrNull { it.value.first == name }?.let { DriveFileRef(it.key, name) }
+        override suspend fun startCursor() = error("unused")
+        override suspend fun listFiles(page: String?) = error("unused")
+        override suspend fun changes(cursor: String) = error("unused")
+    }
+
+    @Test fun responseLostAfterPublicationResumesSameObjectsAndPersistsReceipt() = runBlocking {
+        val drive = MemoryDrive()
+        val image = image()
+        val entry = lateMediaEntry("account-a", "article", 1L, "body", image)
+        fun publisher() = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { true }, { image })
+        drive.failAfterDescriptor = true
+        assertTrue(runCatching { publisher().publish(entry) }.exceptionOrNull() is DriveApiException)
+        assertEquals(entry, publisher().pendingEntry())
+        assertEquals(2, drive.generated)
+        assertEquals(2, drive.objects.size)
+        assertEquals(LateMediaPublishResult.Published, publisher().publish(entry))
+        assertNull(publisher().pendingEntry())
+        assertEquals(LateMediaPublishResult.AlreadyPublished, publisher().publish(entry))
+        assertEquals(2, drive.generated)
+        assertEquals(2, drive.objects.size)
+        val wire = drive.objects.values.single { it.first.startsWith(DriveLateMedia.PREFIX) }
+        val descriptor = DriveLateMedia.decode(wire.first, wire.second)
+        assertArrayEquals(image.bytes, descriptor.verifyImage(drive.get(descriptor.packId)))
+    }
+
+    @Test fun bodyChangeDuringPackUploadDoesNotPublishDescriptor() = runBlocking {
+        val drive = MemoryDrive()
+        val image = image()
+        val entry = lateMediaEntry("account-a", "article", 1L, "body", image)
+        var current = true
+        drive.afterPack = { current = false }
+        val publisher = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { current }, { image })
+        assertEquals(LateMediaPublishResult.Stale, publisher.publish(entry))
+        assertNull(publisher.pendingEntry())
+        assertEquals(1, drive.objects.size)
+        assertTrue(drive.objects.values.single().first.startsWith("folio-v2-pack-"))
+    }
+
+    @Test fun samePackReusedAcrossReferencesAndReceiptsAreAccountScoped() = runBlocking {
+        val drive = MemoryDrive()
+        val image = image()
+        val a = lateMediaEntry("account-a", "article", 1L, "body", image)
+        val other = image.copy(originalRef = "https://example.com/other.png")
+        val b = lateMediaEntry("account-a", "article", 1L, "body", other)
+        val publisher = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { true },
+            { if (it == a) image else other })
+        assertEquals(LateMediaPublishResult.Published, publisher.publish(a))
+        assertEquals(LateMediaPublishResult.Published, publisher.publish(b))
+        assertEquals(3, drive.objects.size)
+        assertEquals(3, drive.generated)
+        val differentAccount = DriveLateMediaPublisher(temporary.root, "account-b", drive, {}, { true }, { image })
+        assertTrue(runCatching { differentAccount.publish(a) }.isFailure)
+        assertNull(differentAccount.pendingEntry())
+    }
+}

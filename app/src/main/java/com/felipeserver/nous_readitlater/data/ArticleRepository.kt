@@ -8,6 +8,8 @@ import com.felipeserver.nous_readitlater.sync.DriveLateMedia
 import com.felipeserver.nous_readitlater.sync.OfflineImagePolicy
 import com.felipeserver.nous_readitlater.sync.DriveV2Codec
 import com.felipeserver.nous_readitlater.sync.lateMediaEntry
+import com.felipeserver.nous_readitlater.sync.LateMediaOutboxEntry
+import com.felipeserver.nous_readitlater.sync.SyncLocalImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -159,6 +161,26 @@ class ArticleRepository(
         return restoreCurrentSyncImage(accountId, descriptor.articleId, descriptor.bodyRevision,
             descriptor.bodyOperationId, descriptor.reference, descriptor.mime, bytes, eligibleOnly = true)
     }
+
+    internal suspend fun isCurrentLateMedia(entry: LateMediaOutboxEntry): Boolean =
+        database.withTransaction {
+            if (!isCurrentSyncContent(entry.accountId, entry.articleId, entry.bodyRevision, entry.bodyOperationId))
+                return@withTransaction false
+            val body = syncDao.states(entry.accountId, entry.articleId)
+                .firstOrNull { it.field == "primaryMarkdown" }?.toSyncFieldStamp() ?: return@withTransaction false
+            val markdown = dao.getArticle(entry.articleId)?.primaryMarkdown ?: return@withTransaction false
+            body.value == markdown && entry.reference in OfflineImagePolicy.references(markdown)
+        }
+
+    internal suspend fun readCurrentLateMedia(entry: LateMediaOutboxEntry): SyncLocalImage? =
+        withContext(Dispatchers.IO) {
+            if (!isCurrentLateMedia(entry)) return@withContext null
+            val image = syncMediaStore.readCapturedImage(entry.articleId, entry.reference) ?: return@withContext null
+            image.takeIf {
+                lateMediaEntry(entry.accountId, entry.articleId, entry.bodyRevision, entry.bodyOperationId, it) == entry
+                    && isCurrentLateMedia(entry)
+            }
+        }
 
     /**
      * Discover a bounded page of previously committed media jobs, including
