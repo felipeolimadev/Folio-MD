@@ -3,6 +3,7 @@ package com.felipeserver.nous_readitlater
 import android.app.Application
 import com.felipeserver.nous_readitlater.data.ArticleDatabase
 import com.felipeserver.nous_readitlater.data.ArticleRepository
+import com.felipeserver.nous_readitlater.data.CaptureQueueScheduler
 import com.felipeserver.nous_readitlater.data.SavedArticle
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.BufferOverflow
@@ -37,6 +38,13 @@ class ReaderApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        backgroundScope.launch(Dispatchers.IO) {
+            try {
+                CaptureQueueScheduler(this@ReaderApplication).recover()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) { /* retry on next launch; journal is untouched */ }
+        }
         backgroundScope.launch(Dispatchers.Default) {
             for (article in readerPrewarm) {
                 try {

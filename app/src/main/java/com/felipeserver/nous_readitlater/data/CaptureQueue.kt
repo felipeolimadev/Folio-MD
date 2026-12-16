@@ -3,6 +3,9 @@ package com.felipeserver.nous_readitlater.data
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
+import java.io.IOException
+import java.net.ProtocolException
+import javax.net.ssl.SSLException
 
 /**
  * Local operation journal. A completed row retains only its operation ID and
@@ -33,6 +36,9 @@ interface CaptureQueueDao {
     @Query("SELECT id FROM capture_queue WHERE status IN ('pending', 'running') ORDER BY createdAt, id LIMIT :limit")
     suspend fun recoverableIds(limit: Int): List<String>
 
+    @Query("SELECT id FROM capture_queue WHERE status IN ('pending', 'running') AND id > :after ORDER BY id LIMIT :limit")
+    suspend fun recoverableIdsAfter(after: String, limit: Int): List<String>
+
     @Query("UPDATE capture_queue SET status = 'running', lease = :lease, attempts = attempts + 1 WHERE id = :id AND status IN ('pending', 'running') AND payload IS NOT NULL")
     suspend fun begin(id: String, lease: String): Int
 
@@ -45,7 +51,7 @@ interface CaptureQueueDao {
     @Query("UPDATE capture_queue SET status = 'pending', lease = NULL WHERE id = :id AND status = 'running' AND lease = :lease")
     suspend fun interrupt(id: String, lease: String): Int
 
-    @Query("UPDATE capture_queue SET status = 'pending', lease = NULL WHERE id = :id AND status = 'failed' AND payload IS NOT NULL")
+    @Query("UPDATE capture_queue SET status = 'pending', lease = NULL, attempts = 0 WHERE id = :id AND status = 'failed' AND payload IS NOT NULL")
     suspend fun retry(id: String): Int
 
     @Query("UPDATE capture_queue SET status = 'cancelled', payload = NULL, lease = NULL WHERE id = :id AND status IN ('pending', 'running', 'failed')")
@@ -69,3 +75,25 @@ internal class CaptureQueue(private val dao: CaptureQueueDao) {
 internal data class CaptureLease(val id: String, val token: String)
 
 internal class CaptureLeaseLost : IllegalStateException("Capture no longer owns the queue item")
+
+
+/** WorkManager's exponential backoff starts at 30 s. Do not retry permanent
+ * failures or shorten a server's Retry-After. Longer/date-form headers are
+ * left for manual retry until persistent per-item deadlines are implemented.
+ */
+internal object CaptureQueueRetry {
+    const val MAX_ATTEMPTS = 4
+    const val BACKOFF_SECONDS = 30L
+    private val transientHttp = setOf(408, 429, 500, 502, 503, 504)
+
+    fun shouldRetry(failure: Exception, attempt: Int): Boolean {
+        if (attempt !in 1 until MAX_ATTEMPTS) return false
+        if (failure is SSLException || failure is ProtocolException) return false
+        if (failure is CaptureHttpException) {
+            if (failure.status !in transientHttp) return false
+            val header = failure.retryAfter?.trim()?.takeIf { it.isNotEmpty() }
+            if (header != null && header.toLongOrNull()?.let { it in 0L..BACKOFF_SECONDS } != true) return false
+        }
+        return failure is IOException
+    }
+}

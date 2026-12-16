@@ -223,7 +223,7 @@ class ArticleRepository(
      * process death. Lease validation occurs inside the article transaction.
      * Direct/manual capture keeps its previous behavior.
      */
-    internal suspend fun captureQueued(id: String): CaptureQueueEntry? = withContext(Dispatchers.IO) {
+    internal suspend fun captureQueued(id: String, retryTransient: Boolean = false): CaptureQueueEntry? = withContext(Dispatchers.IO) {
         queueMutex.withLock {
             val entry = captureQueueDao.get(id) ?: return@withLock null
             val raw = entry.payload ?: return@withLock entry
@@ -238,8 +238,12 @@ class ArticleRepository(
                 throw cancelled
             } catch (_: CaptureLeaseLost) {
                 // Another attempt or cancellation owns the item now.
-            } catch (_: Exception) {
-                captureQueueDao.fail(id, lease.token)
+            } catch (failure: Exception) {
+                if (retryTransient && CaptureQueueRetry.shouldRetry(failure, entry.attempts + 1)) {
+                    captureQueueDao.interrupt(id, lease.token)
+                } else {
+                    captureQueueDao.fail(id, lease.token)
+                }
             }
             captureQueueDao.get(id)
         }
