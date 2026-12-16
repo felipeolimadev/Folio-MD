@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -278,16 +279,24 @@ internal fun ShareOverlayContent(
             }.shadow(16.dp, shape, clip = false)
                 .border(1.dp, FolioPalette.Border, shape)
                 .animateContentSize(animationSpec = if (reduceMotion) snap() else tween(300))
-                .testTag("share-capture-card"),
+                .testTag("share-capture-card")
+                .then(if (state is ShareCaptureState.Saved) {
+                    // The entire capsule, including its padding, is a single accessible action.
+                    Modifier.clip(shape)
+                        .clickable(role = Role.Button, onClickLabel = "Abrir artigo salvo") {
+                            onOpen(state.articleId)
+                        }
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                } else Modifier),
             shape = shape, optical = false,
         ) {
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(rememberScrollState())
                 .padding(if (capsule) 14.dp else 20.dp),
                 verticalArrangement = Arrangement.spacedBy(if (capsule) 0.dp else 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth().then(if (capsule && state is ShareCaptureState.Saved)
-                        Modifier.clickable { onOpen(state.articleId) } else Modifier)
-                        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                    modifier = Modifier.fillMaxWidth().then(if (!capsule)
+                        Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+                    else Modifier)) {
                     Box(Modifier.size(42.dp).clip(CircleShape)
                         .background(if (state is ShareCaptureState.Failed) FolioPalette.Clay.copy(alpha = .15f) else FolioPalette.OliveSoft),
                         contentAlignment = Alignment.Center) {

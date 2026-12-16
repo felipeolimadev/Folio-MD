@@ -105,3 +105,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-share-capture-002] [main] **Melhorias:** Confirma o salvamento diretamente em cápsula compacta após retorno do repositório, sem exigir escolha de ação. Fecha após 2s ajustados à acessibilidade, com deadline monotônico e encerramento único por captura. Mantém erro e retry; efeitos compartilhados e fila durável pendentes.
 
 - [folio-share-capture-003] [main] **Correções:** Mantém o tempo restante da confirmação quando outra captura, janela ou mudança de configuração interrompe a exibição; conta somente a atividade retomada e ignora encerramentos de observadores antigos. Testes de orçamento e isolamento preparados; validação JVM pendente.
+
+- [folio-share-capture-004] [main] **Melhorias:** Torna toda a cápsula de confirmação um alvo de toque acessível para abrir o artigo salvo, inclusive suas margens internas, sem aumentar sua altura nem introduzir botões adicionais. Preserva processamento sem ação de abertura e erro com retry; teste de toque nas margens e papel Button preparado.

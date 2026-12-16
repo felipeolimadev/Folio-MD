@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -101,6 +104,7 @@ class ShareCaptureSheetTest {
         fun height() = card.getUnclippedBoundsInRoot().let { it.bottom - it.top }
         compose.onNodeWithText("Salvando no Folio", useUnmergedTree = true).assertIsDisplayed()
         assertTrue("Saving must not cover the screen", height() < 340.dp)
+        card.assertHasNoClickAction()
         capture("saving")
         val savingHeight = height()
         compose.runOnIdle { state.value = ShareCaptureState.Saved("saved-id", metadata) }
@@ -109,10 +113,15 @@ class ShareCaptureSheetTest {
         compose.onNodeWithText("Fechar").assertDoesNotExist()
         compose.onNodeWithText("Toque para abrir", useUnmergedTree = true).assertIsDisplayed()
         assertTrue("Success must contract immediately", height() < savingHeight)
+        card.assertHasClickAction()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        assertTrue("Confirmation touch target is at least 48dp high", height() >= 48.dp)
         capture("compact")
-        compose.onNodeWithText("Artigo salvo").performClick()
+        // Tap inside the capsule padding, outside the old clickable Row.
+        card.performTouchInput { click(Offset(8.dp.toPx(), center.y)) }
         compose.runOnIdle { assertEquals("saved-id", opened); assertEquals(0, closes) }
         compose.runOnIdle { state.value = ShareCaptureState.Failed("Confira sua conexão e tente novamente.", presentation = metadata) }
+        card.assertHasNoClickAction()
         compose.onNodeWithText("Tentar novamente").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, retries) }
         capture("error")
