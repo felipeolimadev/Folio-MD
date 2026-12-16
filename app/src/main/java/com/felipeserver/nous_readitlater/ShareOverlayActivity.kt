@@ -8,16 +8,9 @@ import android.view.accessibility.AccessibilityManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -36,9 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -76,6 +67,7 @@ import kotlinx.coroutines.launch
 
 internal const val CAPTURE_CONFIRMATION_MILLIS = 2000
 private const val CAPTURE_FOREGROUND_WAIT_MILLIS = 3000L
+internal const val SHARE_FOREGROUND_WAIT_MILLIS = 6000L
 private const val CAPTURE_OPERATION_KEY = "folio.capture.operation"
 private const val CAPTURE_WAVE_CLAIMED_KEY = "folio.capture.wave_claimed"
 private const val MAX_SHARED_TEXT_CHARS = 1_000_000
@@ -96,9 +88,9 @@ internal fun captureConfirmationMillis(
     style: FolioCaptureEffectStyle, saved: Boolean, reduced: Boolean, durationScale: Float = 1f,
 ): Int {
     if (!saved || reduced || style == FolioCaptureEffectStyle.Elegant) return CAPTURE_CONFIRMATION_MILLIS
-    // Reference is the original 4.18s timeline, after the 340ms morph.
+    // Reference is the original 4.18s timeline; budget begins after morph.
     // Do not close the surface halfway through its optical effect.
-    return (340 + 4180 * durationScale.coerceIn(.1f, 10f) + 280).toInt()
+    return (4180 * durationScale.coerceIn(.3f, 3f) + 620).toInt()
         .coerceAtLeast(CAPTURE_CONFIRMATION_MILLIS)
 }
 
@@ -205,12 +197,13 @@ internal suspend fun awaitCaptureOutcome(
 internal suspend fun submitDurableCapture(
     context: Context, raw: String, id: String, retry: Boolean,
     onStage: (CaptureStage) -> Unit = {},
+    waitMillis: Long = CAPTURE_FOREGROUND_WAIT_MILLIS,
 ): CaptureOutcome {
     val app = context.applicationContext
     val scheduler = CaptureQueueScheduler(app)
     scheduler.enqueue(raw, id)
     if (retry) scheduler.retry(id)
-    return awaitCaptureOutcome(ArticleDatabase.get(app).captureQueueDao().observe(id), onStage = onStage)
+    return awaitCaptureOutcome(ArticleDatabase.get(app).captureQueueDao().observe(id), waitMillis = waitMillis, onStage = onStage)
 }
 
 /** Recognize explicit URL-only lists, not prose containing incidental links.
@@ -342,7 +335,7 @@ class ShareOverlayActivity : ComponentActivity() {
                 ShareCaptureViewModel(
                     captureContent = app.articleRepository::captureSharedContent,
                     queuedCapture = { raw, id, retry, onStage ->
-                        submitDurableCapture(app, raw, id, retry, onStage)
+                        submitDurableCapture(app, raw, id, retry, onStage, waitMillis = SHARE_FOREGROUND_WAIT_MILLIS)
                     },
                     operationId = operationId,
                     batchCapture = { raw, id -> CaptureQueueScheduler(app).enqueueBatch(raw, id) },
@@ -364,23 +357,27 @@ class ShareOverlayActivity : ComponentActivity() {
                 glass = FolioGlassStyle.copy(contour = readFolioContour(this@ShareOverlayActivity)),
                 performance = readFolioPerformance(this@ShareOverlayActivity), performanceWindow = window) {
                 val state by captureModel.state.collectAsState()
-                // A retained, operation-scoped gate prevents replay on rotation or recreation.
-                var waveEvent by remember { mutableStateOf<Long?>(null) }
                 val saved = state is ShareCaptureState.Saved
-                LaunchedEffect(saved) {
-                    if (saved && captureModel.completion.claimSuccessWave()) {
-                        waveEvent = UUID.fromString(operationId).mostSignificantBits
-                    } else if (!saved) waveEvent = null
-                }
+                val confirmation = saved || state is ShareCaptureState.Queued
+                // Keep this decision stable through recompositions; a restored success
+                // gets the same success slot but no repeated optical event.
+                val playWave = remember(saved) { saved && !captureModel.completion.hasClaimedWave() }
+                var morphSettled by remember(confirmation, saved) { mutableStateOf(false) }
                 ShareOverlayContent(
                     state, captureModel::retry, ::closeCapture,
-                    onOpen = ::openFolio, waveEventId = waveEvent, effectStyle = effectStyle,
+                    onOpen = ::openFolio,
+                    waveEventId = UUID.fromString(operationId).mostSignificantBits,
+                    effectStyle = effectStyle,
+                    playSuccessWave = playWave,
+                    onMorphComplete = {
+                        if (saved && playWave) captureModel.completion.claimSuccessWave()
+                        morphSettled = true
+                    },
                 )
-                // Confirm once for this retained operation, not each presentation object. Rotation
-                // does not restart the confirmation budget or permit a second action.
-                val confirmation = state is ShareCaptureState.Saved || state is ShareCaptureState.Queued
-                LaunchedEffect(confirmation) {
-                    if (confirmation) {
+                // Start the retained accessibility budget only when the confirmation
+                // surface is settled. The shared component has no internal timer.
+                LaunchedEffect(confirmation, saved, morphSettled) {
+                    if (confirmation && morphSettled) {
                         val accessibility = getSystemService(AccessibilityManager::class.java)
                         val baseTimeout = captureConfirmationMillis(effectStyle, saved,
                             reduceMotion || reduceTransparency, MotionSettings.duration)
@@ -439,160 +436,158 @@ internal fun ShareOverlayContent(
     onOpen: (String) -> Unit,
     waveEventId: Long? = null,
     effectStyle: FolioCaptureEffectStyle = FolioCaptureEffectStyle.Reference,
+    playSuccessWave: Boolean = true,
+    onMorphComplete: () -> Unit = {},
 ) {
-    // Folio's retained motion preference must also reach the remote optical
-    // primitives. Quiet material alone does not stop the beam's frame loop.
     ProvideNousMorphMotion(
         if (LocalReduceMotion.current) NousMorphMotion.Reduced else LocalNousMorphMotion.current,
     ) {
-        ShareOverlaySurface(state, onRetry, onClose, onOpen, waveEventId, effectStyle)
+        val presentationState = when (state) {
+            is ShareCaptureState.Saving -> NousTransientFeedbackState.Processing
+            is ShareCaptureState.Saved -> if (playSuccessWave) NousTransientFeedbackState.Success else NousTransientFeedbackState.Queued
+            is ShareCaptureState.Queued -> NousTransientFeedbackState.Queued
+            is ShareCaptureState.Failed -> NousTransientFeedbackState.Error
+        }
+        // Slots remain bound to their own domain state while outgoing content fades.
+        // Never replace the outgoing saving content with the success label.
+        var previousSaving by remember { mutableStateOf<ShareCaptureState.Saving?>(null) }
+        var previousError by remember { mutableStateOf<ShareCaptureState.Failed?>(null) }
+        var previousSaved by remember { mutableStateOf<ShareCaptureState.Saved?>(null) }
+        var previousQueued by remember { mutableStateOf<ShareCaptureState.Queued?>(null) }
+        SideEffect {
+            when (state) {
+                is ShareCaptureState.Saving -> previousSaving = state
+                is ShareCaptureState.Failed -> previousError = state
+                is ShareCaptureState.Saved -> previousSaved = state
+                is ShareCaptureState.Queued -> previousQueued = state
+            }
+        }
+        val reference = effectStyle == FolioCaptureEffectStyle.Reference
+        val waiting = state is ShareCaptureState.Saving && state.stage == CaptureStage.Waiting
+        val beam = (if (reference) NousBeamStyle.ReferenceLarge else NousBeamStyle.Elegant)
+            .let { if (waiting) it.copy(intensity = 0f) else it }
+        BoxWithConstraints(
+            Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 16.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            val availableHeight = maxHeight
+            val cardWidth = minOf(maxWidth, 420.dp)
+            val capsuleWidth = minOf(maxWidth, 292.dp)
+            NousTransientFeedback(
+                operationId = waveEventId ?: 0L,
+                state = presentationState,
+                onDismiss = {},
+                dismissalMode = NousFeedbackDismissalMode.External,
+                modifier = Modifier.testTag("share-capture-card").then(
+                    if (state is ShareCaptureState.Saved) Modifier.clickable(
+                        role = Role.Button, onClickLabel = "Abrir artigo salvo",
+                    ) { onOpen(state.articleId) } else Modifier
+                ),
+                surfaceColor = FolioPalette.Surface,
+                accentColor = if (reference) Color(0xFF35BA00) else FolioPalette.Olive,
+                beamStyle = beam,
+                waveStyle = if (reference) NousWaveStyle.ReferenceCenter else NousWaveStyle.Elegant,
+                cardCornerRadius = 26.dp,
+                capsuleCornerRadius = 32.dp,
+                morphAlignment = Alignment.BottomCenter,
+                morphMillis = 320,
+                onMorphComplete = { _, _ -> onMorphComplete() },
+                processingContent = {
+                    val value = state as? ShareCaptureState.Saving ?: previousSaving
+                    if (value != null) ShareCaptureSlot(value, cardWidth, availableHeight, onRetry, onClose)
+                },
+                errorContent = {
+                    val value = state as? ShareCaptureState.Failed ?: previousError
+                    if (value != null) ShareCaptureSlot(value, cardWidth, availableHeight, onRetry, onClose)
+                },
+                successContent = {
+                    val value = state as? ShareCaptureState.Saved ?: previousSaved
+                    if (value != null) ShareCaptureSlot(value, capsuleWidth, availableHeight, onRetry, onClose)
+                },
+                queuedContent = {
+                    // A restored success uses the neutral morph state solely to suppress
+                    // wave replay. Its content and action remain actual committed success.
+                    val value = if (state is ShareCaptureState.Saved && !playSuccessWave) state
+                        else state as? ShareCaptureState.Queued ?: previousQueued
+                    if (value != null) ShareCaptureSlot(value, capsuleWidth, availableHeight, onRetry, onClose)
+                },
+            )
+        }
     }
 }
 
 @Composable
-private fun ShareOverlaySurface(
+private fun ShareCaptureSlot(
     state: ShareCaptureState,
+    width: androidx.compose.ui.unit.Dp,
+    availableHeight: androidx.compose.ui.unit.Dp,
     onRetry: () -> Unit,
     onClose: () -> Unit,
-    onOpen: (String) -> Unit,
-    waveEventId: Long?,
-    effectStyle: FolioCaptureEffectStyle,
 ) {
-    val reduceMotion = LocalReduceMotion.current || LocalNousMorphMotion.current == NousMorphMotion.Reduced
     val capsule = state is ShareCaptureState.Saved || state is ShareCaptureState.Queued
-    // A single shape owns all painting and hit testing during the size change.
-    // The wave must sample the settled confirmation, not the disappearing card.
-    var settledWave by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(state is ShareCaptureState.Saved, waveEventId, reduceMotion) {
-        settledWave = null
-        if (state is ShareCaptureState.Saved && waveEventId != null && !reduceMotion) {
-            delay(340)
-            settledWave = waveEventId
-        }
-    }
-    var entered by remember { mutableStateOf(reduceMotion) }
-    LaunchedEffect(Unit) { entered = true }
-    val entrance by animateFloatAsState(if (entered) 1f else 0f,
-        animationSpec = if (reduceMotion) snap() else tween(280), label = "capture-entrance")
-    val corner by animateDpAsState(if (capsule) 32.dp else 26.dp,
-        animationSpec = if (reduceMotion) snap() else tween(280), label = "capture-corner")
-    val shape = RoundedCornerShape(corner)
-    BoxWithConstraints(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 16.dp),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        val availableHeight = maxHeight
-        val targetWidth = if (capsule) minOf(maxWidth, 292.dp) else minOf(maxWidth, 420.dp)
-        val width by animateDpAsState(targetWidth, animationSpec = if (reduceMotion) snap() else tween(300),
-            label = "capture-width")
-        Box(
-            modifier = Modifier.width(width).graphicsLayer {
-                alpha = entrance
-                translationY = (1f - entrance) * 24.dp.toPx()
-                scaleX = .96f + .04f * entrance
-                scaleY = scaleX
-            }.shadow(16.dp, shape, clip = false)
-                .clip(shape)
-                .border(1.dp, FolioPalette.Border, shape)
-                // Shared optical primitives, not copies of the renderer. The retained
-                // Folio owner still controls dismissal (including queued confirmations).
-                .nousDistortionWave(
-                    eventId = if (state is ShareCaptureState.Saved) settledWave else null,
-                    preset = if (effectStyle == FolioCaptureEffectStyle.Reference)
-                        NousWavePreset.ReferenceCenter else NousWavePreset.Elegant,
-                    origin = Offset(.5f, .5f), shape = shape,
-                    color = if (effectStyle == FolioCaptureEffectStyle.Reference) Color.Unspecified else FolioPalette.Olive,
-                )
-                .nousActivityBeam(
-                    active = state is ShareCaptureState.Saving && state.stage != CaptureStage.Waiting,
-                    shape = shape,
-                    preset = if (effectStyle == FolioCaptureEffectStyle.Reference)
-                        NousBeamPreset.Reference else NousBeamPreset.Elegant,
-                    color = if (effectStyle == FolioCaptureEffectStyle.Reference) Color.Unspecified else FolioPalette.Olive,
-                    style = if (effectStyle == FolioCaptureEffectStyle.Reference)
-                        NousBeamStyle.ReferenceSmall else NousBeamStyle.Elegant,
-                )
-                .testTag("share-capture-card")
-                .then(if (state is ShareCaptureState.Saved) {
-                    // The entire capsule, including its padding, is a single accessible action.
-                    Modifier.clip(shape)
-                        .clickable(role = Role.Button, onClickLabel = "Abrir artigo salvo") {
-                            onOpen(state.articleId)
-                        }
-                        .semantics { liveRegion = LiveRegionMode.Polite }
-                } else Modifier)
-                .background(FolioPalette.Surface)
-                .animateContentSize(
-                    animationSpec = if (reduceMotion) snap() else tween(300),
-                    alignment = Alignment.BottomCenter,
-                ),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            Column(Modifier.fillMaxWidth().heightIn(max = availableHeight).verticalScroll(rememberScrollState())
-                .padding(if (capsule) 14.dp else 20.dp),
-                verticalArrangement = Arrangement.spacedBy(if (capsule) 0.dp else 14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth().then(if (state !is ShareCaptureState.Saved)
-                        Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-                    else Modifier)) {
-                    Box(Modifier.size(42.dp).clip(CircleShape)
-                        .background(if (state is ShareCaptureState.Failed) FolioPalette.Clay.copy(alpha = .15f) else FolioPalette.OliveSoft),
-                        contentAlignment = Alignment.Center) {
-                        when (state) {
-                            is ShareCaptureState.Saving -> GlassLoader(size = 24.dp, color = FolioPalette.Olive, label = "Salvando")
-                            is ShareCaptureState.Saved -> Icon(Icons.Outlined.Check, null, tint = FolioPalette.Olive)
-                            is ShareCaptureState.Queued -> Icon(Icons.Outlined.Schedule, null, tint = FolioPalette.Secondary)
-                            is ShareCaptureState.Failed -> Icon(Icons.Outlined.Info, null, tint = FolioPalette.Clay)
-                        }
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(when (state) {
-                            is ShareCaptureState.Saving -> "Salvando no Folio"
-                            is ShareCaptureState.Saved -> "Artigo salvo"
-                            is ShareCaptureState.Queued -> state.batchCount?.let {
-                                if (it == 1) "1 link registrado" else "$it links registrados"
-                            } ?: "Na fila de salvamento"
-                            is ShareCaptureState.Failed -> "Não foi possível salvar"
-                        }, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FrauncesDisplay),
-                            color = FolioPalette.Ink)
-                        Text(when (state) {
-                            is ShareCaptureState.Saving -> state.stage?.label ?: "Capturando e preparando a leitura"
-                            is ShareCaptureState.Saved -> "Toque para abrir"
-                            is ShareCaptureState.Queued -> if (state.batchCount != null) "Acompanhe em Ajustes"
-                                else "Processamento em segundo plano"
-                            is ShareCaptureState.Failed -> state.message
-                        }, style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
-                    }
+    Column(Modifier.width(width).heightIn(max = availableHeight).verticalScroll(rememberScrollState())
+        .padding(if (capsule) 14.dp else 20.dp),
+        verticalArrangement = Arrangement.spacedBy(if (capsule) 0.dp else 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().then(if (state !is ShareCaptureState.Saved)
+                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            else Modifier)) {
+            Box(Modifier.size(42.dp).clip(CircleShape)
+                .background(if (state is ShareCaptureState.Failed) FolioPalette.Clay.copy(alpha = .15f) else FolioPalette.OliveSoft),
+                contentAlignment = Alignment.Center) {
+                when (state) {
+                    is ShareCaptureState.Saving -> GlassLoader(size = 24.dp, color = FolioPalette.Olive, label = "Salvando")
+                    is ShareCaptureState.Saved -> Icon(Icons.Outlined.Check, null, tint = FolioPalette.Olive)
+                    is ShareCaptureState.Queued -> Icon(Icons.Outlined.Schedule, null, tint = FolioPalette.Secondary)
+                    is ShareCaptureState.Failed -> Icon(Icons.Outlined.Info, null, tint = FolioPalette.Clay)
                 }
-                if (!capsule) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(FolioPalette.Muted).padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(FolioPalette.OliveSoft),
-                            contentAlignment = Alignment.Center) {
-                            val thumbnail = state.presentation.thumbnail
-                            if (thumbnail != null) AsyncImage(model = thumbnail, contentDescription = null,
-                                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            else Icon(if (state.presentation.source == "Texto compartilhado") Icons.Outlined.Description else Icons.Outlined.Link,
-                                null, tint = FolioPalette.Olive)
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(state.presentation.title, fontFamily = FrauncesDisplay, style = MaterialTheme.typography.titleMedium,
-                                color = FolioPalette.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            val subtitle = listOfNotNull(state.presentation.source.takeIf { it.isNotBlank() },
-                                state.presentation.minutes?.let { "$it min de leitura" }).joinToString(" · ")
-                            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.labelSmall, color = FolioPalette.Secondary,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    when (state) {
-                        is ShareCaptureState.Saving -> Unit // Real stage label already communicates progress.
-                        is ShareCaptureState.Saved, is ShareCaptureState.Queued -> Unit // Confirmations are compact.
-                        is ShareCaptureState.Failed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            GlassTextAction("Fechar", onClose, accent = FolioPalette.Secondary)
-                            if (state.canRetry) FolioPrimaryAction(onClick = onRetry, modifier = Modifier.weight(1f)) { Text("Tentar novamente") }
-                        }
-                    }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(when (state) {
+                    is ShareCaptureState.Saving -> "Salvando no Folio"
+                    is ShareCaptureState.Saved -> "Artigo salvo"
+                    is ShareCaptureState.Queued -> state.batchCount?.let {
+                        if (it == 1) "1 link registrado" else "$it links registrados"
+                    } ?: "Na fila de salvamento"
+                    is ShareCaptureState.Failed -> "Não foi possível salvar"
+                }, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FrauncesDisplay),
+                    color = FolioPalette.Ink)
+                Text(when (state) {
+                    is ShareCaptureState.Saving -> state.stage?.label ?: "Capturando e preparando a leitura"
+                    is ShareCaptureState.Saved -> "Toque para abrir"
+                    is ShareCaptureState.Queued -> if (state.batchCount != null) "Acompanhe em Ajustes"
+                        else "Processamento em segundo plano"
+                    is ShareCaptureState.Failed -> state.message
+                }, style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
+            }
+        }
+        if (!capsule) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(FolioPalette.Muted).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(FolioPalette.OliveSoft),
+                    contentAlignment = Alignment.Center) {
+                    val thumbnail = state.presentation.thumbnail
+                    if (thumbnail != null) AsyncImage(model = thumbnail, contentDescription = null,
+                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else Icon(if (state.presentation.source == "Texto compartilhado") Icons.Outlined.Description else Icons.Outlined.Link,
+                        null, tint = FolioPalette.Olive)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(state.presentation.title, fontFamily = FrauncesDisplay, style = MaterialTheme.typography.titleMedium,
+                        color = FolioPalette.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    val subtitle = listOfNotNull(state.presentation.source.takeIf { it.isNotBlank() },
+                        state.presentation.minutes?.let { "$it min de leitura" }).joinToString(" · ")
+                    if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.labelSmall, color = FolioPalette.Secondary,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            when (state) {
+                is ShareCaptureState.Saving -> Unit // Real stage label already communicates progress.
+                is ShareCaptureState.Saved, is ShareCaptureState.Queued -> Unit // Confirmations are compact.
+                is ShareCaptureState.Failed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    GlassTextAction("Fechar", onClose, accent = FolioPalette.Secondary)
+                    if (state.canRetry) FolioPrimaryAction(onClick = onRetry, modifier = Modifier.weight(1f)) { Text("Tentar novamente") }
                 }
             }
         }

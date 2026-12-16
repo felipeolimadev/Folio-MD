@@ -340,6 +340,22 @@ class ShareCaptureSheetTest {
         assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false))
     }
 
+    @Test fun restoredSuccessKeepsSuccessContentAndActionWithoutReplayingWave() {
+        var opened: String? = null
+        var settled = 0
+        compose.setContent {
+            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+                ShareOverlayContent(ShareCaptureState.Saved("restored", CapturePresentation()),
+                    onRetry = {}, onClose = {}, onOpen = { opened = it }, waveEventId = 123L,
+                    playSuccessWave = false, onMorphComplete = { settled++ })
+            }
+        }
+        compose.onNodeWithText("Artigo salvo", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Na fila de salvamento").assertDoesNotExist()
+        compose.onNodeWithTag("share-capture-card").assertHasClickAction().performClick()
+        compose.runOnIdle { assertEquals("restored", opened); assertEquals(1, settled) }
+    }
+
     private fun exercise(dark: Boolean, suffix: String) {
         val metadata = CapturePresentation("Neuralink and the Brain’s Magical Future", "waitbutwhy.com", 18)
         val state = mutableStateOf<ShareCaptureState>(ShareCaptureState.Saving(metadata.copy(minutes = null)))
@@ -371,12 +387,14 @@ class ShareCaptureSheetTest {
         }
         capture("persisting")
         val savingHeight = height()
+        val savingBottom = card.getUnclippedBoundsInRoot().bottom
         compose.runOnIdle { state.value = ShareCaptureState.Saved("saved-id", metadata) }
         compose.onNodeWithText("Abrir agora").assertDoesNotExist()
         compose.onNodeWithText("Ver biblioteca").assertDoesNotExist()
         compose.onNodeWithText("Fechar").assertDoesNotExist()
         compose.onNodeWithText("Toque para abrir", useUnmergedTree = true).assertIsDisplayed()
         assertTrue("Success must contract immediately", height() < savingHeight)
+        assertEquals("Bottom anchor must remain fixed", savingBottom.value, card.getUnclippedBoundsInRoot().bottom.value, 1f)
         card.assertHasClickAction()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         assertTrue("Confirmation touch target is at least 48dp high", height() >= 48.dp)
