@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.felipeserver.nous_readitlater.data.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +57,28 @@ class OfflineMediaWorkTest {
             assertFalse(processor.run("a", OFFLINE_MEDIA_MAX_ROUNDS))
             assertEquals(0, calls)
             assertEquals(OfflineMediaJob("a", "partial", 8, 3), db.offlineMediaDao().get("a"))
+        } finally { db.close() }
+    }
+
+    @Test fun explicitRetryReopensOnlyPartialAndPreservesCounts() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        try {
+            val dao = db.offlineMediaDao()
+            db.articleDao().upsertArticle(article("a"))
+            dao.insert(OfflineMediaJob("a", "partial", 8, 3))
+            assertEquals(1, dao.observePartialCount().first())
+            assertEquals(listOf(OfflineMediaSummary("a", "Title", 8, 3)), dao.observePartial(5, 0).first())
+            assertEquals(1, dao.reopenPartial("a"))
+            assertEquals(0, dao.observePartialCount().first())
+            assertEquals(1, dao.observePendingCount().first())
+            assertTrue(dao.observePartial(5, 0).first().isEmpty())
+            assertEquals(OfflineMediaJob("a", "pending", 8, 3), dao.get("a"))
+            assertEquals(0, dao.reopenPartial("a"))
+            assertEquals(listOf("a"), dao.pending("", 10))
+            dao.finish("a", "eligible_done", 8, 8)
+            assertEquals(0, dao.reopenPartial("a"))
+            db.articleDao().deleteArticle("a")
+            assertEquals(0, dao.reopenPartial("a"))
         } finally { db.close() }
     }
 

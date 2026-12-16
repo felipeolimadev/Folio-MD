@@ -8,6 +8,7 @@ import com.felipeserver.nous_readitlater.data.ArticleEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.Flow
 import java.util.concurrent.TimeUnit
 
 @Entity(tableName = "offline_media_jobs",
@@ -20,6 +21,13 @@ data class OfflineMediaJob(
     val present: Int = 0,
 )
 
+data class OfflineMediaSummary(
+    val articleId: String,
+    val title: String,
+    val eligible: Int,
+    val present: Int,
+)
+
 @Dao
 interface OfflineMediaDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -30,6 +38,19 @@ interface OfflineMediaDao {
 
     @Query("SELECT * FROM offline_media_jobs WHERE articleId = :id")
     suspend fun get(id: String): OfflineMediaJob?
+
+    @Query("SELECT COUNT(*) FROM offline_media_jobs WHERE status = 'partial'")
+    fun observePartialCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM offline_media_jobs WHERE status = 'pending'")
+    fun observePendingCount(): Flow<Int>
+
+    @Query("SELECT m.articleId, a.title, m.eligible, m.present FROM offline_media_jobs m JOIN articles a ON a.id = m.articleId WHERE m.status = 'partial' ORDER BY m.articleId LIMIT :limit OFFSET :offset")
+    fun observePartial(limit: Int, offset: Int): Flow<List<OfflineMediaSummary>>
+
+    // Explicit retry only; keep counts and never reopen a pending or completed job.
+    @Query("UPDATE offline_media_jobs SET status = 'pending' WHERE articleId = :id AND status = 'partial'")
+    suspend fun reopenPartial(id: String): Int
 
     @Query("UPDATE offline_media_jobs SET status = :status, eligible = :eligible, present = :present WHERE articleId = :id AND status = 'pending'")
     suspend fun finish(id: String, status: String, eligible: Int, present: Int): Int
@@ -49,13 +70,36 @@ internal class OfflineMediaScheduler(context: Context) {
         }
     }
 
+    /** Accept a new bounded round only after the previous unique work has finished.
+     * The journal is authoritative; if dispatch is interrupted, recover() will
+     * enqueue the durable pending row later.
+     */
+    suspend fun retryPartial(id: String): Boolean = withContext(Dispatchers.IO) {
+        val manager = WorkManager.getInstance(app)
+        if (manager.getWorkInfosForUniqueWork(workName(id)).get().any { !it.state.isFinished }) {
+            return@withContext false
+        }
+        val dao = ArticleDatabase.get(app).offlineMediaDao()
+        if (dao.reopenPartial(id) != 1) return@withContext false
+        try {
+            enqueue(id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Pending request is persisted; startup/periodic recovery will dispatch.
+        }
+        true
+    }
+
+    private fun workName(id: String) = "folio:offline-media:$id"
+
     suspend fun enqueue(id: String) = withContext(Dispatchers.IO) {
         val request = OneTimeWorkRequestBuilder<OfflineMediaWorker>()
             .setInputData(workDataOf("articleId" to id))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(app).enqueueUniqueWork("folio:offline-media:$id",
+        WorkManager.getInstance(app).enqueueUniqueWork(workName(id),
             ExistingWorkPolicy.KEEP, request).result.get()
         Unit
     }

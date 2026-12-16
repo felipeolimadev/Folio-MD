@@ -95,6 +95,7 @@ internal fun FolioCaptureQueueSettings(queueOpenRequest: Int = 0) {
         },
         permissionDenied = permissionDenied,
     )
+    FolioOfflineMediaSettings()
 }
 
 @Composable
