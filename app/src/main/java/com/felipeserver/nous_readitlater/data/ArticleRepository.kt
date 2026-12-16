@@ -4,6 +4,9 @@ import android.content.Context
 import com.felipeserver.nous_readitlater.processing.ArticleProcessor
 import com.felipeserver.nous_readitlater.sync.SyncMediaStore
 import com.felipeserver.nous_readitlater.sync.OfflineMediaJob
+import com.felipeserver.nous_readitlater.sync.DriveLateMedia
+import com.felipeserver.nous_readitlater.sync.OfflineImagePolicy
+import com.felipeserver.nous_readitlater.sync.DriveV2Codec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -90,7 +93,10 @@ class ArticleRepository(
     }
 
     suspend fun disconnectSync(accountId: String) = withContext(Dispatchers.IO) {
-        if (currentSyncAccount() == accountId) syncPreferences.edit().remove("active_account").commit()
+        // Serialize account changes with guarded media writes and body merges.
+        database.withTransaction {
+            if (currentSyncAccount() == accountId) syncPreferences.edit().remove("active_account").commit()
+        }
     }
 
     suspend fun readPendingSync(accountId: String, limit: Int = Int.MAX_VALUE): List<SyncChange> = syncDao.pending(accountId, limit).map { row ->
@@ -118,6 +124,39 @@ class ArticleRepository(
         val body = states["primaryMarkdown"]
         return states["deleted"]?.toSyncFieldStamp()?.value != "true" &&
             body?.revision == revision && body.operationId == operationId
+    }
+
+    /**
+     * Recheck the exact winning body at the filesystem commit, not just before
+     * the network request. Room serializes deletion, content replacement and
+     * account binding with this write. No text/outbox revision is changed.
+     */
+    internal suspend fun restoreCurrentSyncImage(
+        accountId: String, articleId: String, revision: Long, operationId: String,
+        reference: String, mime: String, bytes: ByteArray,
+        eligibleOnly: Boolean = false,
+    ): Boolean = database.withTransaction {
+        if (!isCurrentSyncContent(accountId, articleId, revision, operationId)) return@withTransaction false
+        val article = dao.getArticle(articleId) ?: return@withTransaction false
+        val body = syncDao.states(accountId, articleId).firstOrNull { it.field == "primaryMarkdown" }
+            ?.toSyncFieldStamp() ?: return@withTransaction false
+        if (body.value != article.primaryMarkdown) return@withTransaction false
+        if (eligibleOnly && reference !in OfflineImagePolicy.references(article.primaryMarkdown)) {
+            return@withTransaction false
+        }
+        syncMediaStore.saveRestored(articleId, reference, mime, bytes)
+        true
+    }
+
+    /** Media-only replay never changes a body stamp or resurrects a tombstone. */
+    internal suspend fun restoreLateSyncImage(
+        accountId: String, descriptor: DriveLateMedia, bytes: ByteArray,
+    ): Boolean {
+        require(bytes.size in 1..OfflineImagePolicy.MAX_IMAGE_BYTES)
+        require(DriveV2Codec.hash(bytes) == descriptor.imageHash)
+        require(OfflineImagePolicy.rasterMime(bytes) == descriptor.mime)
+        return restoreCurrentSyncImage(accountId, descriptor.articleId, descriptor.bodyRevision,
+            descriptor.bodyOperationId, descriptor.reference, descriptor.mime, bytes, eligibleOnly = true)
     }
 
     /** Apply all remote operations in one transaction; a failed page leaves neither fields nor progress partially applied. */

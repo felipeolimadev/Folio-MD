@@ -360,8 +360,9 @@ internal class DriveSyncEngine(
                     if (!repository.isCurrentSyncContent(accountId, article, revision, operation)) break
                     for (ref in DriveV2Codec.objects(pack.getJSONArray("images"))) {
                         active()
-                        media.saveRestored(article, ref.getString("ref"), ref.getString("mime"),
-                            requireNotNull(images[ref.getString("hash")]))
+                        if (!repository.restoreCurrentSyncImage(accountId, article, revision, operation,
+                                ref.getString("ref"), ref.getString("mime"),
+                                requireNotNull(images[ref.getString("hash")]))) break
                     }
                 }
             }
