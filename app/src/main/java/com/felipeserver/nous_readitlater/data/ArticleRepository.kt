@@ -36,7 +36,7 @@ import java.net.HttpURLConnection
 import java.io.IOException
 import java.net.URI
 import java.net.URL
-import java.nio.charset.Charset
+import java.nio.charset.CharacterCodingException
 import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -792,7 +792,7 @@ class HttpHtmlFetcher : HtmlFetcher {
                 connection.setRequestProperty("User-Agent", "Folio/1.0 (Android)")
 
                 val status = connection.responseCode
-                if (status in 300..399) {
+                if (HtmlCaptureDecoding.isRedirect(status)) {
                     if (redirectIndex == MAX_REDIRECTS) throw IllegalStateException("O link redirecionou muitas vezes.")
                     val location = connection.getHeaderField("Location")
                         ?: throw IllegalStateException("O redirecionamento não informou o destino.")
@@ -800,7 +800,8 @@ class HttpHtmlFetcher : HtmlFetcher {
                         ?: throw IllegalArgumentException("O destino do redirecionamento não é HTTP(S) válido.")
                     return@repeat
                 }
-                if (status !in 200..299) throw CaptureHttpException(status, connection.getHeaderField("Retry-After"))
+                HtmlCaptureDecoding.requireCompleteResponse(status, connection.getHeaderField("Content-Range"),
+                    connection.getHeaderField("Retry-After"))
                 val contentType = connection.contentType.orEmpty()
                 if (contentType.isNotBlank() && !contentType.contains("text/html", ignoreCase = true) &&
                     !contentType.contains("application/xhtml+xml", ignoreCase = true)
@@ -810,11 +811,11 @@ class HttpHtmlFetcher : HtmlFetcher {
                 val declaredLength = connection.contentLengthLong
                 if (declaredLength > MAX_HTML_BYTES) throw IllegalArgumentException("A página é grande demais para salvar.")
                 val bytes = connection.inputStream.use { readLimited(it, MAX_HTML_BYTES) }
-                val charsetName = Regex("charset=([^; ]+)", RegexOption.IGNORE_CASE)
-                    .find(contentType)?.groupValues?.getOrNull(1)?.trim('"', '\'')
-                val charset = runCatching { charsetName?.let(Charset::forName) }.getOrNull() ?: Charsets.UTF_8
-                val html = bytes.toString(charset)
-                if (html.isBlank()) throw IllegalArgumentException("A página não contém HTML.")
+                val html = try {
+                    HtmlCaptureDecoding.decode(bytes, contentType)
+                } catch (_: CharacterCodingException) {
+                    throw IllegalArgumentException("A codificação da página não pôde ser interpretada.")
+                }
                 currentCoroutineContext().ensureActive()
                 return FetchedHtml(html, current)
             } finally {

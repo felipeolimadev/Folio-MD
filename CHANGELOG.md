@@ -186,3 +186,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-offline-media-016] [main] **Correções:** Preserva a fila de restauração inicial dos pacotes históricos do Drive quando houver falhas, com progresso persistente por pacote e tentativas espaçadas. Evita interromper a sincronização de artigos e das demais mídias. Validação pendente.
 
 - [folio-offline-media-017] [main] **Correções:** Isola conflitos de envio de mídia incremental em transferências adiadas, preservando os arquivos preparados e permitindo o avanço das demais imagens. Limita os pacotes adiados e mantém proteção de revisão e autorização. Validação pendente.
+
+- [folio-capture-018] [main] **Correções:** Melhora a decodificação de páginas HTML com BOM, charset HTTP e declaração meta, incluindo codificações ocidentais antigas. Rejeita respostas vazias ou parciais e redirects não navegáveis antes da extração. Mantém Klead e limites de captura. Validação pendente.
