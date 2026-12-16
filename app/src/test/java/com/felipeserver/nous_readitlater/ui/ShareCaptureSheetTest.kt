@@ -263,6 +263,60 @@ class ShareCaptureSheetTest {
         assertEquals(CaptureOutcome.Saved("article"), result)
     }
 
+    @Test fun explicitSharedBatchRegistersAllLinksAndNeverClaimsArticleSaved() {
+        val raw = "https://example.com/one\nhttps://example.com/two"
+        val calls = mutableListOf<Pair<String, String>>()
+        val model = ShareCaptureViewModel(
+            captureContent = { error("batch must not fall back to single capture") },
+            queuedCapture = { _, _, _, _ -> error("batch must not use single capture") },
+            operationId = "batch-id",
+            batchCapture = { value, id ->
+                calls += value to id
+                if (calls.size == 1) throw IllegalStateException("registration interrupted")
+                2
+            },
+        )
+        model.start(raw, null)
+        drainMain()
+        assertTrue(model.state.value is ShareCaptureState.Failed)
+        model.retry()
+        drainMain()
+        val queued = model.state.value as ShareCaptureState.Queued
+        assertEquals(2, queued.batchCount)
+        assertEquals(listOf(raw to "batch-id", raw to "batch-id"), calls)
+        model.retry()
+        drainMain()
+        assertEquals(2, calls.size)
+    }
+
+    @Test fun invalidSharedUrlListIsNotSilentlyTruncated() {
+        val model = ShareCaptureViewModel(
+            captureContent = { error("invalid list must not capture") },
+            queuedCapture = { _, _, _, _ -> error("invalid list must not capture") },
+            batchCapture = { _, _ -> error("invalid list must not register") },
+        )
+        model.start("https://example.com/ok\nhttps://user:pass@example.com/private", null)
+        drainMain()
+        val failed = model.state.value as ShareCaptureState.Failed
+        assertTrue(!failed.canRetry)
+    }
+
+    @Test fun ordinaryProseAndSingleUrlRetainExistingCapturePath() {
+        val calls = mutableListOf<String>()
+        val input = "Nota de leitura\nhttps://example.com/a\nhttps://example.com/b"
+        assertTrue(!isSharedUrlBatch(input))
+        assertTrue(!isSharedUrlBatch("https://example.com/a"))
+        val model = ShareCaptureViewModel(
+            captureContent = { error("use durable single path") },
+            queuedCapture = { raw, _, _, _ -> calls += raw; CaptureOutcome.Queued },
+            batchCapture = { _, _ -> error("prose is not an explicit batch") },
+        )
+        model.start(input, null)
+        drainMain()
+        assertEquals(listOf(input), calls)
+        assertEquals(null, (model.state.value as ShareCaptureState.Queued).batchCount)
+    }
+
     private fun exercise(dark: Boolean, suffix: String) {
         val metadata = CapturePresentation("Neuralink and the Brain’s Magical Future", "waitbutwhy.com", 18)
         val state = mutableStateOf<ShareCaptureState>(ShareCaptureState.Saving(metadata.copy(minutes = null)))
@@ -314,6 +368,14 @@ class ShareCaptureSheetTest {
         card.assertHasNoClickAction()
         assertTrue("Queued confirmation must be compact", height() < savingHeight)
         capture("queued")
+        compose.runOnIdle { state.value = ShareCaptureState.Queued(
+            CapturePresentation("3 links compartilhados", "Lista de links"), batchCount = 3) }
+        compose.onNodeWithText("3 links registrados", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Acompanhe em Ajustes", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Artigo salvo").assertDoesNotExist()
+        card.assertHasNoClickAction()
+        capture("batch")
+
         compose.runOnIdle { state.value = ShareCaptureState.Failed("Confira sua conexão e tente novamente.", presentation = metadata) }
         card.assertHasNoClickAction()
         compose.onNodeWithText("Tentar novamente").assertIsDisplayed().performClick()

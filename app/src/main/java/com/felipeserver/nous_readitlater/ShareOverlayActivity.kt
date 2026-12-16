@@ -57,6 +57,7 @@ import com.felipeserver.nous_readitlater.data.SharedInputParser
 import com.felipeserver.nous_readitlater.data.ArticleDatabase
 import com.felipeserver.nous_readitlater.data.CaptureQueueEntry
 import com.felipeserver.nous_readitlater.data.CaptureStage
+import com.felipeserver.nous_readitlater.data.CaptureBatch
 import com.felipeserver.nous_readitlater.data.CaptureQueueScheduler
 import com.nous.designsystem.ui.glass.*
 import com.nous.designsystem.ui.theme.FrauncesDisplay
@@ -88,7 +89,7 @@ internal data class CapturePresentation(
 internal sealed interface ShareCaptureState {
     val presentation: CapturePresentation
     data class Saving(override val presentation: CapturePresentation, val stage: CaptureStage? = null) : ShareCaptureState
-    data class Queued(override val presentation: CapturePresentation) : ShareCaptureState
+    data class Queued(override val presentation: CapturePresentation, val batchCount: Int? = null) : ShareCaptureState
     data class Saved(val articleId: String, override val presentation: CapturePresentation) : ShareCaptureState
     data class Failed(val message: String, val canRetry: Boolean = true,
         override val presentation: CapturePresentation = CapturePresentation()) : ShareCaptureState
@@ -178,10 +179,21 @@ internal suspend fun submitDurableCapture(
     return awaitCaptureOutcome(ArticleDatabase.get(app).captureQueueDao().observe(id), onStage = onStage)
 }
 
+/** Recognize explicit URL-only lists, not prose containing incidental links.
+ * Invalid/oversized URL lists are rejected instead of silently saving one URL.
+ */
+internal fun isSharedUrlBatch(raw: String): Boolean {
+    val lines = raw.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+    return lines.size > 1 && lines.all {
+        it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
+    }
+}
+
 internal class ShareCaptureViewModel(
     private val captureContent: suspend (String) -> String,
     private val queuedCapture: (suspend (String, String, Boolean, (CaptureStage) -> Unit) -> CaptureOutcome)? = null,
     private val operationId: String = UUID.randomUUID().toString(),
+    private val batchCapture: (suspend (String, String) -> Int)? = null,
 ) : ViewModel() {
     val completion = ShareCaptureCompletion()
     private val _state = MutableStateFlow<ShareCaptureState>(ShareCaptureState.Saving(CapturePresentation()))
@@ -189,6 +201,7 @@ internal class ShareCaptureViewModel(
     private var sharedText: String? = null
     private var initialPresentation = CapturePresentation()
     private var started = false
+    private var batchCount: Int? = null
 
     fun start(raw: String?, subject: String?) {
         if (started) return
@@ -197,6 +210,28 @@ internal class ShareCaptureViewModel(
         val parsed = SharedInputParser.parse(text)
         if (parsed == null || text == null) {
             _state.value = ShareCaptureState.Failed("Não foi possível ler o conteúdo compartilhado.", canRetry = false)
+            return
+        }
+        if (isSharedUrlBatch(text)) {
+            val urls = try { CaptureBatch.urls(text) }
+            catch (failure: IllegalArgumentException) {
+                _state.value = ShareCaptureState.Failed(
+                    failure.message ?: "Lista de links inválida.", canRetry = false,
+                    presentation = CapturePresentation("Lista de links", "Compartilhamento"),
+                )
+                return
+            }
+            if (batchCapture == null) {
+                _state.value = ShareCaptureState.Failed("Captura em lote indisponível.", canRetry = false)
+                return
+            }
+            batchCount = urls.size
+            initialPresentation = CapturePresentation(
+                title = if (urls.size == 1) "1 link compartilhado" else "${urls.size} links compartilhados",
+                source = "Lista de links",
+            )
+            sharedText = text
+            save(text)
             return
         }
         val host = parsed.url?.let { runCatching { URI(it).host?.removePrefix("www.") }.getOrNull() }
@@ -217,6 +252,13 @@ internal class ShareCaptureViewModel(
         _state.value = ShareCaptureState.Saving(initialPresentation)
         viewModelScope.launch {
             val outcome = try {
+                if (batchCount != null) {
+                    val registered = checkNotNull(batchCapture).invoke(text, operationId)
+                    check(registered == batchCount) { "O lote não foi registrado integralmente." }
+                    sharedText = null
+                    _state.value = ShareCaptureState.Queued(initialPresentation, registered)
+                    return@launch
+                }
                 // Preserve the existing large-text capture path; never truncate.
                 if (queuedCapture != null && text.toByteArray(Charsets.UTF_8).size <= 512 * 1024) {
                     queuedCapture.invoke(text, operationId, retry) { stage ->
@@ -268,6 +310,7 @@ class ShareOverlayActivity : ComponentActivity() {
                         submitDurableCapture(app, raw, id, retry, onStage)
                     },
                     operationId = operationId,
+                    batchCapture = { raw, id -> CaptureQueueScheduler(app).enqueueBatch(raw, id) },
                 ) as T
         })[ShareCaptureViewModel::class.java]
         captureModel.start(readSharedText(intent), intent.getStringExtra(Intent.EXTRA_SUBJECT))
@@ -404,14 +447,17 @@ internal fun ShareOverlayContent(
                         Text(when (state) {
                             is ShareCaptureState.Saving -> "Salvando no Folio"
                             is ShareCaptureState.Saved -> "Artigo salvo"
-                            is ShareCaptureState.Queued -> "Na fila de salvamento"
+                            is ShareCaptureState.Queued -> state.batchCount?.let {
+                                if (it == 1) "1 link registrado" else "$it links registrados"
+                            } ?: "Na fila de salvamento"
                             is ShareCaptureState.Failed -> "Não foi possível salvar"
                         }, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FrauncesDisplay),
                             color = FolioPalette.Ink)
                         Text(when (state) {
                             is ShareCaptureState.Saving -> state.stage?.label ?: "Capturando e preparando a leitura"
                             is ShareCaptureState.Saved -> "Toque para abrir"
-                            is ShareCaptureState.Queued -> "Processamento em segundo plano"
+                            is ShareCaptureState.Queued -> if (state.batchCount != null) "Acompanhe em Ajustes"
+                                else "Processamento em segundo plano"
                             is ShareCaptureState.Failed -> state.message
                         }, style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
                     }
