@@ -42,10 +42,11 @@ class FolioCaptureQueueSettingsTest {
                         CaptureQueueSummary("failed", "https://example.com/article", "failed", 4),
                         CaptureQueueSummary("pending", "Outro artigo", "downloading", 1),
                     ), true, 0, onToggle = {}, onPrevious = {}, onNext = {},
-                        onRetry = { retried = it }, onCancel = { cancelled = it })
+                        onRetry = { retried = it }, onCancel = { cancelled = it }, onAlertsChange = {})
                 }
             }
         }
+        compose.onNodeWithText("Avisos de falha").assertIsDisplayed()
         compose.onNodeWithText("Falha no salvamento").assertIsDisplayed()
         compose.onNodeWithText("Baixando artigo").assertIsDisplayed()
         val file = File("build/outputs/roborazzi/previews/capture-queue-$suffix.png").absoluteFile

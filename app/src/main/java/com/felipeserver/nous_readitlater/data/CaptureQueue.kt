@@ -41,6 +41,9 @@ interface CaptureQueueDao {
     @Query("SELECT * FROM capture_queue WHERE id = :id")
     fun observe(id: String): Flow<CaptureQueueEntry?>
 
+    @Query("SELECT COUNT(*) FROM capture_queue WHERE status = 'failed'")
+    suspend fun failedCount(): Int
+
     @Query("SELECT COUNT(*) FROM capture_queue WHERE status IN ('pending', 'running', 'downloading', 'extracting', 'persisting', 'failed')")
     fun observeOutstandingCount(): Flow<Int>
 

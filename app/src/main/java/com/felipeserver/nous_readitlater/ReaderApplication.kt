@@ -4,6 +4,7 @@ import android.app.Application
 import com.felipeserver.nous_readitlater.data.ArticleDatabase
 import com.felipeserver.nous_readitlater.data.ArticleRepository
 import com.felipeserver.nous_readitlater.data.CaptureQueueScheduler
+import com.felipeserver.nous_readitlater.data.CaptureFailureAlerts
 import com.felipeserver.nous_readitlater.data.SavedArticle
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.BufferOverflow
@@ -41,6 +42,7 @@ class ReaderApplication : Application() {
         backgroundScope.launch(Dispatchers.IO) {
             try {
                 CaptureQueueScheduler(this@ReaderApplication).recover()
+                CaptureFailureAlerts.refresh(this@ReaderApplication)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) { /* retry on next launch; journal is untouched */ }

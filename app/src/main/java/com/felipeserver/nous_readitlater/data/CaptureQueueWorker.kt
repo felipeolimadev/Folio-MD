@@ -69,14 +69,20 @@ internal class CaptureQueueScheduler(context: Context) {
 
     suspend fun retry(id: String) {
         ensureRepair()
-        if (dao.retry(id) == 1) dispatchBestEffort(id, ExistingWorkPolicy.REPLACE)
+        if (dao.retry(id) == 1) {
+            CaptureFailureAlerts.refresh(app)
+            dispatchBestEffort(id, ExistingWorkPolicy.REPLACE)
+        }
     }
 
     suspend fun cancel(id: String) {
         // Invalidate the lease first; even a non-cooperative network call
         // cannot commit an article after the cancellation transaction wins.
-        if (dao.cancel(id) == 1) withContext(Dispatchers.IO) {
-            manager.cancelUniqueWork(workName(id)).result.get()
+        if (dao.cancel(id) == 1) {
+            CaptureFailureAlerts.refresh(app)
+            withContext(Dispatchers.IO) {
+                manager.cancelUniqueWork(workName(id)).result.get()
+            }
         }
     }
 
@@ -109,6 +115,7 @@ class CaptureQueueWorker(context: Context, params: WorkerParameters) : Coroutine
         val id = inputData.getString(INPUT_ID) ?: return Result.failure()
         val application = applicationContext as ReaderApplication
         val status = application.articleRepository.captureQueued(id, retryTransient = true)?.status
+        if (status == "failed") CaptureFailureAlerts.refresh(application)
         return when {
             CaptureStage.fromStatus(status) != null -> Result.retry()
             status == "failed" -> Result.failure()
@@ -124,6 +131,7 @@ class CaptureQueueRepairWorker(context: Context, params: WorkerParameters) : Cor
     override suspend fun doWork(): Result {
         return try {
             CaptureQueueScheduler(applicationContext).repairPending()
+            CaptureFailureAlerts.refresh(applicationContext)
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled

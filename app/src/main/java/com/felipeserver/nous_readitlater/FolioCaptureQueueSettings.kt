@@ -1,6 +1,14 @@
 package com.felipeserver.nous_readitlater
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import com.nous.designsystem.ui.glass.GlassToggle
+import com.felipeserver.nous_readitlater.data.CaptureFailureAlerts
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -20,12 +28,13 @@ import kotlinx.coroutines.launch
 private const val CAPTURE_PAGE_SIZE = 5
 
 @Composable
-internal fun FolioCaptureQueueSettings() {
+internal fun FolioCaptureQueueSettings(queueOpenRequest: Int = 0) {
     val context = LocalContext.current.applicationContext
     val dao = remember(context) { ArticleDatabase.get(context).captureQueueDao() }
     val scheduler = remember(context) { CaptureQueueScheduler(context) }
     val count by remember(dao) { dao.observeOutstandingCount() }.collectAsState(initial = 0)
     var expanded by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(queueOpenRequest) { if (queueOpenRequest > 0) expanded = true }
     var page by rememberSaveable { mutableIntStateOf(0) }
     val maxPage = ((count - 1).coerceAtLeast(0)) / CAPTURE_PAGE_SIZE
     LaunchedEffect(maxPage) { if (page > maxPage) page = maxPage }
@@ -34,6 +43,17 @@ internal fun FolioCaptureQueueSettings() {
         else kotlinx.coroutines.flow.flowOf(emptyList<CaptureQueueSummary>())
     }.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    var alertsEnabled by remember { mutableStateOf(CaptureFailureAlerts.enabled(context) && CaptureFailureAlerts.hasPermission(context)) }
+    var permissionDenied by remember { mutableStateOf(false) }
+    fun setAlerts(value: Boolean) {
+        alertsEnabled = value
+        CaptureFailureAlerts.setEnabled(context, value)
+        scope.launch { CaptureFailureAlerts.refresh(context, force = value) }
+    }
+    val requestPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionDenied = !granted
+        setAlerts(granted)
+    }
     var busy by remember { mutableStateOf(emptySet<String>()) }
     var error by remember { mutableStateOf<String?>(null) }
     fun action(id: String, retry: Boolean) {
@@ -58,6 +78,16 @@ internal fun FolioCaptureQueueSettings() {
         onNext = { if (page < maxPage) page++ },
         onRetry = { action(it, true) },
         onCancel = { action(it, false) },
+        alertsEnabled = alertsEnabled,
+        onAlertsChange = { value ->
+            if (value && Build.VERSION.SDK_INT >= 33 && !CaptureFailureAlerts.hasPermission(context)) {
+                requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                permissionDenied = false
+                setAlerts(value)
+            }
+        },
+        permissionDenied = permissionDenied,
     )
 }
 
@@ -74,6 +104,9 @@ internal fun FolioCaptureQueuePanel(
     onNext: () -> Unit,
     onRetry: (String) -> Unit,
     onCancel: (String) -> Unit,
+    alertsEnabled: Boolean = false,
+    onAlertsChange: ((Boolean) -> Unit)? = null,
+    permissionDenied: Boolean = false,
 ) {
     var confirm by rememberSaveable { mutableStateOf<String?>(null) }
     FolioSettingsCard {
@@ -124,6 +157,21 @@ internal fun FolioCaptureQueuePanel(
                             modifier = Modifier.weight(1f)) { Text("Próxima") }
                     }
                 }
+            }
+            if (onAlertsChange != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Avisos de falha", style = MaterialTheme.typography.titleMedium, color = FolioPalette.Ink)
+                        Text("Notificação discreta quando uma captura precisa de atenção.",
+                            style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
+                    }
+                    GlassToggle(alertsEnabled, onAlertsChange,
+                        modifier = Modifier.semantics { contentDescription = "Avisos de falha" },
+                        accent = FolioPalette.Olive)
+                }
+                if (permissionDenied) Text("Permissão não concedida. Você pode ativá-la nos ajustes do Android.",
+                    style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
             }
             error?.let { Text(it, color = FolioPalette.Clay, style = MaterialTheme.typography.bodySmall) }
         }

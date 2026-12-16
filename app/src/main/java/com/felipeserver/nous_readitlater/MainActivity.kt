@@ -316,6 +316,7 @@ class MainActivity : ComponentActivity() {
     private val performanceLab by lazy { com.nous.designsystem.performance.PerformanceLab(this) }
     private var pendingShare by mutableStateOf<PendingShare?>(null)
     private var captureDestination by mutableStateOf<String?>(null)
+    private var queueOpenRequest by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -402,6 +403,7 @@ class MainActivity : ComponentActivity() {
                             repository = repository,
                             pendingShare = pendingShare,
                             captureDestination = captureDestination,
+                            queueOpenRequest = queueOpenRequest,
                             onCaptureDestinationConsumed = { captureDestination = null },
                             themeChoice = themeChoice,
                             darkTheme = useDarkTheme,
@@ -471,6 +473,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun acceptShareIntent(intent: Intent?) {
+        if (intent?.action == com.felipeserver.nous_readitlater.data.CaptureFailureAlerts.OPEN_QUEUE) {
+            queueOpenRequest++
+            intent.action = null
+            return
+        }
         intent?.getStringExtra(EXTRA_CAPTURE_DESTINATION)?.let { destination ->
             // Navigation only; never re-capture or accept a URL from this extra.
             if (destination.isEmpty() || runCatching { java.util.UUID.fromString(destination) }.isSuccess) {
@@ -512,6 +519,7 @@ private fun ReaderApp(
     onShareConsumed: (String) -> Unit,
     captureDestination: String? = null,
     onCaptureDestinationConsumed: () -> Unit = {},
+    queueOpenRequest: Int = 0,
 ) {
     val positionContext = LocalContext.current
     val positionStore = remember(positionContext) { ReaderPositionStore(positionContext) }
@@ -948,6 +956,13 @@ private fun ReaderApp(
     val dockBottomInset = navigation.calculateBottomPadding()
     val useHaze = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val settingsScrollState = rememberScrollState()
+    LaunchedEffect(queueOpenRequest) {
+        if (queueOpenRequest > 0) {
+            if (screen != ReaderScreen.Settings) settingsReturnScreen = screen
+            screen = ReaderScreen.Settings
+            settingsScrollState.scrollTo(0)
+        }
+    }
     val libraryListState = rememberLazyListState()
     val archiveListState = rememberLazyListState()
     val notesListState = rememberLazyListState()
@@ -1340,6 +1355,7 @@ private fun ReaderApp(
                         onPerformanceChange = onPerformanceChange,
                         onBack = closeSettings,
                         scrollState = settingsScrollState,
+                        queueOpenRequest = queueOpenRequest,
                     )
                 },
                 content = { readerOverlays() },
@@ -3735,6 +3751,7 @@ private fun SettingsScreen(
     onPerformanceChange: (GlassPerformanceProfile) -> Unit = {},
     onBack: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
+    queueOpenRequest: Int = 0,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().background(FolioPalette.Canvas)
@@ -3756,8 +3773,8 @@ private fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
         if (syncRepository != null) {
+            FolioCaptureQueueSettings(queueOpenRequest)
             com.felipeserver.nous_readitlater.sync.DriveSyncSettings(syncRepository)
-            FolioCaptureQueueSettings()
         }
         FolioSettingsCard {
             Column {
