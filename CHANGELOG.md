@@ -190,3 +190,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-capture-018] [main] **Correções:** Melhora a decodificação de páginas HTML com BOM, charset HTTP e declaração meta, incluindo codificações ocidentais antigas. Rejeita respostas vazias ou parciais e redirects não navegáveis antes da extração. Mantém Klead e limites de captura. Validação pendente.
 
 - [folio-capture-019] [main] **Correções:** Identifica imagens por nós Markdown reais, preservando exemplos literais em blocos de código e texto alternativo. Compartilha a descoberta entre armazenamento, sincronização e captura offline e acrescenta regressão de extração de tabelas e código pelo Klead. Validação pendente.
+
+- [folio-capture-020] [main] **Correções:** Evita salvar resultados vazios, títulos sem corpo e mensagens isoladas de carregamento/acesso como artigos. Preserva o extrator Klead e acrescenta testes de HTML malformado, páginas sem conteúdo e artigos breves. Validação pendente.

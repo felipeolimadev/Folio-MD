@@ -23,7 +23,7 @@ class KleadProcessor : ArticleProcessor {
             options = KleadOptions(outputs = setOf(KleadOutput.MARKDOWN)),
         )
         val markdown = result.content.requireMarkdown().trim()
-        require(markdown.isNotBlank()) { "Klead não encontrou conteúdo para salvar." }
+        CaptureContentPolicy.requireReadable(markdown, result.metadata.title)
         return ProcessingOutput(
             markdown = markdown,
             title = result.metadata.title,
