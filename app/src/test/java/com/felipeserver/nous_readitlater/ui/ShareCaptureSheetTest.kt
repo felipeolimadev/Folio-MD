@@ -330,13 +330,13 @@ class ShareCaptureSheetTest {
         assertEquals(null, (model.state.value as ShareCaptureState.Queued).batchCount)
     }
 
-    @Test fun captureFeedbackUsesStableQualityWithoutOverridingExplicitEconomy() {
+    @Test fun captureFeedbackQualityIsIndependentOfGlassProfile() {
         val quality = com.nous.designsystem.ui.glass.GlassPerformanceProfile.Quality
         val adaptive = com.nous.designsystem.ui.glass.GlassPerformanceProfile.Adaptive
         val economy = com.nous.designsystem.ui.glass.GlassPerformanceProfile.Performance
         assertEquals(quality, captureFeedbackPerformance(adaptive))
         assertEquals(quality, captureFeedbackPerformance(quality))
-        assertEquals(economy, captureFeedbackPerformance(economy))
+        assertEquals(quality, captureFeedbackPerformance(economy))
     }
 
     @Test fun captureStyleDefaultAndConfirmationBudget() {
@@ -347,6 +347,9 @@ class ShareCaptureSheetTest {
         assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, false, false))
         assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, true, true))
         assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false))
+        assertEquals(4070, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false, 3f))
+        assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, true, 3f))
+        assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, false, false, 3f))
     }
 
     @Test fun restoredSuccessKeepsSuccessContentAndActionWithoutReplayingWave() {

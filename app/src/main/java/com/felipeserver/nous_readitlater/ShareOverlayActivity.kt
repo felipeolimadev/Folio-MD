@@ -85,26 +85,27 @@ internal enum class FolioCaptureEffectStyle(val label: String) {
 internal const val CAPTURE_EFFECT_STYLE_KEY = "capture_effect_style"
 
 /**
- * A capture window presents a single short optical confirmation, not a scrolling
- * glass scene. Adaptive FrameMetrics pressure would otherwise change the beam
- * backend mid-orbit and permanently cancel a consumed wave in DS .51.
- * Preserve explicit economy and accessibility preferences; never persist this
- * local override or apply it to the reader/library.
+ * This opaque, short-lived feedback window does not render a glass backdrop.
+ * Keep its animation renderer independent of the reader/library glass budget.
+ * Explicit accessibility policies still suppress optical effects in NOUS.
  */
 internal fun captureFeedbackPerformance(profile: GlassPerformanceProfile): GlassPerformanceProfile =
     when (profile) {
-        GlassPerformanceProfile.Adaptive -> GlassPerformanceProfile.Quality
-        else -> profile
+        GlassPerformanceProfile.Adaptive,
+        GlassPerformanceProfile.Quality,
+        GlassPerformanceProfile.Performance -> GlassPerformanceProfile.Quality
     }
-
 
 internal fun captureConfirmationMillis(
     style: FolioCaptureEffectStyle, saved: Boolean, reduced: Boolean, durationScale: Float = 1f,
 ): Int {
-    if (!saved || reduced || style == FolioCaptureEffectStyle.Elegant) return CAPTURE_CONFIRMATION_MILLIS
-    // Reference is the original 4.18s timeline; budget begins after morph.
-    // Do not close the surface halfway through its optical effect.
-    return (4180 * durationScale.coerceIn(.3f, 3f) + 620).toInt()
+    if (!saved || reduced) return CAPTURE_CONFIRMATION_MILLIS
+    val wave = when (style) {
+        FolioCaptureEffectStyle.Reference -> NousWaveStyle.ReferenceCenter
+        FolioCaptureEffectStyle.Elegant -> NousWaveStyle.Elegant
+    }
+    // Budget starts after morph and includes a small settled confirmation margin.
+    return (wave.durationMillis * durationScale.coerceIn(.3f, 3f) + 620).toInt()
         .coerceAtLeast(CAPTURE_CONFIRMATION_MILLIS)
 }
 
@@ -367,11 +368,28 @@ class ShareOverlayActivity : ComponentActivity() {
             val reduceTransparency = prefs.getBoolean("glass_reduce_transparency", false)
             val effectStyle = remember { FolioCaptureEffectStyle.parse(prefs.getString(CAPTURE_EFFECT_STYLE_KEY, null)) }
             val reduceMotion = remember { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+            val requestedPerformance = remember { readFolioPerformance(this@ShareOverlayActivity) }
+            val feedbackPerformance = captureFeedbackPerformance(requestedPerformance)
             FolioTheme(darkTheme = dark, reduceTransparency = reduceTransparency, reduceMotion = reduceMotion,
                 glass = FolioGlassStyle.copy(contour = readFolioContour(this@ShareOverlayActivity)),
-                performance = captureFeedbackPerformance(readFolioPerformance(this@ShareOverlayActivity)),
+                performance = feedbackPerformance,
                 performanceWindow = null) {
                 val state by captureModel.state.collectAsState()
+                // Deliberately exclude article titles, URLs, identifiers and payloads.
+                ObserveGlassQuality { level ->
+                    android.util.Log.i("FolioCaptureMotion",
+                        "style=${effectStyle.name} glass=${requestedPerformance.name} feedback=${feedbackPerformance.name} tier=${level.name}")
+                }
+                val stateLabel = when (state) {
+                    is ShareCaptureState.Saving -> "processing"
+                    is ShareCaptureState.Saved -> "saved"
+                    is ShareCaptureState.Queued -> "queued"
+                    is ShareCaptureState.Failed -> "failed"
+                }
+                LaunchedEffect(stateLabel) {
+                    android.util.Log.i("FolioCaptureMotion",
+                        "state=$stateLabel reducedMotion=$reduceMotion reducedTransparency=$reduceTransparency")
+                }
                 val saved = state is ShareCaptureState.Saved
                 val confirmation = saved || state is ShareCaptureState.Queued
                 // Keep this decision stable through recompositions; a restored success
@@ -386,6 +404,8 @@ class ShareOverlayActivity : ComponentActivity() {
                     playSuccessWave = playWave,
                     onMorphComplete = {
                         if (saved && playWave) captureModel.completion.claimSuccessWave()
+                        android.util.Log.i("FolioCaptureMotion",
+                            "morphSettled=$stateLabel waveRequested=${saved && playWave && !reduceMotion && !reduceTransparency}")
                         morphSettled = true
                     },
                 )
@@ -395,9 +415,7 @@ class ShareOverlayActivity : ComponentActivity() {
                     if (confirmation && morphSettled) {
                         val accessibility = getSystemService(AccessibilityManager::class.java)
                         val baseTimeout = captureConfirmationMillis(effectStyle, saved,
-                            reduceMotion || reduceTransparency ||
-                                readFolioPerformance(this@ShareOverlayActivity) == GlassPerformanceProfile.Performance,
-                            MotionSettings.duration)
+                            reduceMotion || reduceTransparency, MotionSettings.duration)
                         val timeout = accessibility?.getRecommendedTimeoutMillis(
                             baseTimeout,
                             AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS,

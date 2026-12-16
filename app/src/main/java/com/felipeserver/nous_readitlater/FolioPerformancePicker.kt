@@ -28,7 +28,7 @@ private val performanceOptions = listOf(
 internal fun FolioPerformancePicker(selected: GlassPerformanceProfile, onSelect: (GlassPerformanceProfile) -> Unit, reduceTransparency: Boolean) {
     FolioSettingsCard {
         Text("Desempenho do vidro", style = MaterialTheme.typography.titleLarge, color = FolioPalette.Ink)
-        Text("Escolha como o vidro usa o orçamento de renderização.", style = MaterialTheme.typography.bodyMedium,
+        Text("Escolha como o vidro usa o orçamento de renderização. As animações breves de salvamento têm qualidade independente.", style = MaterialTheme.typography.bodyMedium,
             color = FolioPalette.Secondary, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
         Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             performanceOptions.forEach { (profile, title, description) ->
