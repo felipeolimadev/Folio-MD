@@ -101,3 +101,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-main-promotion-001] [main] **Melhorias:** Promove Artefact e todas as entregas do leitor, cache, índice, busca, narração, destaques, anotações sincronizadas, Morphing, Capture Sheet, Performance Lab e roadmap para main. Preserva dados, assinatura e pin .13; distribuição encadeada no canal oficial Folio.apk do NOUS Updates.
 
 - [nous-coordination-v1] [main] **Infraestrutura:** Adota coordenação obrigatória por Issues privadas do Hub e Project #1; nenhuma alteração funcional ou de distribuição.
+
+- [folio-share-capture-002] [main] **Melhorias:** Confirma o salvamento diretamente em cápsula compacta após retorno do repositório, sem exigir escolha de ação. Fecha após 2s ajustados à acessibilidade, com deadline monotônico e encerramento único por captura. Mantém erro e retry; efeitos compartilhados e fila durável pendentes.

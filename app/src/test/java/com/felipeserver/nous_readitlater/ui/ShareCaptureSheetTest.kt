@@ -32,19 +32,35 @@ class ShareCaptureSheetTest {
     @Test fun light() = exercise(false, "light")
     @Test fun dark() = exercise(true, "dark")
 
+    @Test fun confirmationDeadlineSurvivesRecreationAndHonorsAccessibility() {
+        val completion = ShareCaptureCompletion()
+        assertEquals(2000L, completion.remainingMillis(1000L, 500))
+        assertEquals(1200L, completion.remainingMillis(1800L, 2000))
+        assertEquals(0L, completion.remainingMillis(4000L, 2000))
+        val accessible = ShareCaptureCompletion()
+        assertEquals(10000L, accessible.remainingMillis(1000L, 10000))
+        assertEquals(9000L, accessible.remainingMillis(2000L, 10000))
+    }
+
+    @Test fun timeoutAndTapCanCompleteOnlyOnceAndSeparateCapturesAreIndependent() {
+        val first = ShareCaptureCompletion()
+        val second = ShareCaptureCompletion()
+        assertTrue(first.tryFinish())
+        assertTrue(!first.tryFinish())
+        assertTrue(second.tryFinish())
+        assertTrue(!second.tryFinish())
+    }
+
     private fun exercise(dark: Boolean, suffix: String) {
         val metadata = CapturePresentation("Neuralink and the Brain’s Magical Future", "waitbutwhy.com", 18)
         val state = mutableStateOf<ShareCaptureState>(ShareCaptureState.Saving(metadata.copy(minutes = null)))
-        val compact = mutableStateOf(false)
         var opened: String? = null
         var retries = 0
-        var libraries = 0
         var closes = 0
         compose.setContent {
             FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("capture-preview")) {
-                    ShareOverlayContent(state.value, compact.value, { retries++ }, { closes++ },
-                        { opened = it }, { libraries++ })
+                    ShareOverlayContent(state.value, { retries++ }, { closes++ }, { opened = it })
                 }
             }
         }
@@ -58,23 +74,22 @@ class ShareCaptureSheetTest {
         compose.onNodeWithText("Salvando no Folio", useUnmergedTree = true).assertIsDisplayed()
         assertTrue("Saving must not cover the screen", height() < 340.dp)
         capture("saving")
+        val savingHeight = height()
         compose.runOnIdle { state.value = ShareCaptureState.Saved("saved-id", metadata) }
-        compose.onNodeWithText("Abrir agora").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Ver biblioteca").performClick()
-        compose.onNodeWithText("Fechar").performClick()
-        compose.runOnIdle { assertEquals("saved-id", opened); assertEquals(1, libraries); assertEquals(1, closes) }
-        assertTrue("Success must not cover the screen", height() < 420.dp)
-        val expanded = height()
-        capture("saved")
-        compose.runOnIdle { compact.value = true }
         compose.onNodeWithText("Abrir agora").assertDoesNotExist()
+        compose.onNodeWithText("Ver biblioteca").assertDoesNotExist()
+        compose.onNodeWithText("Fechar").assertDoesNotExist()
         compose.onNodeWithText("Toque para abrir", useUnmergedTree = true).assertIsDisplayed()
-        assertTrue("Confirmation capsule contracts", height() < expanded)
+        assertTrue("Success must contract immediately", height() < savingHeight)
         capture("compact")
+        compose.onNodeWithText("Artigo salvo").performClick()
+        compose.runOnIdle { assertEquals("saved-id", opened); assertEquals(0, closes) }
         compose.runOnIdle { state.value = ShareCaptureState.Failed("Confira sua conexão e tente novamente.", presentation = metadata) }
         compose.onNodeWithText("Tentar novamente").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, retries) }
         capture("error")
+        compose.onNodeWithText("Fechar").performClick()
+        compose.runOnIdle { assertEquals(1, closes) }
         compose.runOnIdle { state.value = ShareCaptureState.Failed("Conteúdo inválido.", canRetry = false) }
         compose.onNodeWithText("Tentar novamente").assertDoesNotExist()
     }

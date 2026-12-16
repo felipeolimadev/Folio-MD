@@ -2,6 +2,8 @@ package com.felipeserver.nous_readitlater
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,7 +15,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,7 +38,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -58,10 +58,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
+internal const val CAPTURE_CONFIRMATION_MILLIS = 2000
 private const val MAX_SHARED_TEXT_CHARS = 1_000_000
 internal const val EXTRA_CAPTURE_DESTINATION = "com.felipeserver.nous_readitlater.CAPTURE_DESTINATION"
 
@@ -80,7 +79,32 @@ internal sealed interface ShareCaptureState {
         override val presentation: CapturePresentation = CapturePresentation()) : ShareCaptureState
 }
 
+/**
+ * One completion gate per capture activity's retained ViewModel, not per recomposition.
+ * The monotonic deadline survives configuration changes; opening, dismissing and timeout
+ * compete for one terminal action. Distinct activity instances never share this gate.
+ */
+internal class ShareCaptureCompletion {
+    private var deadline: Long? = null
+    private var finished = false
+
+    @Synchronized
+    fun remainingMillis(now: Long, recommendedMillis: Int): Long {
+        val end = deadline ?: (now + recommendedMillis.coerceAtLeast(CAPTURE_CONFIRMATION_MILLIS))
+            .also { deadline = it }
+        return (end - now).coerceAtLeast(0L)
+    }
+
+    @Synchronized
+    fun tryFinish(): Boolean {
+        if (finished) return false
+        finished = true
+        return true
+    }
+}
+
 private class ShareCaptureViewModel(private val repository: ArticleRepository) : ViewModel() {
+    val completion = ShareCaptureCompletion()
     private val _state = MutableStateFlow<ShareCaptureState>(ShareCaptureState.Saving(CapturePresentation()))
     val state = _state.asStateFlow()
     private var sharedText: String? = null
@@ -121,22 +145,9 @@ private class ShareCaptureViewModel(private val repository: ArticleRepository) :
                 _state.value = ShareCaptureState.Failed("Confira sua conexão e tente novamente.", presentation = initialPresentation)
                 return@launch
             }
-            // The commit is already successful. Metadata is best effort and
-            // must never turn a committed capture into an apparent failure/retry.
-            val details = try {
-                withTimeoutOrNull(1200L) { repository.observeArticleDetails(id).first() }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) { null }
-            val article = details?.article
-            val metadata = if (article == null) initialPresentation else CapturePresentation(
-                title = article.title,
-                source = article.url?.let { runCatching { URI(it).host?.removePrefix("www.") }.getOrNull() }
-                    ?: initialPresentation.source,
-                minutes = (article.primaryMarkdown.split(Regex("\\s+")).size / 200).coerceAtLeast(1),
-                thumbnail = repository.previewFile(id),
-            )
-            _state.value = ShareCaptureState.Saved(id, metadata)
+            // The repository returned the committed (or already captured) ID.
+            // The compact confirmation does not require a second metadata query.
+            _state.value = ShareCaptureState.Saved(id, initialPresentation)
         }
     }
 }
@@ -165,31 +176,34 @@ class ShareOverlayActivity : ComponentActivity() {
                 glass = FolioGlassStyle.copy(contour = readFolioContour(this@ShareOverlayActivity)),
                 performance = readFolioPerformance(this@ShareOverlayActivity), performanceWindow = window) {
                 val state by captureModel.state.collectAsState()
-                var compact by remember(state) { mutableStateOf(false) }
                 ShareOverlayContent(
-                    state, compact, captureModel::retry, ::finish,
-                    onOpen = { openFolio(it) }, onLibrary = { openFolio("") },
+                    state, captureModel::retry, ::closeCapture,
+                    onOpen = ::openFolio,
                 )
-                LaunchedEffect(state) {
-                    if (state is ShareCaptureState.Saved) {
-                        // Allow reading and choosing an action before automatic dismissal.
-                        val accessibility = getSystemService(android.view.accessibility.AccessibilityManager::class.java)
-                        val timeout = accessibility?.getRecommendedTimeoutMillis(6500,
-                            android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or
-                                android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS) ?: 6500
-                        delay(timeout.toLong())
-                        compact = true
-                        delay((accessibility?.getRecommendedTimeoutMillis(1800,
-                            android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or
-                                android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS) ?: 1800).toLong())
-                        finish()
+                // Key by persisted article ID, not a presentation object. Rotation
+                // does not restart the confirmation window or permit a second action.
+                val savedId = (state as? ShareCaptureState.Saved)?.articleId
+                LaunchedEffect(savedId) {
+                    if (savedId != null) {
+                        val accessibility = getSystemService(AccessibilityManager::class.java)
+                        val timeout = accessibility?.getRecommendedTimeoutMillis(
+                            CAPTURE_CONFIRMATION_MILLIS,
+                            AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS,
+                        ) ?: CAPTURE_CONFIRMATION_MILLIS
+                        delay(captureModel.completion.remainingMillis(SystemClock.elapsedRealtime(), timeout))
+                        closeCapture()
                     }
                 }
             }
         }
     }
 
+    private fun closeCapture() {
+        if (!isFinishing && captureModel.completion.tryFinish()) finish()
+    }
+
     private fun openFolio(articleId: String) {
+        if (isFinishing || !captureModel.completion.tryFinish()) return
         startActivity(Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(EXTRA_CAPTURE_DESTINATION, articleId)
@@ -207,14 +221,12 @@ class ShareOverlayActivity : ComponentActivity() {
 @Composable
 internal fun ShareOverlayContent(
     state: ShareCaptureState,
-    compact: Boolean = false,
     onRetry: () -> Unit,
     onClose: () -> Unit,
     onOpen: (String) -> Unit,
-    onLibrary: () -> Unit,
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val capsule = compact && state is ShareCaptureState.Saved
+    val capsule = state is ShareCaptureState.Saved
     var entered by remember { mutableStateOf(reduceMotion) }
     LaunchedEffect(Unit) { entered = true }
     val entrance by animateFloatAsState(if (entered) 1f else 0f,
@@ -266,7 +278,7 @@ internal fun ShareOverlayContent(
                             color = FolioPalette.Ink)
                         Text(when (state) {
                             is ShareCaptureState.Saving -> "Capturando e preparando a leitura"
-                            is ShareCaptureState.Saved -> if (capsule) "Toque para abrir" else "Disponível na sua biblioteca"
+                            is ShareCaptureState.Saved -> "Toque para abrir"
                             is ShareCaptureState.Failed -> state.message
                         }, style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
                     }
@@ -293,13 +305,7 @@ internal fun ShareOverlayContent(
                     }
                     when (state) {
                         is ShareCaptureState.Saving -> Text("Aguarde a confirmação do salvamento.", style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
-                        is ShareCaptureState.Saved -> {
-                            FolioPrimaryAction(onClick = { onOpen(state.articleId) }, modifier = Modifier.fillMaxWidth()) { Text("Abrir agora") }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                GlassTextAction("Ver biblioteca", onLibrary, accent = FolioPalette.Olive)
-                                GlassTextAction("Fechar", onClose, accent = FolioPalette.Secondary)
-                            }
-                        }
+                        is ShareCaptureState.Saved -> Unit // Success is always the compact capsule.
                         is ShareCaptureState.Failed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             GlassTextAction("Fechar", onClose, accent = FolioPalette.Secondary)
@@ -318,7 +324,7 @@ private fun ShareOverlayPreview() {
     FolioTheme(darkTheme = false, reduceMotion = true, reduceTransparency = true) {
         Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
             ShareOverlayContent(ShareCaptureState.Saved("sample", CapturePresentation("The future of intelligence", "example.com", 8)),
-                onRetry = {}, onClose = {}, onOpen = {}, onLibrary = {})
+                onRetry = {}, onClose = {}, onOpen = {})
         }
     }
 }
