@@ -22,13 +22,42 @@ import java.net.Proxy
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
+/** Only actual image AST nodes; never scan code spans/fences as image markup. */
+internal object MarkdownMediaReferences {
+    data class Reference(val reference: String, val start: Int, val end: Int)
+
+    private val inlineImage = Regex("!\\[([^]]*)]\\((<[^>]+>|(?:\\\\.|[^)])+)\\)")
+
+    fun inline(markdown: String): List<Reference> {
+        if (markdown.length > OfflineImagePolicy.MAX_SOURCE) return emptyList()
+        val root = MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(markdown)
+        val stack = ArrayDeque<ASTNode>()
+        val refs = mutableListOf<Reference>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val node = stack.removeLast()
+            if (node.type == MarkdownElementTypes.IMAGE) {
+                val source = markdown.substring(node.startOffset, node.endOffset)
+                val destination = inlineImage.matchEntire(source)?.groups?.get(2) ?: continue
+                val value = destination.value.removePrefix("<").removeSuffix(">")
+                if (value.isNotBlank()) refs += Reference(value,
+                    node.startOffset + destination.range.first,
+                    node.startOffset + destination.range.last + 1)
+            } else {
+                node.children.asReversed().forEach(stack::addLast)
+            }
+        }
+        return refs
+    }
+}
+
 /** Initial deliberately bounded slice: inline HTTPS raster images only. */
 internal object OfflineImagePolicy {
     const val MAX_SOURCE = 750_000
     const val MAX_IMAGES = 6
     const val MAX_IMAGE_BYTES = 4 * 1024 * 1024
     const val MAX_TOTAL_BYTES = 24 * 1024 * 1024
-    private val inlineImage = Regex("!\\[([^]]*)]\\((<[^>]+>|[^)]+)\\)")
+
 
     fun eligibleUrl(reference: String): Boolean {
         if (reference.length > 8192 || reference.any(Char::isWhitespace)) return false
@@ -62,26 +91,9 @@ internal object OfflineImagePolicy {
         }
     }
 
-    fun references(markdown: String): List<String> {
-        if (markdown.length > MAX_SOURCE) return emptyList()
-        val root = MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(markdown)
-        val stack = ArrayDeque<ASTNode>()
-        val refs = linkedSetOf<String>()
-        stack.add(root)
-        while (stack.isNotEmpty()) {
-            val node = stack.removeLast()
-            if (node.type == MarkdownElementTypes.IMAGE) {
-                val source = markdown.substring(node.startOffset, node.endOffset)
-                // Match only the subset already resolved by SyncMediaStore.
-                val ref = inlineImage.matchEntire(source)?.groups?.get(2)?.value
-                    ?.removePrefix("<")?.removeSuffix(">")
-                if (ref != null && eligibleUrl(ref)) refs += ref
-            } else {
-                node.children.asReversed().forEach(stack::addLast)
-            }
-        }
-        return refs.toList()
-    }
+    fun references(markdown: String): List<String> =
+        MarkdownMediaReferences.inline(markdown).map { it.reference }
+            .filter(::eligibleUrl).distinct()
 
     fun rasterMime(bytes: ByteArray): String? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

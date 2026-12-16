@@ -145,13 +145,21 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
     }
 
     /** Rewrites only references with a persisted local copy; unavailable refs remain remote URLs. */
-    fun resolveMarkdown(articleId: String, markdown: String): String =
-        IMAGE_MARKDOWN.replace(markdown) { match ->
-            val original = match.groups[2]?.value ?: return@replace match.value
-            val reference = original.removePrefix("<").removeSuffix(">")
-            val local = resolvedFile(articleId, reference) ?: return@replace match.value
-            match.value.replace(original, Uri.fromFile(local).toString())
+    fun resolveMarkdown(articleId: String, markdown: String): String {
+        val refs = MarkdownMediaReferences.inline(markdown)
+        if (refs.isEmpty()) return markdown
+        return buildString(markdown.length) {
+            var offset = 0
+            for (ref in refs) {
+                append(markdown, offset, ref.start)
+                val local = resolvedFile(articleId, ref.reference)
+                if (local == null) append(markdown, ref.start, ref.end)
+                else append(Uri.fromFile(local).toString())
+                offset = ref.end
+            }
+            append(markdown, offset, markdown.length)
         }
+    }
 
     fun resolveReference(articleId: String, originalRef: String): String? =
         resolveFile(articleId, originalRef)?.let(Uri::fromFile)?.toString()
@@ -246,7 +254,7 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
     private fun referenceKey(reference: String): String = sha256(reference)
 
     private fun imageReferences(markdown: String): Sequence<String> =
-        IMAGE_MARKDOWN.findAll(markdown).mapNotNull { it.groups[2]?.value?.trim()?.removePrefix("<")?.removeSuffix(">") }.filter(String::isNotBlank)
+        MarkdownMediaReferences.inline(markdown).asSequence().map { it.reference }.distinct()
 
     private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(Charsets.UTF_8))
@@ -261,6 +269,5 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
         private const val MAX_CAPTURE_STORAGE = 256L * 1024 * 1024
         const val COVER_REF = "nous:cover"
         private const val MAX_MEDIA_BYTES = 20 * 1024 * 1024
-        private val IMAGE_MARKDOWN = Regex("!\\[([^]]*)]\\((<[^>]+>|(?:\\\\.|[^)])+)\\)")
     }
 }
