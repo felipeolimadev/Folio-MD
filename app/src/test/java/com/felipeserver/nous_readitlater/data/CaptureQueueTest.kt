@@ -359,4 +359,31 @@ class CaptureQueueTest {
             assertTrue(db.captureQueueDao().recoverableIds(10).isEmpty())
         } finally { db.close() }
     }
+
+    @Test fun browserRequiredCaptureDoesNotCreateArticleOrRetryWithoutUser() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val url = "https://example.com/dynamic"
+        val processor = object : ArticleProcessor {
+            override val id = ProcessorId.KLEAD
+            override val version = "test"
+            override suspend fun process(html: String, sourceUrl: String): ProcessingOutput {
+                throw com.felipeserver.nous_readitlater.processing.CaptureRejectedException(
+                    com.felipeserver.nous_readitlater.processing.CaptureRejection.BrowserRequired)
+            }
+        }
+        val repo = repository(db, object : HtmlFetcher {
+            override suspend fun fetch(url: String) = FetchedHtml("<html><p>Loading...</p></html>", url)
+        }, listOf(processor))
+        try {
+            val rejected = runCatching { repo.captureSharedContent(url) }.exceptionOrNull()
+            assertTrue(rejected is com.felipeserver.nous_readitlater.processing.CaptureRejectedException)
+            val id = CaptureQueue(db.captureQueueDao()).enqueue(url)
+            val result = requireNotNull(repo.captureQueued(id, retryTransient = true))
+            assertEquals("failed", result.status)
+            assertEquals(url, result.payload)
+            assertNull(result.articleId)
+            assertTrue(db.articleDao().allArticles().isEmpty())
+        } finally { db.close() }
+    }
+
 }

@@ -2,6 +2,18 @@ package com.felipeserver.nous_readitlater.processing
 
 import java.util.Locale
 
+internal enum class CaptureRejection {
+    EmptyBody, BrowserRequired, AccessRequired
+}
+
+internal class CaptureRejectedException(val reason: CaptureRejection) : IllegalArgumentException(
+    when (reason) {
+        CaptureRejection.EmptyBody -> "O site não retornou um corpo legível. Abra o original no navegador."
+        CaptureRejection.BrowserRequired -> "A página precisa do navegador. Abra o original e, se disponível, compartilhe o texto selecionado."
+        CaptureRejection.AccessRequired -> "O site exige acesso pelo navegador. Abra o original respeitando as restrições do site."
+    }
+)
+
 /**
  * Reject unmistakable empty extraction results, not short articles.
  * This is deliberately not a paywall detector or a completeness guarantee.
@@ -9,17 +21,19 @@ import java.util.Locale
 internal object CaptureContentPolicy {
     private val heading = Regex("""^ {0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$""")
     private val whitespace = Regex("""\s+""")
-    private val shellMessages = setOf(
+    private val browserMessages = setOf(
         "loading", "loading content", "please wait", "carregando", "carregando conteúdo",
         "aguarde", "please enable javascript to continue",
         "you need to enable javascript to run this app",
         "enable javascript to continue", "ative o javascript para continuar",
+    )
+    private val accessMessages = setOf(
         "checking your browser before accessing", "access denied", "acesso negado",
         "just a moment", "verify you are human", "verifique se você é humano",
     )
 
     fun requireReadable(markdown: String, title: String?) {
-        require(markdown.isNotBlank()) { "Klead não encontrou conteúdo para salvar." }
+        if (markdown.isBlank()) throw CaptureRejectedException(CaptureRejection.EmptyBody)
         // Restrict these heuristics to small outputs; don't inspect or strip
         // actual article bodies, code, tables, media or lengthy excerpts.
         if (markdown.length > 1024) return
@@ -33,12 +47,10 @@ internal object CaptureContentPolicy {
             val line = withoutTitle.single()
             val headingText = heading.matchEntire(line)?.groupValues?.get(1)
             val value = normalize(headingText ?: line)
-            require(value !in shellMessages) {
-                "A página retornou apenas uma mensagem de carregamento ou acesso. Abra o site original."
-            }
-            require(headingText == null || normalizedTitle.isBlank() || value != normalizedTitle) {
-                "O site retornou apenas o título, sem o corpo do artigo."
-            }
+            if (value in accessMessages) throw CaptureRejectedException(CaptureRejection.AccessRequired)
+            if (value in browserMessages) throw CaptureRejectedException(CaptureRejection.BrowserRequired)
+            if (headingText != null && normalizedTitle.isNotBlank() && value == normalizedTitle)
+                throw CaptureRejectedException(CaptureRejection.EmptyBody)
         }
     }
 

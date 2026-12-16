@@ -2,6 +2,7 @@ package com.felipeserver.nous_readitlater.data
 
 import android.content.Context
 import com.felipeserver.nous_readitlater.processing.ArticleProcessor
+import com.felipeserver.nous_readitlater.processing.CaptureRejectedException
 import com.felipeserver.nous_readitlater.sync.SyncMediaStore
 import com.felipeserver.nous_readitlater.sync.OfflineMediaJob
 import com.felipeserver.nous_readitlater.sync.DriveLateMedia
@@ -451,6 +452,7 @@ class ArticleRepository(
         advanceCapture(lease, CaptureStage.Extracting)
         val successes = mutableListOf<Pair<ArticleProcessor, ProcessingOutput>>()
         val failures = mutableListOf<Pair<ArticleProcessor, String>>()
+        var rejection: CaptureRejectedException? = null
         for (processor in processors) {
             currentCoroutineContext().ensureActive()
             try {
@@ -460,13 +462,14 @@ class ArticleRepository(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
+                if (failure is CaptureRejectedException && rejection == null) rejection = failure
                 failures += processor to (failure.message?.takeIf(String::isNotBlank)
                     ?: "Falha ao processar o artigo.")
             }
         }
         currentCoroutineContext().ensureActive()
         val (primaryProcessor, primary) = successes.firstOrNull()
-            ?: throw IllegalStateException("Não foi possível extrair um artigo legível. Tente novamente ou abra o site original.")
+            ?: throw (rejection ?: IllegalStateException("Não foi possível extrair um artigo legível. Tente novamente ou abra o site original."))
         val id = UUID.randomUUID().toString()
         advanceCapture(lease, CaptureStage.Persisting)
         val snapshotName = snapshotStore.write(id, fetched.html)

@@ -192,3 +192,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-capture-019] [main] **Correções:** Identifica imagens por nós Markdown reais, preservando exemplos literais em blocos de código e texto alternativo. Compartilha a descoberta entre armazenamento, sincronização e captura offline e acrescenta regressão de extração de tabelas e código pelo Klead. Validação pendente.
 
 - [folio-capture-020] [main] **Correções:** Evita salvar resultados vazios, títulos sem corpo e mensagens isoladas de carregamento/acesso como artigos. Preserva o extrator Klead e acrescenta testes de HTML malformado, páginas sem conteúdo e artigos breves. Validação pendente.
+
+- [folio-capture-021] [main] **Melhorias:** Diferencia páginas sem corpo, carregamento dependente do navegador e bloqueios de acesso; mantém capturas rejeitadas recuperáveis e acrescenta regressão de reconstrução de conteúdo público React streaming SSR pelo Klead. Validação pendente.
