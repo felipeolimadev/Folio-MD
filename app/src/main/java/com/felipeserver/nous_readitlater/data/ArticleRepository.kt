@@ -353,6 +353,19 @@ class ArticleRepository(
             entity?.let { ArticleDetails(it.toSavedArticle(), results.map(ProcessingResultEntity::toSavedResult)) }
         }
 
+    /**
+     * Explicit selection from an already rendered page, never a link submission.
+     * Keep URLs inside the selection as literal article content. No network fetch.
+     * The caller must supply text the user explicitly chose to save.
+     */
+    internal suspend fun captureSelectedText(rawText: String): String = withContext(Dispatchers.IO) {
+        require(rawText.isNotBlank()) { "O texto selecionado está vazio." }
+        require(rawText.length <= 512 * 1024 && rawText.toByteArray(Charsets.UTF_8).size <= 512 * 1024) {
+            "O texto selecionado excede o limite de 512 KiB."
+        }
+        captureText(rawText)
+    }
+
     suspend fun captureSharedContent(rawText: String): String = withContext(Dispatchers.IO) {
         val input = SharedInputParser.parse(rawText)
             ?: throw IllegalArgumentException("O compartilhamento está vazio.")

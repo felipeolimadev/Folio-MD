@@ -59,7 +59,7 @@ class KleadRecoveryTest {
             <!--$?--><template id="B:0"></template><p>Loading...</p><!--/$-->
             </article>
             <div hidden id="S:0"><p>$first</p><p>$second</p></div>
-            <script>$RC("B:0","S:0")</script>
+            <script>${'$'}RC("B:0","S:0")</script>
             </body></html>
         """.trimIndent()
         val result = KleadProcessor().process(html, "https://example.com/public-report")

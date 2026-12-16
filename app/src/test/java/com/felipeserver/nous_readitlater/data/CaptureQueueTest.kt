@@ -386,4 +386,32 @@ class CaptureQueueTest {
         } finally { db.close() }
     }
 
+
+    @Test fun selectedBrowserTextPreservesEmbeddedUrlsWithoutFetching() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        var fetches = 0
+        val repo = repository(db, object : HtmlFetcher {
+            override suspend fun fetch(url: String): FetchedHtml {
+                fetches++
+                throw IOException("unexpected network")
+            }
+        })
+        try {
+            val selected = "  Rendered passage\n\nSee https://example.com/reference for details.  "
+            val id = repo.captureSelectedText(selected)
+            val article = requireNotNull(db.articleDao().getArticle(id))
+            assertEquals(selected, article.primaryMarkdown)
+            assertEquals("text", article.sourceKind)
+            assertNull(article.url)
+            assertNull(article.snapshotFile)
+            assertEquals(0, fetches)
+            assertTrue(runCatching { repo.captureSelectedText("   ") }.isFailure)
+            assertTrue(runCatching { repo.captureSelectedText("é".repeat(300_000)) }.isFailure)
+            assertEquals(1, db.articleDao().allArticles().size)
+            assertTrue(runCatching { repo.captureSharedContent("https://example.com/article") }.isFailure)
+            assertEquals(1, fetches)
+            assertEquals(1, db.articleDao().allArticles().size)
+        } finally { db.close() }
+    }
+
 }

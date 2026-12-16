@@ -194,3 +194,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-capture-020] [main] **Correções:** Evita salvar resultados vazios, títulos sem corpo e mensagens isoladas de carregamento/acesso como artigos. Preserva o extrator Klead e acrescenta testes de HTML malformado, páginas sem conteúdo e artigos breves. Validação pendente.
 
 - [folio-capture-021] [main] **Melhorias:** Diferencia páginas sem corpo, carregamento dependente do navegador e bloqueios de acesso; mantém capturas rejeitadas recuperáveis e acrescenta regressão de reconstrução de conteúdo público React streaming SSR pelo Klead. Validação pendente.
+
+- [folio-capture-022] [main] **Correções:** Corrige a fixture de streaming SSR e prepara a captura explícita de texto selecionado que preserva URLs internas sem baixar outra página. Integração ao compartilhamento e validação pendentes.
