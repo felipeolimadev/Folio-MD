@@ -39,6 +39,10 @@ interface OfflineMediaDao {
     @Query("SELECT * FROM offline_media_jobs WHERE articleId = :id")
     suspend fun get(id: String): OfflineMediaJob?
 
+    @Query("SELECT * FROM offline_media_jobs WHERE articleId = :id")
+    fun observeJob(id: String): Flow<OfflineMediaJob?>
+
+
     @Query("SELECT COUNT(*) FROM offline_media_jobs WHERE status = 'partial'")
     fun observePartialCount(): Flow<Int>
 

@@ -2164,6 +2164,10 @@ private fun ArticleScreen(
                 )
             }
 
+            if (!isInspection && article.saved != null) {
+                FolioArticleOfflineStatus(article.saved.id, contentMarkdown)
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,

@@ -164,3 +164,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-offline-media-005] [main] **Novidades:** Ajustes ganha recuperação manual de imagens offline por artigo, com lista paginada de mídias parciais e contagens de disponibilidade. Reabre apenas solicitações parciais, mantém cópias existentes e registra a recuperação durável na fila em rede não tarifada. CI e revisão visual pendentes.
 
 - [folio-offline-media-006] [main] **Melhorias:** Limpa mídia offline órfã antiga durante a manutenção periódica, preservando todos os artigos existentes, arquivos recentes e estruturas desconhecidas. Downloads verificam a existência do artigo e o Markdown atual antes de gravar, evitando recriar mídia excluída ou registrar contagens obsoletas. Sem alteração de esquema, sem apagar arquivos do Drive. Validação pendente.
+
+- [folio-offline-media-007] [main] **Novidades:** Mostra no cabeçalho do leitor quantas imagens elegíveis têm cópia local e se a recuperação está na fila. Verifica referências atuais e arquivos fora da thread de interface, sem confundir mídia elegível com disponibilidade integral offline. Validação pendente.

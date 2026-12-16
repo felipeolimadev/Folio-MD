@@ -129,6 +129,19 @@ class OfflineImageCaptureTest {
         assertTrue(calls.none { it in urls.drop(6) })
     }
 
+    @Test fun availabilityChecksCurrentFilesRatherThanHistoricalJobCounts() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val ref = "https://example.com/photo.png"
+        val markdown = "![Photo]($ref) ![Other](https://example.com/other.png) ![Unsupported](http://example.com/x.png)"
+        val store = SyncMediaStore(context)
+        assertEquals(OfflineImageAvailability(2, 0, true), inspectOfflineImages(store, article, markdown, true))
+        store.saveRestored(article, ref, "image/png", png())
+        assertEquals(OfflineImageAvailability(2, 1, false), inspectOfflineImages(store, article, markdown, false))
+        assertTrue(requireNotNull(store.resolveFile(article, ref)).delete())
+        assertEquals(OfflineImageAvailability(2, 0, false), inspectOfflineImages(store, article, markdown, false))
+        assertNull(inspectOfflineImages(store, article, "Plain text", false))
+    }
+
     @Test fun cancellationIsNotTreatedAsMissingImage() = runBlocking {
         val capture = OfflineImageCapture(SyncMediaStore(context)) { _, _ ->
             throw CancellationException("interrupted")

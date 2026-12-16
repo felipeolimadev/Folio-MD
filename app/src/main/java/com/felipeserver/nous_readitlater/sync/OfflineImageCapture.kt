@@ -164,6 +164,22 @@ internal class OfflineImageFetcher {
     }
 }
 
+/** A local-file observation of supported references, not a promise of full offline reading. */
+internal data class OfflineImageAvailability(val eligible: Int, val present: Int, val pending: Boolean)
+
+internal suspend fun inspectOfflineImages(
+    store: SyncMediaStore, articleId: String, markdown: String, pending: Boolean,
+): OfflineImageAvailability? = withContext(Dispatchers.IO) {
+    val refs = OfflineImagePolicy.references(markdown)
+    if (refs.isEmpty()) return@withContext null
+    var present = 0
+    for (ref in refs) {
+        currentCoroutineContext().ensureActive()
+        if (store.resolveFile(articleId, ref) != null) present++
+    }
+    OfflineImageAvailability(refs.size, present, pending)
+}
+
 internal data class OfflineImageReport(val eligible: Int, val present: Int, val downloaded: Int)
 
 /** Independent from text capture: bounded attempts, existing local copies win.
