@@ -99,3 +99,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-share-capture-001] [experiment/artefact-foundation] **Design:** Substitui overlay compartilhado de altura excessiva por cartão editorial compacto e cápsula de confirmação com morph de geometria, metadados reais, acesso ao artigo já salvo, biblioteca e retry; não simula etapas de rede nem refração de pixels de outro aplicativo. Roadmap de evolução aprovado registrado.
 
 - [folio-main-promotion-001] [main] **Melhorias:** Promove Artefact e todas as entregas do leitor, cache, índice, busca, narração, destaques, anotações sincronizadas, Morphing, Capture Sheet, Performance Lab e roadmap para main. Preserva dados, assinatura e pin .13; distribuição encadeada no canal oficial Folio.apk do NOUS Updates.
+
+- [nous-coordination-v1] [main] **Infraestrutura:** Adota coordenação obrigatória por Issues privadas do Hub e Project #1; nenhuma alteração funcional ou de distribuição.
