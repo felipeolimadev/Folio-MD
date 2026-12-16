@@ -30,6 +30,7 @@ class CaptureQueueWorkerTest {
             val cancelled = queue.enqueue("Discard")
             val failed = queue.enqueue("Failed")
             dao.begin(running, "previous-process")
+            dao.advance(running, "previous-process", "extracting")
             dao.cancel(cancelled)
             dao.begin(failed, "failed-attempt")
             dao.fail(failed, "failed-attempt")
@@ -40,7 +41,7 @@ class CaptureQueueWorkerTest {
             assertEquals(3, scheduled.size)
             assertFalse(CaptureQueueScheduler.workName(link) == CaptureQueueScheduler.workName(text))
             assertEquals("folio:capture:item:$link", CaptureQueueScheduler.workName(link))
-            assertEquals("running", dao.get(running)?.status)
+            assertEquals("extracting", dao.get(running)?.status)
         } finally { db.close() }
     }
 

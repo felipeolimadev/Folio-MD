@@ -31,6 +31,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import com.felipeserver.nous_readitlater.data.CaptureQueueEntry
+import com.felipeserver.nous_readitlater.data.CaptureStage
 
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -193,7 +194,7 @@ class ShareCaptureSheetTest {
         var attempts = 0
         val model = ShareCaptureViewModel(
             captureContent = { error("must use durable path") },
-            queuedCapture = { _, _, _ -> attempts++; CaptureOutcome.Queued },
+            queuedCapture = { _, _, _, _ -> attempts++; CaptureOutcome.Queued },
         )
         model.start("https://example.com/offline", null)
         drainMain()
@@ -208,7 +209,7 @@ class ShareCaptureSheetTest {
         val result = CompletableDeferred<CaptureOutcome>()
         val model = ShareCaptureViewModel(
             captureContent = { error("must use durable path") },
-            queuedCapture = { _, id, retry ->
+            queuedCapture = { _, id, retry, _ ->
                 calls += id to retry
                 if (retry) result.await() else CaptureOutcome.Failed
             },
@@ -232,7 +233,7 @@ class ShareCaptureSheetTest {
         var received: String? = null
         val model = ShareCaptureViewModel(
             captureContent = { received = it; "direct-id" },
-            queuedCapture = { _, _, _ -> error("oversized payload must not enter queue") },
+            queuedCapture = { _, _, _, _ -> error("oversized payload must not enter queue") },
         )
         model.start(raw, null)
         drainMain()
@@ -248,6 +249,18 @@ class ShareCaptureSheetTest {
         assertEquals(CaptureOutcome.Failed, awaitCaptureOutcome(flowOf(null)))
         assertEquals(CaptureOutcome.Cancelled, awaitCaptureOutcome(flowOf(row.copy(status = "cancelled"))))
         assertEquals(CaptureOutcome.Queued, awaitCaptureOutcome(flowOf(row), waitMillis = 0))
+    }
+
+    @Test fun journalStagesAreNotTerminalAndFollowActualEmissions() = runBlocking {
+        val row = CaptureQueueEntry("operation", "text", "pending", 0L)
+        val seen = mutableListOf<CaptureStage>()
+        val result = awaitCaptureOutcome(flowOf(
+            row, row.copy(status = "downloading"), row.copy(status = "extracting"),
+            row.copy(status = "persisting"), row.copy(status = "saved", articleId = "article"),
+        ), onStage = { seen += it })
+        assertEquals(listOf(CaptureStage.Waiting, CaptureStage.Downloading,
+            CaptureStage.Extracting, CaptureStage.Persisting), seen)
+        assertEquals(CaptureOutcome.Saved("article"), result)
     }
 
     private fun exercise(dark: Boolean, suffix: String) {
@@ -274,6 +287,12 @@ class ShareCaptureSheetTest {
         assertTrue("Saving must not cover the screen", height() < 340.dp)
         card.assertHasNoClickAction()
         capture("saving")
+        for (stage in listOf(CaptureStage.Downloading, CaptureStage.Extracting, CaptureStage.Persisting)) {
+            compose.runOnIdle { state.value = ShareCaptureState.Saving(metadata, stage) }
+            compose.onNodeWithText(stage.label, useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithText("Artigo salvo").assertDoesNotExist()
+        }
+        capture("persisting")
         val savingHeight = height()
         compose.runOnIdle { state.value = ShareCaptureState.Saved("saved-id", metadata) }
         compose.onNodeWithText("Abrir agora").assertDoesNotExist()

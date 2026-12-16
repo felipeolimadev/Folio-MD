@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.felipeserver.nous_readitlater.data.ArticleDatabase
 import com.felipeserver.nous_readitlater.data.CaptureQueueScheduler
 import com.felipeserver.nous_readitlater.data.CaptureQueueSummary
+import com.felipeserver.nous_readitlater.data.CaptureStage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -91,24 +92,24 @@ internal fun FolioCaptureQueuePanel(
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(when (item.status) {
                             "failed" -> "Falha no salvamento"
-                            "running" -> "Processando"
-                            else -> "Na fila"
+                            "pending" -> "Na fila"
+                            else -> CaptureStage.fromStatus(item.status)?.label ?: "Processando"
                         }, style = MaterialTheme.typography.bodySmall,
                             color = if (item.status == "failed") FolioPalette.Clay else FolioPalette.Secondary)
                         if (confirm == item.id) {
                             Text("Descartar esta solicitação? Artigos já salvos não serão apagados.",
                                 style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FolioPrimaryAction(onClick = { confirm = null }, modifier = Modifier.weight(1f)) { Text("Voltar") }
+                                FolioSecondaryAction(onClick = { confirm = null }, modifier = Modifier.weight(1f)) { Text("Voltar") }
                                 FolioPrimaryAction(onClick = { confirm = null; onCancel(item.id) },
                                     modifier = Modifier.weight(1f), enabled = item.id !in busy) { Text("Descartar") }
                             }
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (item.status == "failed") FolioPrimaryAction(onClick = { onRetry(item.id) },
-                                    modifier = Modifier.weight(1f), enabled = item.id !in busy) { Text("Tentar novamente") }
-                                FolioPrimaryAction(onClick = { confirm = item.id }, modifier = Modifier.weight(1f),
-                                    enabled = item.id !in busy) { Text("Cancelar captura") }
+                                    modifier = Modifier.weight(1f), enabled = item.id !in busy) { Text("Repetir") }
+                                FolioSecondaryAction(onClick = { confirm = item.id }, modifier = Modifier.weight(1f),
+                                    enabled = item.id !in busy) { Text("Cancelar") }
                             }
                         }
                     }

@@ -41,34 +41,37 @@ interface CaptureQueueDao {
     @Query("SELECT * FROM capture_queue WHERE id = :id")
     fun observe(id: String): Flow<CaptureQueueEntry?>
 
-    @Query("SELECT COUNT(*) FROM capture_queue WHERE status IN ('pending', 'running', 'failed')")
+    @Query("SELECT COUNT(*) FROM capture_queue WHERE status IN ('pending', 'running', 'downloading', 'extracting', 'persisting', 'failed')")
     fun observeOutstandingCount(): Flow<Int>
 
-    @Query("SELECT id, substr(COALESCE(payload, ''), 1, 160) AS preview, status, attempts FROM capture_queue WHERE status IN ('pending', 'running', 'failed') ORDER BY CASE WHEN status = 'failed' THEN 0 ELSE 1 END, createdAt, id LIMIT :limit OFFSET :offset")
+    @Query("SELECT id, substr(COALESCE(payload, ''), 1, 160) AS preview, status, attempts FROM capture_queue WHERE status IN ('pending', 'running', 'downloading', 'extracting', 'persisting', 'failed') ORDER BY CASE WHEN status = 'failed' THEN 0 ELSE 1 END, createdAt, id LIMIT :limit OFFSET :offset")
     fun observeOutstanding(limit: Int, offset: Int): Flow<List<CaptureQueueSummary>>
 
-    @Query("SELECT id FROM capture_queue WHERE status IN ('pending', 'running') ORDER BY createdAt, id LIMIT :limit")
+    @Query("SELECT id FROM capture_queue WHERE status IN ('pending', 'running', 'downloading', 'extracting', 'persisting') ORDER BY createdAt, id LIMIT :limit")
     suspend fun recoverableIds(limit: Int): List<String>
 
-    @Query("SELECT id FROM capture_queue WHERE status IN ('pending', 'running') AND id > :after ORDER BY id LIMIT :limit")
+    @Query("SELECT id FROM capture_queue WHERE status IN ('pending', 'running', 'downloading', 'extracting', 'persisting') AND id > :after ORDER BY id LIMIT :limit")
     suspend fun recoverableIdsAfter(after: String, limit: Int): List<String>
 
-    @Query("UPDATE capture_queue SET status = 'running', lease = :lease, attempts = attempts + 1 WHERE id = :id AND status IN ('pending', 'running') AND payload IS NOT NULL")
+    @Query("UPDATE capture_queue SET status = 'running', lease = :lease, attempts = attempts + 1 WHERE id = :id AND status IN ('pending', 'running', 'downloading', 'extracting', 'persisting') AND payload IS NOT NULL")
     suspend fun begin(id: String, lease: String): Int
 
-    @Query("UPDATE capture_queue SET status = 'saved', articleId = :articleId, payload = NULL, lease = NULL WHERE id = :id AND status = 'running' AND lease = :lease")
+    @Query("UPDATE capture_queue SET status = :stage WHERE id = :id AND status IN ('running', 'downloading', 'extracting', 'persisting') AND lease = :lease AND :stage IN ('downloading', 'extracting', 'persisting')")
+    suspend fun advance(id: String, lease: String, stage: String): Int
+
+    @Query("UPDATE capture_queue SET status = 'saved', articleId = :articleId, payload = NULL, lease = NULL WHERE id = :id AND status IN ('running', 'downloading', 'extracting', 'persisting') AND lease = :lease")
     suspend fun complete(id: String, lease: String, articleId: String): Int
 
-    @Query("UPDATE capture_queue SET status = 'failed', lease = NULL WHERE id = :id AND status = 'running' AND lease = :lease")
+    @Query("UPDATE capture_queue SET status = 'failed', lease = NULL WHERE id = :id AND status IN ('running', 'downloading', 'extracting', 'persisting') AND lease = :lease")
     suspend fun fail(id: String, lease: String): Int
 
-    @Query("UPDATE capture_queue SET status = 'pending', lease = NULL WHERE id = :id AND status = 'running' AND lease = :lease")
+    @Query("UPDATE capture_queue SET status = 'pending', lease = NULL WHERE id = :id AND status IN ('running', 'downloading', 'extracting', 'persisting') AND lease = :lease")
     suspend fun interrupt(id: String, lease: String): Int
 
     @Query("UPDATE capture_queue SET status = 'pending', lease = NULL, attempts = 0 WHERE id = :id AND status = 'failed' AND payload IS NOT NULL")
     suspend fun retry(id: String): Int
 
-    @Query("UPDATE capture_queue SET status = 'cancelled', payload = NULL, lease = NULL WHERE id = :id AND status IN ('pending', 'running', 'failed')")
+    @Query("UPDATE capture_queue SET status = 'cancelled', payload = NULL, lease = NULL WHERE id = :id AND status IN ('pending', 'running', 'downloading', 'extracting', 'persisting', 'failed')")
     suspend fun cancel(id: String): Int
 }
 
@@ -83,6 +86,18 @@ internal class CaptureQueue(private val dao: CaptureQueueDao) {
         require(UUID.fromString(id).toString() == id) { "Identificador de captura inválido." }
         dao.insert(CaptureQueueEntry(id, raw, "pending", System.currentTimeMillis()))
         return id
+    }
+}
+
+internal enum class CaptureStage(val status: String, val label: String) {
+    Waiting("pending", "Aguardando processamento"),
+    Starting("running", "Preparando captura"),
+    Downloading("downloading", "Baixando artigo"),
+    Extracting("extracting", "Preparando leitura"),
+    Persisting("persisting", "Salvando conteúdo");
+
+    companion object {
+        fun fromStatus(status: String?): CaptureStage? = entries.firstOrNull { it.status == status }
     }
 }
 

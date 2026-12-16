@@ -55,6 +55,7 @@ import coil3.compose.AsyncImage
 import com.felipeserver.nous_readitlater.data.SharedInputParser
 import com.felipeserver.nous_readitlater.data.ArticleDatabase
 import com.felipeserver.nous_readitlater.data.CaptureQueueEntry
+import com.felipeserver.nous_readitlater.data.CaptureStage
 import com.felipeserver.nous_readitlater.data.CaptureQueueScheduler
 import com.nous.designsystem.ui.glass.*
 import com.nous.designsystem.ui.theme.FrauncesDisplay
@@ -85,7 +86,7 @@ internal data class CapturePresentation(
 
 internal sealed interface ShareCaptureState {
     val presentation: CapturePresentation
-    data class Saving(override val presentation: CapturePresentation) : ShareCaptureState
+    data class Saving(override val presentation: CapturePresentation, val stage: CaptureStage? = null) : ShareCaptureState
     data class Queued(override val presentation: CapturePresentation) : ShareCaptureState
     data class Saved(val articleId: String, override val presentation: CapturePresentation) : ShareCaptureState
     data class Failed(val message: String, val canRetry: Boolean = true,
@@ -145,10 +146,15 @@ internal sealed interface CaptureOutcome {
 internal suspend fun awaitCaptureOutcome(
     entries: Flow<CaptureQueueEntry?>,
     waitMillis: Long = CAPTURE_FOREGROUND_WAIT_MILLIS,
+    onStage: (CaptureStage) -> Unit = {},
 ): CaptureOutcome {
     val terminal = withTimeoutOrNull(waitMillis) {
         // Wrap even a missing row so only an actual timeout returns null.
-        listOf(entries.first { it == null || it.status !in setOf("pending", "running") })
+        listOf(entries.first { entry ->
+            val stage = CaptureStage.fromStatus(entry?.status)
+            if (stage != null) onStage(stage)
+            stage == null
+        })
     } ?: return CaptureOutcome.Queued
     val entry = terminal.single()
     return when (entry?.status) {
@@ -161,7 +167,7 @@ internal suspend fun awaitCaptureOutcome(
 
 internal class ShareCaptureViewModel(
     private val captureContent: suspend (String) -> String,
-    private val queuedCapture: (suspend (String, String, Boolean) -> CaptureOutcome)? = null,
+    private val queuedCapture: (suspend (String, String, Boolean, (CaptureStage) -> Unit) -> CaptureOutcome)? = null,
     private val operationId: String = UUID.randomUUID().toString(),
 ) : ViewModel() {
     val completion = ShareCaptureCompletion()
@@ -200,7 +206,9 @@ internal class ShareCaptureViewModel(
             val outcome = try {
                 // Preserve the existing large-text capture path; never truncate.
                 if (queuedCapture != null && text.toByteArray(Charsets.UTF_8).size <= 512 * 1024) {
-                    queuedCapture.invoke(text, operationId, retry)
+                    queuedCapture.invoke(text, operationId, retry) { stage ->
+                        _state.value = ShareCaptureState.Saving(initialPresentation, stage)
+                    }
                 } else CaptureOutcome.Saved(captureContent(text))
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -243,11 +251,11 @@ class ShareOverlayActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 ShareCaptureViewModel(
                     captureContent = app.articleRepository::captureSharedContent,
-                    queuedCapture = { raw, id, retry ->
+                    queuedCapture = { raw, id, retry, onStage ->
                         val scheduler = CaptureQueueScheduler(app)
                         scheduler.enqueue(raw, id)
                         if (retry) scheduler.retry(id)
-                        awaitCaptureOutcome(ArticleDatabase.get(app).captureQueueDao().observe(id))
+                        awaitCaptureOutcome(ArticleDatabase.get(app).captureQueueDao().observe(id), onStage = onStage)
                     },
                     operationId = operationId,
                 ) as T
@@ -391,7 +399,7 @@ internal fun ShareOverlayContent(
                         }, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FrauncesDisplay),
                             color = FolioPalette.Ink)
                         Text(when (state) {
-                            is ShareCaptureState.Saving -> "Capturando e preparando a leitura"
+                            is ShareCaptureState.Saving -> state.stage?.label ?: "Capturando e preparando a leitura"
                             is ShareCaptureState.Saved -> "Toque para abrir"
                             is ShareCaptureState.Queued -> "Processamento em segundo plano"
                             is ShareCaptureState.Failed -> state.message

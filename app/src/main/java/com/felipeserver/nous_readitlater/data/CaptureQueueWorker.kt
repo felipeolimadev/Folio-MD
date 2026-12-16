@@ -18,7 +18,7 @@ internal class CaptureQueueDispatcher(
 ) {
     suspend fun dispatch(id: String) {
         val entry = dao.get(id) ?: return
-        if (entry.status !in setOf("pending", "running")) return
+        if (CaptureStage.fromStatus(entry.status) == null) return
         val payload = entry.payload ?: return
         val requiresNetwork = SharedInputParser.parse(payload)?.kind == SourceKind.LINK
         schedule(id, requiresNetwork)
@@ -108,9 +108,10 @@ class CaptureQueueWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         val id = inputData.getString(INPUT_ID) ?: return Result.failure()
         val application = applicationContext as ReaderApplication
-        return when (application.articleRepository.captureQueued(id, retryTransient = true)?.status) {
-            "pending", "running" -> Result.retry()
-            "failed" -> Result.failure()
+        val status = application.articleRepository.captureQueued(id, retryTransient = true)?.status
+        return when {
+            CaptureStage.fromStatus(status) != null -> Result.retry()
+            status == "failed" -> Result.failure()
             // Missing/cancelled/already saved rows require no further work.
             else -> Result.success()
         }

@@ -178,6 +178,50 @@ class CaptureQueueTest {
         } finally { db.close() }
     }
 
+    @Test fun stagesBelongToCurrentLeaseAndRemainRecoverable() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        try {
+            val dao = db.captureQueueDao()
+            val id = CaptureQueue(dao).enqueue("https://example.com/stages")
+            dao.begin(id, "old")
+            assertEquals(1, dao.advance(id, "old", "downloading"))
+            assertEquals(listOf(id), dao.recoverableIdsAfter("", 10))
+            assertEquals("downloading", dao.observeOutstanding(5, 0).first().single().status)
+            assertEquals(1, dao.begin(id, "new"))
+            assertEquals(0, dao.advance(id, "old", "extracting"))
+            assertEquals(0, dao.advance(id, "new", "saved"))
+            assertEquals(1, dao.advance(id, "new", "extracting"))
+            assertEquals(1, dao.advance(id, "new", "persisting"))
+            assertEquals(1, dao.cancel(id))
+            assertEquals(0, dao.advance(id, "new", "persisting"))
+            assertEquals(0, dao.complete(id, "new", "article"))
+        } finally { db.close() }
+    }
+
+    @Test fun repositoryReportsActualDownloadAndExtractionBeforeCommit() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        try {
+            val dao = db.captureQueueDao()
+            val operation = CaptureQueue(dao).enqueue("https://example.com/actual")
+            val repo = repository(db, object : HtmlFetcher {
+                override suspend fun fetch(url: String): FetchedHtml {
+                    assertEquals("downloading", dao.get(operation)?.status)
+                    return FetchedHtml("<article>Readable</article>", url)
+                }
+            }, listOf(object : ArticleProcessor {
+                override val id = ProcessorId.KLEAD
+                override val version = "test"
+                override suspend fun process(html: String, sourceUrl: String): ProcessingOutput {
+                    assertEquals("extracting", dao.get(operation)?.status)
+                    return ProcessingOutput("Readable")
+                }
+            }))
+            val result = repo.captureQueued(operation)!!
+            assertEquals("saved", result.status)
+            assertNotNull(db.articleDao().getArticle(result.articleId!!))
+        } finally { db.close() }
+    }
+
     @Test fun invalidAndOversizedPayloadsDoNotCreateRows() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         try {

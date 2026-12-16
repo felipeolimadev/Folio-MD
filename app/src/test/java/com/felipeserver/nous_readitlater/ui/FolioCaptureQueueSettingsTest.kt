@@ -40,20 +40,20 @@ class FolioCaptureQueueSettingsTest {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).padding(20.dp).testTag("queue-preview")) {
                     FolioCaptureQueuePanel(2, listOf(
                         CaptureQueueSummary("failed", "https://example.com/article", "failed", 4),
-                        CaptureQueueSummary("pending", "Outro artigo", "pending", 0),
+                        CaptureQueueSummary("pending", "Outro artigo", "downloading", 1),
                     ), true, 0, onToggle = {}, onPrevious = {}, onNext = {},
                         onRetry = { retried = it }, onCancel = { cancelled = it })
                 }
             }
         }
         compose.onNodeWithText("Falha no salvamento").assertIsDisplayed()
-        compose.onNodeWithText("Na fila").assertIsDisplayed()
+        compose.onNodeWithText("Baixando artigo").assertIsDisplayed()
         val file = File("build/outputs/roborazzi/previews/capture-queue-$suffix.png").absoluteFile
         requireNotNull(file.parentFile).mkdirs()
         compose.onNodeWithTag("queue-preview").captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
-        compose.onNodeWithText("Tentar novamente").performClick()
+        compose.onNodeWithText("Repetir").performClick()
         compose.runOnIdle { assertEquals("failed", retried) }
-        compose.onAllNodesWithText("Cancelar captura")[1].performClick()
+        compose.onAllNodesWithText("Cancelar")[1].performClick()
         compose.runOnIdle { assertEquals(null, cancelled) }
         compose.onNodeWithText("Descartar").performClick()
         compose.runOnIdle { assertEquals("pending", cancelled) }

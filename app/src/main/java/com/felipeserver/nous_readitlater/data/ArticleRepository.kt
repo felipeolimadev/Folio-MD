@@ -249,6 +249,12 @@ class ArticleRepository(
         }
     }
 
+    private suspend fun advanceCapture(lease: CaptureLease?, stage: CaptureStage) {
+        if (lease != null && captureQueueDao.advance(lease.id, lease.token, stage.status) != 1) {
+            throw CaptureLeaseLost()
+        }
+    }
+
     // Must be called within the transaction that establishes the article result.
     private suspend fun completeCapture(lease: CaptureLease?, articleId: String): String {
         if (lease != null && captureQueueDao.complete(lease.id, lease.token, articleId) != 1) {
@@ -258,6 +264,7 @@ class ArticleRepository(
     }
 
     private suspend fun captureText(text: String, lease: CaptureLease? = null): String {
+        advanceCapture(lease, CaptureStage.Persisting)
         val id = UUID.randomUUID().toString()
         val title = text.lineSequence().firstOrNull { it.isNotBlank() }?.take(120) ?: "Texto compartilhado"
         val article = ArticleEntity(
@@ -292,6 +299,7 @@ class ArticleRepository(
         database.withTransaction {
             dao.findCapturedLink(normalized)?.let { completeCapture(lease, it.id) }
         }?.let { return@withLock it }
+        advanceCapture(lease, CaptureStage.Downloading)
         val fetched = fetcher.fetch(normalized)
         currentCoroutineContext().ensureActive()
         val finalUrl = SharedInputParser.validatedHttpUrl(fetched.finalUrl)
@@ -300,6 +308,7 @@ class ArticleRepository(
             dao.findCapturedLink(finalUrl)?.let { completeCapture(lease, it.id) }
         }?.let { return@withLock it }
 
+        advanceCapture(lease, CaptureStage.Extracting)
         val successes = mutableListOf<Pair<ArticleProcessor, ProcessingOutput>>()
         val failures = mutableListOf<Pair<ArticleProcessor, String>>()
         for (processor in processors) {
@@ -319,6 +328,7 @@ class ArticleRepository(
         val (primaryProcessor, primary) = successes.firstOrNull()
             ?: throw IllegalStateException("Não foi possível extrair um artigo legível. Tente novamente ou abra o site original.")
         val id = UUID.randomUUID().toString()
+        advanceCapture(lease, CaptureStage.Persisting)
         val snapshotName = snapshotStore.write(id, fetched.html)
         val hostTitle = runCatching { URI(finalUrl).host }.getOrNull()?.removePrefix("www.") ?: "Artigo salvo"
         val article = ArticleEntity(
