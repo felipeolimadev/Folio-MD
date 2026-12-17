@@ -1,6 +1,9 @@
 package com.felipeserver.nous_readitlater
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -31,11 +34,44 @@ internal fun speechChunks(blocks: List<ReaderTextBlock>, maximum: Int = 1200): L
     }
 }
 
-internal class ReaderSpeechState(private val context: Context, private val articleId: String?) {
+internal class ReaderSpeechState(private val context: Context, internal val articleId: String?) {
     private val prefs = context.getSharedPreferences("folio_reader_speech", Context.MODE_PRIVATE)
     private val handler = Handler(Looper.getMainLooper())
+    private val audioManager = context.getSystemService(AudioManager::class.java)
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var resumeAfterFocusGain = false
     private var engine: TextToSpeech? = null
     private var disposed = false
+    private var uiAttachmentCount = 0
+    private var preparedNavigation: ReaderNavigationContent? = null
+    private var hasPreparedNavigation = false
+
+    internal val isDisposed: Boolean get() = disposed
+
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        handler.post {
+            when (change) {
+                AudioManager.AUDIOFOCUS_GAIN -> {
+                    if (resumeAfterFocusGain && !disposed) {
+                        resumeAfterFocusGain = false
+                        play()
+                    }
+                }
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                    if (playing) {
+                        resumeAfterFocusGain = true
+                        pauseForFocusLoss()
+                    }
+                }
+                AudioManager.AUDIOFOCUS_LOSS -> {
+                    resumeAfterFocusGain = false
+                    if (playing) pauseForFocusLoss()
+                    abandonAudioFocus()
+                }
+            }
+        }
+    }
     private var serial = 0L
     private var activeId: String? = null
     private var offset = 0
@@ -88,6 +124,12 @@ internal class ReaderSpeechState(private val context: Context, private val artic
                 if (disposed) return@post
                 ready = status == TextToSpeech.SUCCESS
                 if (ready) {
+                    engine?.setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build(),
+                    )
                     voices = runCatching { engine?.voices.orEmpty().sortedWith(compareBy<Voice> { it.isNetworkConnectionRequired }.thenBy { it.locale.toLanguageTag() }.thenBy { it.name }) }.getOrDefault(emptyList())
                 } else error = "Motor de voz indisponível. Verifique as configurações de síntese de voz do Android."
             }
@@ -102,7 +144,16 @@ internal class ReaderSpeechState(private val context: Context, private val artic
                 handler.post {
                     if (disposed || utteranceId != activeId || !playing) return@post
                     if (position + 1 < chunks.size) { updatePosition(position + 1); speakCurrent() }
-                    else { playing = false; activeId = null; offset = 0; updatePosition(0); clearTimer() }
+                    else {
+                        playing = false
+                        activeId = null
+                        offset = 0
+                        updatePosition(0)
+                        clearTimer()
+                        abandonAudioFocus()
+                        application?.releaseReaderSpeech(this@ReaderSpeechState)
+                        if (uiAttachmentCount == 0) disposeEngine()
+                    }
                 }
             }
             @Deprecated("Android legacy callback")
@@ -111,6 +162,8 @@ internal class ReaderSpeechState(private val context: Context, private val artic
                     if (!disposed && utteranceId == activeId) {
                         playing = false; activeId = null
                         error = "Não foi possível narrar este trecho. Confira a voz ou o idioma instalado."
+                        abandonAudioFocus()
+                        notifySession()
                     }
                 }
             }
@@ -118,6 +171,7 @@ internal class ReaderSpeechState(private val context: Context, private val artic
     }
 
     suspend fun prepare(navigation: ReaderNavigationContent?) {
+        if (hasPreparedNavigation && preparedNavigation == navigation) return
         pause()
         preparedPosition = false
         detecting = navigation != null
@@ -139,7 +193,11 @@ internal class ReaderSpeechState(private val context: Context, private val artic
             parts to detected
         }
         if (disposed) return
-        chunks = parts; total = parts.size; detectedLanguage = detected
+        chunks = parts
+        total = parts.size
+        detectedLanguage = detected
+        preparedNavigation = navigation
+        hasPreparedNavigation = true
         detecting = false
         updatePosition(0)
     }
@@ -155,6 +213,7 @@ internal class ReaderSpeechState(private val context: Context, private val artic
         offset = 0
         currentItem = chunks.getOrNull(position)?.item ?: 0
         excerpt = chunks.getOrNull(position)?.text.orEmpty()
+        notifySession()
     }
 
     fun chooseLanguage(tag: String) {
@@ -203,9 +262,15 @@ internal class ReaderSpeechState(private val context: Context, private val artic
         if (!ready || total == 0 || detecting || disposed) return
         error = null
         if (!configure()) return
+        if (!requestAudioFocus()) {
+            error = "Não foi possível obter foco de áudio para iniciar a narração."
+            return
+        }
+        application?.activateReaderSpeech(this)
         preparedPosition = true
         playing = true
         speakCurrent()
+        notifySession()
     }
     private fun speakCurrent() {
         val chunk = chunks.getOrNull(position) ?: return
@@ -213,14 +278,59 @@ internal class ReaderSpeechState(private val context: Context, private val artic
         val id = "folio-${++serial}"
         activeId = id
         if (engine?.speak(chunk.text.substring(baseOffset), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) {
-            activeId = null; playing = false; error = "Falha ao iniciar a narração."
+            activeId = null
+            playing = false
+            error = "Falha ao iniciar a narração."
+            abandonAudioFocus()
+            notifySession()
+            application?.releaseReaderSpeech(this)
+            if (uiAttachmentCount == 0) disposeEngine()
         }
     }
 
-    fun pause() {
+    fun pause() = pauseInternal(abandonFocus = true, updateSession = true)
+
+    private fun pauseForFocusLoss() = pauseInternal(abandonFocus = false, updateSession = true)
+
+    private fun pauseInternal(abandonFocus: Boolean, updateSession: Boolean) {
         activeId = null
         playing = false
         engine?.stop()
+        if (abandonFocus) {
+            resumeAfterFocusGain = false
+            abandonAudioFocus()
+        }
+        if (updateSession) notifySession()
+    }
+
+    private fun requestAudioFocus(): Boolean {
+        if (audioFocusRequest != null) return true
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(attributes)
+            .setOnAudioFocusChangeListener(audioFocusListener, handler)
+            .setWillPauseWhenDucked(true)
+            .setAcceptsDelayedFocusGain(false)
+            .build()
+        audioFocusRequest = request
+        val granted = audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        if (!granted) audioFocusRequest = null
+        return granted
+    }
+
+    private fun abandonAudioFocus() {
+        audioFocusRequest?.let(audioManager::abandonAudioFocusRequest)
+        audioFocusRequest = null
+    }
+
+    private val application: ReaderApplication?
+        get() = context.applicationContext as? ReaderApplication
+
+    private fun notifySession() {
+        application?.updateReaderSpeech(this)
     }
     fun toggle() { if (playing) pause() else play() }
     fun seek(index: Int) {
@@ -240,17 +350,57 @@ internal class ReaderSpeechState(private val context: Context, private val artic
         sleepTask?.let(handler::removeCallbacks)
         sleepTask = null; sleepMinutes = 0
     }
+    internal fun attach() {
+        if (!disposed) uiAttachmentCount++
+    }
+
+    internal fun detach() {
+        uiAttachmentCount = (uiAttachmentCount - 1).coerceAtLeast(0)
+        if (uiAttachmentCount == 0 && application?.activeReaderSpeech !== this) close()
+    }
+
     fun close() {
+        if (application?.activeReaderSpeech === this || uiAttachmentCount > 0 || disposed) return
+        disposeEngine()
+    }
+
+    private fun disposeEngine() {
+        if (disposed) return
         disposed = true
-        clearTimer(); pause(); engine?.shutdown(); engine = null
+        clearTimer()
+        pauseInternal(abandonFocus = true, updateSession = false)
+        engine?.shutdown()
+        engine = null
+    }
+
+    internal fun stopFromService() {
+        if (disposed) return
+        clearTimer()
+        pauseInternal(abandonFocus = true, updateSession = false)
+        position = 0
+        offset = 0
+        currentItem = chunks.firstOrNull()?.item ?: 0
+        excerpt = chunks.firstOrNull()?.text.orEmpty()
+        application?.releaseReaderSpeech(this, stopService = false)
+        if (uiAttachmentCount == 0) disposeEngine()
+    }
+
+    internal fun stopForReplacement() {
+        disposeEngine()
     }
 }
 
 @Composable
 internal fun rememberReaderSpeech(navigation: ReaderNavigationContent?, articleId: String?, enabled: Boolean, autoPlay: Boolean = false, request: Int = 0): ReaderSpeechState {
     val context = LocalContext.current.applicationContext
-    val player = remember(context, articleId) { ReaderSpeechState(context, articleId) }
-    DisposableEffect(player) { onDispose { player.close() } }
+    val application = context as ReaderApplication
+    val player = remember(context, articleId) {
+        application.readerSpeechFor(articleId) ?: ReaderSpeechState(context, articleId)
+    }
+    DisposableEffect(player) {
+        player.attach()
+        onDispose { player.detach() }
+    }
     LaunchedEffect(player, enabled, navigation, autoPlay, request) {
         if (enabled) {
             player.initialize()

@@ -24,6 +24,29 @@ import kotlinx.coroutines.launch
 class ReaderApplication : Application() {
     internal val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    @Volatile
+    internal var activeReaderSpeech: ReaderSpeechState? = null
+        private set
+
+    internal fun readerSpeechFor(articleId: String?): ReaderSpeechState? =
+        activeReaderSpeech?.takeIf { it.articleId == articleId && !it.isDisposed }
+
+    internal fun activateReaderSpeech(state: ReaderSpeechState) {
+        if (activeReaderSpeech !== state) activeReaderSpeech?.stopForReplacement()
+        activeReaderSpeech = state
+        ReaderSpeechPlaybackService.start(this)
+    }
+
+    internal fun updateReaderSpeech(state: ReaderSpeechState) {
+        if (activeReaderSpeech === state) ReaderSpeechPlaybackService.update(this)
+    }
+
+    internal fun releaseReaderSpeech(state: ReaderSpeechState, stopService: Boolean = true) {
+        if (activeReaderSpeech !== state) return
+        activeReaderSpeech = null
+        if (stopService) ReaderSpeechPlaybackService.stop(this)
+    }
+
     private val readerPrewarm = Channel<SavedArticle>(2, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     val articleRepository: ArticleRepository by lazy {
