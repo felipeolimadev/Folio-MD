@@ -206,8 +206,8 @@ class FolioImageViewerTest {
 
         val detailsItem = navigation.itemForAnchor("details")!!
         val detailsLink = compose.onNodeWithText("Go to details", substring = true)
-        detailsLink.assertExists().assertHasClickAction()
-        detailsLink.performClickAtTextOffset(0)
+        detailsLink.assertExists()
+        detailsLink.performClickAtTextOffset(1)
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(detailsItem, readerState.firstVisibleItemIndex) }
     }
@@ -246,14 +246,14 @@ class FolioImageViewerTest {
 
         val sourceItem = navigation.itemForAnchor("folio-footnote-ref-1-1")!!
         val footnoteItem = navigation.itemForAnchor("nota-1")!!
-        val referenceLink = compose.onNodeWithText("[1]", substring = false)
-        referenceLink.assertExists().assertHasClickAction()
-        referenceLink.performClickAtTextOffset(1)
+        val referenceLink = compose.onNodeWithText("1", substring = false)
+        referenceLink.assertExists()
+        referenceLink.performClickAtTextOffset(0)
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(footnoteItem, readerState.firstVisibleItemIndex) }
 
         val backlink = compose.onNodeWithText("↩ Voltar", substring = true)
-        backlink.assertExists().assertHasClickAction()
+        backlink.assertExists()
         backlink.performClickAtTextOffset(0)
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(sourceItem, readerState.firstVisibleItemIndex) }
@@ -314,8 +314,12 @@ private fun SemanticsNodeInteraction.performClickAtTextOffset(offset: Int) {
     val layouts = mutableListOf<TextLayoutResult>()
     performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action -> action(layouts) }
     val layout = layouts.singleOrNull() ?: error("Expected exactly one text layout result")
-    val textLength = layout.layoutInput.text.length
+    val text = layout.layoutInput.text
+    val textLength = text.length
     require(textLength > 0) { "Cannot click an empty text layout" }
+    check(text.getLinkAnnotations(0, textLength).isNotEmpty()) {
+        "Expected the rendered text to contain a Markdown link annotation: $text"
+    }
     val glyphBounds = layout.getBoundingBox(offset.coerceIn(0, textLength - 1))
     performTouchInput { click(glyphBounds.center) }
 }
