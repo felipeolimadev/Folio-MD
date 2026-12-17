@@ -3,7 +3,7 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
-- [folio-capture-065] [main] **Offline:** Captura video[poster] como imagem offline e mantém video[src] fora do download de mídia. Validação pendente.
+- [folio-capture-065] [main] **Offline:** Captura somente video[poster] como imagem offline; exclui video[src]/srcset e fontes internas do vídeo, preservando source[srcset] em picture. Validado no CI 49986018229 (251/251 JVM).
 
 - [folio-capture-064] [main] **Validação:** Decodificação de character references HTML em URLs offline aprovada no CI 49984100555 (250/250 JVM), incluindo preservação da chave raw e sincronização entre bibliotecas.
 
