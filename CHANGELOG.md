@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-087] [main] **Testes:** Reconstrói fixtures de migração Room v5–v11 removendo apenas colunas introduzidas depois da versão-alvo, preservando dados e mantendo migrations de produção estritas. Validação pendente.
+
 - [folio-capture-086] [main] **Biblioteca:** Persiste favoritos no Room (migração 12→13), sincroniza isFavorite como campo independente e substitui o estado efêmero no leitor. Validação pendente.
 
 - [folio-capture-085] [main] **Confiabilidade:** Limita o cache AST Markdown a 128 entradas e 32 MiB; substitui listFiles+sort global por seleção streaming top-K com memória O(128), sem seguir symlinks. Validado no CI 50009484463 (14/14 JVM).

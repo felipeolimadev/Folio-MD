@@ -149,6 +149,7 @@ class CaptureQueueTest {
                 sqlite.execSQL("DROP TABLE late_media_outbox")
                 sqlite.execSQL("DROP TABLE offline_media_jobs")
                 sqlite.execSQL("DROP TABLE capture_queue")
+                sqlite.stripPostV11ArticleColumns()
                 sqlite.version = 5
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
@@ -204,6 +205,7 @@ class CaptureQueueTest {
                     assertTrue(cursor.moveToFirst())
                     assertEquals("Historical fixture must contain active rows before migration", 5, cursor.getInt(0))
                 }
+                sqlite.stripPostV11ArticleColumns()
                 sqlite.version = 6
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
@@ -259,6 +261,7 @@ class CaptureQueueTest {
                 sqlite.execSQL("DROP TABLE capture_queue")
                 sqlite.execSQL("ALTER TABLE capture_queue_old RENAME TO capture_queue")
                 sqlite.execSQL("CREATE INDEX index_capture_queue_status_createdAt ON capture_queue(status, createdAt)")
+                sqlite.stripPostV11ArticleColumns()
                 sqlite.version = 6
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
@@ -460,6 +463,7 @@ class CaptureQueueTest {
                 sqlite.execSQL("DROP TABLE capture_queue")
                 sqlite.execSQL("ALTER TABLE capture_queue_old RENAME TO capture_queue")
                 sqlite.execSQL("CREATE INDEX index_capture_queue_status_createdAt ON capture_queue(status, createdAt)")
+                sqlite.stripPostV11ArticleColumns()
                 sqlite.version = 8
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
@@ -516,6 +520,7 @@ class CaptureQueueTest {
                 sqlite.execSQL("DROP TABLE capture_queue")
                 sqlite.execSQL("ALTER TABLE capture_queue_old RENAME TO capture_queue")
                 sqlite.execSQL("CREATE INDEX index_capture_queue_status_createdAt ON capture_queue(status, createdAt)")
+                sqlite.stripPostV11ArticleColumns()
                 sqlite.version = 9
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
@@ -739,7 +744,7 @@ class CaptureQueueTest {
         } finally { db.close(); store.delete(snapshot) }
     }
 
-    @Test fun migrationFromV11AddsContentRevisionWithoutChangingArticles() = runBlocking(Dispatchers.IO) {
+    @Test fun migrationFromV11AddsContentRevisionAndFavoriteWithoutChangingArticles() = runBlocking(Dispatchers.IO) {
         val name = "content-revision-migration-" + UUID.randomUUID() + ".db"
         var db = Room.databaseBuilder(context, ArticleDatabase::class.java, name).build()
         val id = UUID.randomUUID().toString()
@@ -758,8 +763,7 @@ class CaptureQueueTest {
                 context.getDatabasePath(name).absolutePath, null, SQLiteDatabase.OPEN_READWRITE,
             )
             try {
-                raw.execSQL("ALTER TABLE articles DROP COLUMN contentRevision")
-                raw.execSQL("ALTER TABLE processing_results DROP COLUMN mutationRevision")
+                raw.stripPostV11ArticleColumns()
                 raw.execSQL("PRAGMA user_version = 11")
             } finally {
                 raw.close()

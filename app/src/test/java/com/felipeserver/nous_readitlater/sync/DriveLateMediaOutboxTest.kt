@@ -123,6 +123,7 @@ class DriveLateMediaOutboxTest {
                 it.execSQL("DROP TABLE capture_queue")
                 it.execSQL("ALTER TABLE capture_queue_old RENAME TO capture_queue")
                 it.execSQL("CREATE INDEX index_capture_queue_status_createdAt ON capture_queue(status, createdAt)")
+                it.stripPostV11ArticleColumns()
                 it.version = 7
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)

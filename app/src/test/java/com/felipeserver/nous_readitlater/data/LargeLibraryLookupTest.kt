@@ -43,6 +43,7 @@ class LargeLibraryLookupTest {
             context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { sqlite ->
                 sqlite.execSQL("DROP INDEX index_articles_sourceKind_url_createdAt")
                 sqlite.execSQL("DROP INDEX index_articles_snapshotFile")
+                sqlite.stripPostV11ArticleColumns()
                 sqlite.version = 10
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
