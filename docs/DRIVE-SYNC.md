@@ -92,5 +92,9 @@ Hotfix fase 6: CI 49960886163 compilou o app, mas cinco testes de GoogleIdTokenC
 ### P0.6 — fase 6 validada
 Hotfix 9d2cc36 removeu android.util.Base64 da fixture JVM; CI full 49961446475 SUCCESS: 215 testes, 0 falhas, 0 erros, 0 ignorados. Parser confere claims antes de persistir subject/email, mas não verifica assinatura JWT; fluxo OAuth real, configuração Google Cloud, pacote/SHA-1 e consentimento físico seguem pendentes.
 
-### P0.6 — fase 7 em validação
-O workflow distributivo android-apk.yml valida o formato de NOUS_GOOGLE_WEB_CLIENT_ID depois de recuperar o segredo: valor malformado bloqueia distribuição; valor ausente mantém explicitamente o modo offline-only; o valor nunca é impresso. A validação Python usa o mesmo formato aceito por GoogleAuthDiagnostics e tem sete testes locais. Isso verifica apenas sintaxe/presença, não confirma projeto OAuth, cliente Android, package/SHA-1, tela de consentimento ou autorização real. Nenhum APK foi disparado nesta rodada.
+### P0.6 — fase 7 validada
+O workflow distributivo android-apk.yml valida o formato de NOUS_GOOGLE_WEB_CLIENT_ID depois de recuperar o segredo: valor malformado bloqueia distribuição; valor ausente mantém explicitamente o modo offline-only; o valor nunca é impresso. A regex Python coincide com GoogleAuthDiagnostics. Sete testes Python passaram no CI push 49972290384; a suíte JVM completa passou com 237/237. O CI push 49972582903 também terminou SUCCESS.
+
+O modo manual opt-in oauth_config do workflow fast-feedback (commit d5ca9d7) recupera o mesmo segredo pelo UUID Bitwarden ou fallback e executa o validador sem APK. Dispatch 49972715933 SUCCESS: ação Bitwarden concluiu, fallback foi ignorado porque o UUID está configurado, saída saneada confirmou “OAuth Web client ID format validated; value withheld”, e 20/20 testes de sync passaram. Nenhum APK foi gerado.
+
+Evidência limitada: confirma que o segredo configurado existe e tem sintaxe de Web client ID. Não confirma que o cliente pertence ao projeto Google Cloud correto, que o cliente Android está cadastrado para com.felipeserver.nous_readitlater e o SHA-1 do certificado correto, que a tela de consentimento/test users está adequada, nem que o login/Drive appData funciona fisicamente. Essas validações continuam pendentes; nenhum token ou valor do client ID foi registrado.
