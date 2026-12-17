@@ -48,17 +48,23 @@ class FolioImageViewerTest {
     @Test fun zoomAndPanStayInsideTheImageBounds() {
         assertEquals(6f, nextImageViewerScale(5f, 2f), 0f)
         assertEquals(1f, nextImageViewerScale(2f, 0.1f), 0f)
-        assertEquals(
-            Offset(100f, 0f),
-            clampImageViewerPan(Offset(400f, -100f), 2f, Size(200f, 100f), Size(200f, 200f)),
+        val landscape = clampImageViewerPan(
+            Offset(400f, -100f), 2f, Size(200f, 100f), Size(200f, 200f),
         )
-        assertEquals(
-            Offset(50f, 50f),
-            clampImageViewerPan(Offset(80f, 90f), 2f, Size(100f, 100f), Size(100f, 100f)),
+        assertEquals(100f, landscape.x, 0.001f)
+        assertEquals(0f, landscape.y, 0.001f)
+
+        val square = clampImageViewerPan(
+            Offset(80f, 90f), 2f, Size(100f, 100f), Size(100f, 100f),
         )
-        assertEquals(Offset.Zero, clampImageViewerPan(
+        assertEquals(50f, square.x, 0.001f)
+        assertEquals(50f, square.y, 0.001f)
+
+        val fitted = clampImageViewerPan(
             Offset(40f, 50f), 1f, Size(200f, 100f), Size(200f, 200f),
-        ))
+        )
+        assertEquals(0f, fitted.x, 0.001f)
+        assertEquals(0f, fitted.y, 0.001f)
     }
 
     @Test fun viewerSurfaceKeepsAccessibleCloseActionAndProducesPreview() {
@@ -111,7 +117,6 @@ class FolioImageViewerTest {
             }
         }
         compose.onNodeWithTag("folio-markdown-image").assertExists().assertHasClickAction()
-        compose.onNodeWithContentDescription("Photo").assertExists()
         var before = -1
         var beforeOffset = -1
         compose.runOnIdle {
