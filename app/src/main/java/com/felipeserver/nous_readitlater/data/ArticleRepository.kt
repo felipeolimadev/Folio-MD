@@ -65,6 +65,7 @@ class ArticleRepository(
     private val previewStore = ArticlePreviewStore(File(context.applicationContext.filesDir, "article-previews"))
     private val syncDao = database.syncDao()
     private val annotationDao = database.annotationDao()
+    private val organizationDao = database.organizationDao()
     private val legacyNotes = context.applicationContext.getSharedPreferences("folio_reader_notes", Context.MODE_PRIVATE)
     private val migratedNotes = context.applicationContext.getSharedPreferences("folio_reader_notes_migrated", Context.MODE_PRIVATE)
     private val captureMutex = Mutex()
@@ -91,11 +92,48 @@ class ArticleRepository(
     suspend fun beginSync(accountId: String) = withContext(Dispatchers.IO) {
         require(accountId.isNotBlank())
         database.withTransaction {
+            // Catalog records are independent sync entities, carried by the existing V2
+            // operation envelope under reserved IDs rather than fake ArticleEntity rows.
+            organizationDao.allCollections().forEach { collection ->
+                val recordId = collectionRecordId(collection.id)
+                val states = syncDao.states(accountId, recordId).associateBy { it.field }
+                val fields = if (collection.deleted) mapOf("deleted" to "true")
+                    else mapOf(COLLECTION_RECORD_FIELD to collection.syncValue())
+                val changed = fields.filter { (field, value) ->
+                    states["deleted"]?.toSyncFieldStamp()?.value != "true" &&
+                        (states[field] == null || states[field]?.toSyncFieldStamp()?.value != value)
+                }
+                if (changed.isNotEmpty()) enqueueSync(accountId, recordId, changed)
+            }
+            organizationDao.allTags().forEach { tag ->
+                val recordId = tagRecordId(tag.id)
+                val states = syncDao.states(accountId, recordId).associateBy { it.field }
+                val fields = if (tag.deleted) mapOf("deleted" to "true")
+                    else mapOf(TAG_RECORD_FIELD to tag.syncValue())
+                val changed = fields.filter { (field, value) ->
+                    states["deleted"]?.toSyncFieldStamp()?.value != "true" &&
+                        (states[field] == null || states[field]?.toSyncFieldStamp()?.value != value)
+                }
+                if (changed.isNotEmpty()) enqueueSync(accountId, recordId, changed)
+            }
             dao.allArticles().forEach { article ->
                 val states = syncDao.states(accountId, article.id).associateBy { it.field }
                 val annotationFields = annotationDao.all(article.id).associate { ANNOTATION_PREFIX + it.id to it.syncValue() }
-                val fields = (articleSyncFields(article) + annotationFields).filterKeys { it !in states }
-                if (fields.isNotEmpty()) enqueueSync(accountId, article.id, fields)
+                val relationFields = buildMap<String, String?> {
+                    organizationDao.collectionRelationsForArticle(article.id).forEach { relation ->
+                        put(COLLECTION_MEMBERSHIP_PREFIX + relation.collectionId, if (relation.deleted) null else "true")
+                    }
+                    organizationDao.tagRelationsForArticle(article.id).forEach { relation ->
+                        put(TAG_MEMBERSHIP_PREFIX + relation.tagId, if (relation.deleted) null else "true")
+                    }
+                }
+                val fields = articleSyncFields(article) + annotationFields + relationFields
+                val changed = fields.filter { (field, value) ->
+                    if (field.startsWith(COLLECTION_MEMBERSHIP_PREFIX) || field.startsWith(TAG_MEMBERSHIP_PREFIX)) {
+                        states[field] == null || states[field]?.toSyncFieldStamp()?.value != value
+                    } else field !in states
+                }
+                if (changed.isNotEmpty()) enqueueSync(accountId, article.id, changed)
             }
             check(syncPreferences.edit().putString("active_account", accountId).commit()) {
                 "Não foi possível persistir o vínculo de sincronização."
@@ -301,13 +339,25 @@ class ArticleRepository(
                 throw CancellationException("Drive session changed before applying remote changes")
             }
             changes.forEach { change ->
+                val collectionId = collectionIdFromRecordId(change.articleId)
+                val tagId = tagIdFromRecordId(change.articleId)
+                // Reserved namespaces must never fall through and materialize as fake articles.
+                if ((change.articleId.startsWith(COLLECTION_RECORD_PREFIX) && collectionId == null) ||
+                    (change.articleId.startsWith(TAG_RECORD_PREFIX) && tagId == null) ||
+                    change.revision <= 0L || change.operationId.isBlank()) return@forEach
+                val validFields = change.fields.filter { (field, raw) ->
+                    isValidOrganizationSyncField(collectionId, tagId, field, raw)
+                }
+                // Invalid payloads must not advance the account clock or poison later valid winners.
+                if (validFields.isEmpty()) return@forEach
                 val localClock = syncDao.clock(accountId) ?: 0L
                 if (change.revision > localClock) syncDao.setClock(SyncClockEntity(accountId, change.revision))
-                val existing = dao.getArticle(change.articleId)
+                val isCatalogRecord = collectionId != null || tagId != null
+                val existing = if (isCatalogRecord) null else dao.getArticle(change.articleId)
                 val winners = syncDao.states(accountId, change.articleId).associateBy { it.field }.toMutableMap()
                 val stamps = winners.mapValuesTo(mutableMapOf()) { (_, row) -> row.toSyncFieldStamp() }
                 val accepted = linkedMapOf<String, String?>()
-                change.fields.forEach { (field, raw) ->
+                validFields.forEach { (field, raw) ->
                     val incoming = SyncFieldStamp(change.revision, change.operationId, raw)
                     if (syncFieldWins(field, incoming, stamps)) {
                         accepted[field] = raw
@@ -318,18 +368,25 @@ class ArticleRepository(
                         stamps[field] = incoming
                     }
                 }
-                val isTombstoned = stamps["deleted"]?.value == "true"
-                if (isTombstoned) {
-                    if (existing != null) dao.deleteArticle(change.articleId)
-                } else if (accepted.isNotEmpty()) {
-                    val accumulated = stamps.mapValues { it.value.value }
-                    val hasIdentity = existing != null || listOf("title", "url", "sourceKind", "primaryMarkdown")
-                        .any { accumulated[it]?.isNotBlank() == true }
-                    // Metadata can arrive before the original save operation. Wait for its timestamp.
-                    if (hasIdentity && (existing != null || accumulated["createdAt"]?.toLongOrNull() != null)) {
-                        applyArticleFields(existing, change.articleId, accumulated)
-                        accumulated.forEach { (field, raw) ->
-                            decodeAnnotation(change.articleId, field, raw)?.let { annotationDao.put(it) }
+                if (collectionId != null) {
+                    applyRemoteCollection(accountId, collectionId, stamps)
+                } else if (tagId != null) {
+                    applyRemoteTag(accountId, tagId, stamps)
+                } else {
+                    val isTombstoned = stamps["deleted"]?.value == "true"
+                    if (isTombstoned) {
+                        if (existing != null) dao.deleteArticle(change.articleId)
+                    } else if (accepted.isNotEmpty()) {
+                        val accumulated = stamps.mapValues { it.value.value }
+                        val hasIdentity = existing != null || listOf("title", "url", "sourceKind", "primaryMarkdown")
+                            .any { accumulated[it]?.isNotBlank() == true }
+                        // Metadata can arrive before the original save operation. Wait for its timestamp.
+                        if (hasIdentity && (existing != null || accumulated["createdAt"]?.toLongOrNull() != null)) {
+                            applyArticleFields(existing, change.articleId, accumulated)
+                            accumulated.forEach { (field, raw) ->
+                                decodeAnnotation(change.articleId, field, raw)?.let { annotationDao.put(it) }
+                            }
+                            applyRemoteArticleRelations(change.articleId, stamps)
                         }
                     }
                 }
@@ -717,6 +774,151 @@ class ArticleRepository(
         }
     }
 
+    fun observeCollections(): Flow<List<FolioCollectionEntity>> = organizationDao.observeCollections()
+    fun observeTags(): Flow<List<FolioTagEntity>> = organizationDao.observeTags()
+    fun observeArticleCollections(articleId: String): Flow<List<FolioCollectionEntity>> =
+        organizationDao.observeArticleCollections(articleId)
+    fun observeArticleTags(articleId: String): Flow<List<FolioTagEntity>> =
+        organizationDao.observeArticleTags(articleId)
+    fun observeCollectionArticles(collectionId: String): Flow<List<SavedArticle>> =
+        organizationDao.observeCollectionArticles(collectionId).map { it.map(ArticleEntity::toSavedArticle) }
+    fun observeTagArticles(tagId: String): Flow<List<SavedArticle>> =
+        organizationDao.observeTagArticles(tagId).map { it.map(ArticleEntity::toSavedArticle) }
+
+    suspend fun createCollection(rawName: String): String = withContext(Dispatchers.IO) {
+        val (name, normalizedName) = normalizeOrganizationName(rawName)
+        database.withTransaction {
+            organizationDao.findActiveCollection(normalizedName)?.let { return@withTransaction it.id }
+            val id = UUID.randomUUID().toString()
+            val collection = FolioCollectionEntity(id, name, normalizedName, System.currentTimeMillis())
+            organizationDao.putCollection(collection)
+            currentSyncAccount()?.let {
+                enqueueSync(it, collectionRecordId(id), mapOf(COLLECTION_RECORD_FIELD to collection.syncValue()))
+            }
+            id
+        }
+    }
+
+    suspend fun renameCollection(id: String, rawName: String) = withContext(Dispatchers.IO) {
+        val (name, normalizedName) = normalizeOrganizationName(rawName)
+        database.withTransaction {
+            val old = organizationDao.getCollection(id) ?: return@withTransaction
+            if (old.deleted) return@withTransaction
+            val duplicate = organizationDao.findActiveCollection(normalizedName)
+            require(duplicate == null || duplicate.id == id) { "Já existe uma coleção com esse nome." }
+            val updated = old.copy(name = name, normalizedName = normalizedName)
+            if (updated == old) return@withTransaction
+            organizationDao.putCollection(updated)
+            currentSyncAccount()?.let {
+                enqueueSync(it, collectionRecordId(id), mapOf(COLLECTION_RECORD_FIELD to updated.syncValue()))
+            }
+        }
+    }
+
+    suspend fun deleteCollection(id: String) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val old = organizationDao.getCollection(id) ?: return@withTransaction
+            if (old.deleted) return@withTransaction
+            organizationDao.putCollection(old.copy(deleted = true))
+            val account = currentSyncAccount()
+            if (account != null) enqueueSync(account, collectionRecordId(id), mapOf("deleted" to "true"))
+            var after = ""
+            while (true) {
+                val articleIds = organizationDao.activeCollectionArticleIdsPage(id, after, 128)
+                if (articleIds.isEmpty()) break
+                articleIds.forEach { articleId ->
+                    organizationDao.putArticleCollection(ArticleCollectionEntity(articleId, id, deleted = true))
+                    if (account != null) enqueueSync(
+                        account, articleId, mapOf(COLLECTION_MEMBERSHIP_PREFIX + id to null),
+                    )
+                }
+                after = articleIds.last()
+                if (articleIds.size < 128) break
+            }
+        }
+    }
+
+    suspend fun setArticleCollection(articleId: String, collectionId: String, included: Boolean) =
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                checkNotNull(dao.getArticle(articleId)) { "Artigo não encontrado." }
+                val collection = checkNotNull(organizationDao.getCollection(collectionId)) { "Coleção não encontrada." }
+                require(!collection.deleted) { "A coleção foi removida." }
+                val old = organizationDao.getArticleCollection(articleId, collectionId)
+                if (old?.deleted == !included) return@withTransaction
+                if (!included && old == null) return@withTransaction
+                organizationDao.putArticleCollection(ArticleCollectionEntity(articleId, collectionId, deleted = !included))
+                currentSyncAccount()?.let {
+                    enqueueSync(it, articleId, mapOf(COLLECTION_MEMBERSHIP_PREFIX + collectionId to if (included) "true" else null))
+                }
+            }
+        }
+
+    suspend fun createTag(rawName: String): String = withContext(Dispatchers.IO) {
+        val (name, normalizedName) = normalizeOrganizationName(rawName)
+        database.withTransaction {
+            organizationDao.findActiveTag(normalizedName)?.let { return@withTransaction it.id }
+            val id = UUID.randomUUID().toString()
+            val tag = FolioTagEntity(id, name, normalizedName, System.currentTimeMillis())
+            organizationDao.putTag(tag)
+            currentSyncAccount()?.let { enqueueSync(it, tagRecordId(id), mapOf(TAG_RECORD_FIELD to tag.syncValue())) }
+            id
+        }
+    }
+
+    suspend fun renameTag(id: String, rawName: String) = withContext(Dispatchers.IO) {
+        val (name, normalizedName) = normalizeOrganizationName(rawName)
+        database.withTransaction {
+            val old = organizationDao.getTag(id) ?: return@withTransaction
+            if (old.deleted) return@withTransaction
+            val duplicate = organizationDao.findActiveTag(normalizedName)
+            require(duplicate == null || duplicate.id == id) { "Já existe uma tag com esse nome." }
+            val updated = old.copy(name = name, normalizedName = normalizedName)
+            if (updated == old) return@withTransaction
+            organizationDao.putTag(updated)
+            currentSyncAccount()?.let { enqueueSync(it, tagRecordId(id), mapOf(TAG_RECORD_FIELD to updated.syncValue())) }
+        }
+    }
+
+    suspend fun deleteTag(id: String) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val old = organizationDao.getTag(id) ?: return@withTransaction
+            if (old.deleted) return@withTransaction
+            organizationDao.putTag(old.copy(deleted = true))
+            val account = currentSyncAccount()
+            if (account != null) enqueueSync(account, tagRecordId(id), mapOf("deleted" to "true"))
+            var after = ""
+            while (true) {
+                val articleIds = organizationDao.activeTagArticleIdsPage(id, after, 128)
+                if (articleIds.isEmpty()) break
+                articleIds.forEach { articleId ->
+                    organizationDao.putArticleTag(ArticleTagEntity(articleId, id, deleted = true))
+                    if (account != null) enqueueSync(
+                        account, articleId, mapOf(TAG_MEMBERSHIP_PREFIX + id to null),
+                    )
+                }
+                after = articleIds.last()
+                if (articleIds.size < 128) break
+            }
+        }
+    }
+
+    suspend fun setArticleTag(articleId: String, tagId: String, included: Boolean) =
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                checkNotNull(dao.getArticle(articleId)) { "Artigo não encontrado." }
+                val tag = checkNotNull(organizationDao.getTag(tagId)) { "Tag não encontrada." }
+                require(!tag.deleted) { "A tag foi removida." }
+                val old = organizationDao.getArticleTag(articleId, tagId)
+                if (old?.deleted == !included) return@withTransaction
+                if (!included && old == null) return@withTransaction
+                organizationDao.putArticleTag(ArticleTagEntity(articleId, tagId, deleted = !included))
+                currentSyncAccount()?.let {
+                    enqueueSync(it, articleId, mapOf(TAG_MEMBERSHIP_PREFIX + tagId to if (included) "true" else null))
+                }
+            }
+        }
+
     fun observeAnnotations(articleId: String): Flow<List<ReaderAnnotationEntity>> = annotationDao.observe(articleId)
     fun observeAllAnnotations(): Flow<List<ReaderAnnotationEntity>> = annotationDao.observeAll()
 
@@ -781,6 +983,110 @@ class ArticleRepository(
             }
         }
         migratedNotes.edit().putBoolean(articleId, true).apply()
+    }
+
+    private fun isValidOrganizationSyncField(
+        collectionId: String?, tagId: String?, field: String, raw: String?,
+    ): Boolean {
+        if (field.isBlank() || field.length > 128) return false
+        if (field == "deleted") return raw == "true"
+        if (collectionId != null) {
+            return when (field) {
+                COLLECTION_RECORD_FIELD -> decodeCollection(collectionId, raw) != null
+                "deleted" -> raw == "true"
+                else -> false
+            }
+        }
+        if (tagId != null) {
+            return when (field) {
+                TAG_RECORD_FIELD -> decodeTag(tagId, raw) != null
+                "deleted" -> raw == "true"
+                else -> false
+            }
+        }
+        if (field == COLLECTION_RECORD_FIELD || field == TAG_RECORD_FIELD) return false
+        if (field.startsWith(COLLECTION_MEMBERSHIP_PREFIX)) {
+            return collectionIdFromMembershipField(field) != null && (raw == "true" || raw == null)
+        }
+        if (field.startsWith(TAG_MEMBERSHIP_PREFIX)) {
+            return tagIdFromMembershipField(field) != null && (raw == "true" || raw == null)
+        }
+        return true
+    }
+
+    private suspend fun applyRemoteCollection(
+        accountId: String, collectionId: String, stamps: Map<String, SyncFieldStamp>,
+    ) {
+        val existing = organizationDao.getCollection(collectionId)
+        if (stamps["deleted"]?.value == "true") {
+            existing?.let { organizationDao.putCollection(it.copy(deleted = true)) }
+            organizationDao.markCollectionRelationsDeleted(collectionId)
+            return
+        }
+        // A local deletion made while offline remains authoritative until its
+        // tombstone is uploaded; an older remote catalog write cannot revive it.
+        if (existing?.deleted == true) return
+        val collection = decodeCollection(collectionId, stamps[COLLECTION_RECORD_FIELD]?.value) ?: return
+        organizationDao.putCollection(collection)
+        var after = ""
+        while (true) {
+            val page = syncDao.statesForFieldPage(
+                accountId, COLLECTION_MEMBERSHIP_PREFIX + collectionId, after, 128,
+            )
+            if (page.isEmpty()) break
+            page.forEach { row ->
+                if (dao.getArticle(row.articleId) != null) {
+                    val active = row.toSyncFieldStamp().value == "true"
+                    organizationDao.putArticleCollection(ArticleCollectionEntity(row.articleId, collectionId, deleted = !active))
+                }
+            }
+            after = page.last().articleId
+            if (page.size < 128) break
+        }
+    }
+
+    private suspend fun applyRemoteTag(accountId: String, tagId: String, stamps: Map<String, SyncFieldStamp>) {
+        val existing = organizationDao.getTag(tagId)
+        if (stamps["deleted"]?.value == "true") {
+            existing?.let { organizationDao.putTag(it.copy(deleted = true)) }
+            organizationDao.markTagRelationsDeleted(tagId)
+            return
+        }
+        if (existing?.deleted == true) return
+        val tag = decodeTag(tagId, stamps[TAG_RECORD_FIELD]?.value) ?: return
+        organizationDao.putTag(tag)
+        var after = ""
+        while (true) {
+            val page = syncDao.statesForFieldPage(accountId, TAG_MEMBERSHIP_PREFIX + tagId, after, 128)
+            if (page.isEmpty()) break
+            page.forEach { row ->
+                if (dao.getArticle(row.articleId) != null) {
+                    val active = row.toSyncFieldStamp().value == "true"
+                    organizationDao.putArticleTag(ArticleTagEntity(row.articleId, tagId, deleted = !active))
+                }
+            }
+            after = page.last().articleId
+            if (page.size < 128) break
+        }
+    }
+
+    private suspend fun applyRemoteArticleRelations(
+        articleId: String, stamps: Map<String, SyncFieldStamp>,
+    ) {
+        stamps.forEach { (field, stamp) ->
+            collectionIdFromMembershipField(field)?.let { id ->
+                val collection = organizationDao.getCollection(id)
+                if (collection != null && !collection.deleted && (stamp.value == "true" || stamp.value == null)) {
+                    organizationDao.putArticleCollection(ArticleCollectionEntity(articleId, id, deleted = stamp.value != "true"))
+                }
+            }
+            tagIdFromMembershipField(field)?.let { id ->
+                val tag = organizationDao.getTag(id)
+                if (tag != null && !tag.deleted && (stamp.value == "true" || stamp.value == null)) {
+                    organizationDao.putArticleTag(ArticleTagEntity(articleId, id, deleted = stamp.value != "true"))
+                }
+            }
+        }
     }
 
     private suspend fun enqueueSync(accountId: String, articleId: String, fields: Map<String, String?>) {

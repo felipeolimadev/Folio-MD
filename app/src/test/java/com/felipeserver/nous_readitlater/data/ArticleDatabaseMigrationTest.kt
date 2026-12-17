@@ -20,6 +20,61 @@ import org.robolectric.annotation.Config
 class ArticleDatabaseMigrationTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun migration13To14AddsManyToManyCatalogTablesWithoutLosingArticles() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = temporary.newFile("legacy-v13.db")
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(file.absolutePath)
+                .callback(object : SupportSQLiteOpenHelper.Callback(13) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE articles (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL)")
+                        db.execSQL("CREATE TABLE sync_field_state (accountId TEXT NOT NULL, articleId TEXT NOT NULL, field TEXT NOT NULL, revision INTEGER NOT NULL, operationId TEXT NOT NULL, valueJson TEXT NOT NULL, PRIMARY KEY(accountId, articleId, field))")
+                        db.execSQL("INSERT INTO articles (id, title) VALUES ('article-1', 'Preserved')")
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build(),
+        )
+
+        try {
+            val db = helper.writableDatabase
+            db.execSQL("PRAGMA foreign_keys = ON")
+            ArticleDatabase.MIGRATION_13_14.migrate(db)
+            val indexes = db.query("PRAGMA index_list('sync_field_state')").use { cursor ->
+                val names = mutableSetOf<String>()
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                while (cursor.moveToNext()) names += cursor.getString(nameIndex)
+                names
+            }
+            assertTrue("index_sync_field_state_accountId_field_articleId" in indexes)
+            db.query("SELECT title FROM articles WHERE id = 'article-1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Preserved", cursor.getString(0))
+            }
+            db.execSQL("INSERT INTO folio_collections (id, name, normalizedName, createdAt) VALUES ('c1', 'Research', 'research', 1)")
+            db.execSQL("INSERT INTO folio_tags (id, name, normalizedName, createdAt) VALUES ('t1', 'Read later', 'read later', 1)")
+            db.execSQL("INSERT INTO article_collections (articleId, collectionId) VALUES ('article-1', 'c1')")
+            db.execSQL("INSERT INTO article_tags (articleId, tagId) VALUES ('article-1', 't1')")
+            db.execSQL("DELETE FROM articles WHERE id = 'article-1'")
+            db.query("SELECT COUNT(*) FROM article_collections").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM article_tags").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM folio_collections").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(1, cursor.getInt(0))
+            }
+        } finally {
+            helper.close()
+        }
+    }
+
     @Test fun migration12To13AddsFavoriteDefaultWithoutLosingExistingArticle() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val file = temporary.newFile("legacy-v12.db")
@@ -29,6 +84,7 @@ class ArticleDatabaseMigrationTest {
                 .callback(object : SupportSQLiteOpenHelper.Callback(12) {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         db.execSQL("CREATE TABLE articles (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL)")
+                        db.execSQL("CREATE TABLE sync_field_state (accountId TEXT NOT NULL, articleId TEXT NOT NULL, field TEXT NOT NULL, revision INTEGER NOT NULL, operationId TEXT NOT NULL, valueJson TEXT NOT NULL, PRIMARY KEY(accountId, articleId, field))")
                         db.execSQL("INSERT INTO articles (id, title) VALUES ('article-1', 'Preserved')")
                     }
 

@@ -100,6 +100,147 @@ interface ReaderAnnotationDao {
     @Upsert suspend fun put(annotation: ReaderAnnotationEntity)
 }
 
+@Entity(tableName = "folio_collections", indices = [Index("normalizedName")])
+data class FolioCollectionEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val normalizedName: String,
+    val createdAt: Long,
+    @ColumnInfo(defaultValue = "0") val deleted: Boolean = false,
+)
+
+@Entity(tableName = "folio_tags", indices = [Index("normalizedName")])
+data class FolioTagEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val normalizedName: String,
+    val createdAt: Long,
+    @ColumnInfo(defaultValue = "0") val deleted: Boolean = false,
+)
+
+@Entity(
+    tableName = "article_collections",
+    primaryKeys = ["articleId", "collectionId"],
+    foreignKeys = [
+        ForeignKey(entity = ArticleEntity::class, parentColumns = ["id"], childColumns = ["articleId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = FolioCollectionEntity::class, parentColumns = ["id"], childColumns = ["collectionId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index(value = ["collectionId", "articleId"])],
+)
+data class ArticleCollectionEntity(
+    val articleId: String,
+    val collectionId: String,
+    @ColumnInfo(defaultValue = "0") val deleted: Boolean = false,
+)
+
+@Entity(
+    tableName = "article_tags",
+    primaryKeys = ["articleId", "tagId"],
+    foreignKeys = [
+        ForeignKey(entity = ArticleEntity::class, parentColumns = ["id"], childColumns = ["articleId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = FolioTagEntity::class, parentColumns = ["id"], childColumns = ["tagId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index(value = ["tagId", "articleId"])],
+)
+data class ArticleTagEntity(
+    val articleId: String,
+    val tagId: String,
+    @ColumnInfo(defaultValue = "0") val deleted: Boolean = false,
+)
+
+@Dao
+interface OrganizationDao {
+    @Query("SELECT * FROM folio_collections WHERE deleted = 0 ORDER BY normalizedName, id")
+    fun observeCollections(): Flow<List<FolioCollectionEntity>>
+
+    @Query("SELECT * FROM folio_collections ORDER BY createdAt, id")
+    suspend fun allCollections(): List<FolioCollectionEntity>
+
+    @Query("SELECT * FROM folio_collections WHERE id = :id LIMIT 1")
+    suspend fun getCollection(id: String): FolioCollectionEntity?
+
+    @Query("SELECT * FROM folio_collections WHERE normalizedName = :name AND deleted = 0 ORDER BY createdAt, id LIMIT 1")
+    suspend fun findActiveCollection(name: String): FolioCollectionEntity?
+
+    @Upsert
+    suspend fun putCollection(collection: FolioCollectionEntity)
+
+    @Query("SELECT c.* FROM folio_collections c INNER JOIN article_collections ac ON ac.collectionId = c.id WHERE ac.articleId = :articleId AND ac.deleted = 0 AND c.deleted = 0 ORDER BY c.normalizedName, c.id")
+    fun observeArticleCollections(articleId: String): Flow<List<FolioCollectionEntity>>
+
+    @Query("""
+        SELECT a.* FROM articles a
+        INNER JOIN article_collections ac ON ac.articleId = a.id
+        INNER JOIN folio_collections c ON c.id = ac.collectionId
+        WHERE ac.collectionId = :collectionId AND ac.deleted = 0 AND c.deleted = 0
+        ORDER BY a.createdAt DESC, a.id
+    """)
+    fun observeCollectionArticles(collectionId: String): Flow<List<ArticleEntity>>
+
+    @Query("SELECT * FROM article_collections WHERE articleId = :articleId")
+    suspend fun collectionRelationsForArticle(articleId: String): List<ArticleCollectionEntity>
+
+    @Query("SELECT * FROM article_collections WHERE collectionId = :collectionId")
+    suspend fun collectionRelationsForCollection(collectionId: String): List<ArticleCollectionEntity>
+
+    @Query("SELECT articleId FROM article_collections WHERE collectionId = :collectionId AND deleted = 0 AND articleId > :after ORDER BY articleId LIMIT :limit")
+    suspend fun activeCollectionArticleIdsPage(collectionId: String, after: String, limit: Int): List<String>
+
+    @Query("UPDATE article_collections SET deleted = 1 WHERE collectionId = :collectionId AND deleted = 0")
+    suspend fun markCollectionRelationsDeleted(collectionId: String)
+
+    @Query("SELECT * FROM article_collections WHERE articleId = :articleId AND collectionId = :collectionId LIMIT 1")
+    suspend fun getArticleCollection(articleId: String, collectionId: String): ArticleCollectionEntity?
+
+    @Upsert
+    suspend fun putArticleCollection(relation: ArticleCollectionEntity)
+
+    @Query("SELECT * FROM folio_tags WHERE deleted = 0 ORDER BY normalizedName, id")
+    fun observeTags(): Flow<List<FolioTagEntity>>
+
+    @Query("SELECT * FROM folio_tags ORDER BY createdAt, id")
+    suspend fun allTags(): List<FolioTagEntity>
+
+    @Query("SELECT * FROM folio_tags WHERE id = :id LIMIT 1")
+    suspend fun getTag(id: String): FolioTagEntity?
+
+    @Query("SELECT * FROM folio_tags WHERE normalizedName = :name AND deleted = 0 ORDER BY createdAt, id LIMIT 1")
+    suspend fun findActiveTag(name: String): FolioTagEntity?
+
+    @Upsert
+    suspend fun putTag(tag: FolioTagEntity)
+
+    @Query("SELECT t.* FROM folio_tags t INNER JOIN article_tags at ON at.tagId = t.id WHERE at.articleId = :articleId AND at.deleted = 0 AND t.deleted = 0 ORDER BY t.normalizedName, t.id")
+    fun observeArticleTags(articleId: String): Flow<List<FolioTagEntity>>
+
+    @Query("""
+        SELECT a.* FROM articles a
+        INNER JOIN article_tags at ON at.articleId = a.id
+        INNER JOIN folio_tags t ON t.id = at.tagId
+        WHERE at.tagId = :tagId AND at.deleted = 0 AND t.deleted = 0
+        ORDER BY a.createdAt DESC, a.id
+    """)
+    fun observeTagArticles(tagId: String): Flow<List<ArticleEntity>>
+
+    @Query("SELECT * FROM article_tags WHERE articleId = :articleId")
+    suspend fun tagRelationsForArticle(articleId: String): List<ArticleTagEntity>
+
+    @Query("SELECT * FROM article_tags WHERE tagId = :tagId")
+    suspend fun tagRelationsForTag(tagId: String): List<ArticleTagEntity>
+
+    @Query("SELECT articleId FROM article_tags WHERE tagId = :tagId AND deleted = 0 AND articleId > :after ORDER BY articleId LIMIT :limit")
+    suspend fun activeTagArticleIdsPage(tagId: String, after: String, limit: Int): List<String>
+
+    @Query("UPDATE article_tags SET deleted = 1 WHERE tagId = :tagId AND deleted = 0")
+    suspend fun markTagRelationsDeleted(tagId: String)
+
+    @Query("SELECT * FROM article_tags WHERE articleId = :articleId AND tagId = :tagId LIMIT 1")
+    suspend fun getArticleTag(articleId: String, tagId: String): ArticleTagEntity?
+
+    @Upsert
+    suspend fun putArticleTag(relation: ArticleTagEntity)
+}
+
 @Dao
 interface ArticleDao {
     @Query("SELECT * FROM articles ORDER BY createdAt DESC")
@@ -275,7 +416,11 @@ data class SyncOutboxEntity(
     val createdAt: Long,
 )
 
-@Entity(tableName = "sync_field_state", primaryKeys = ["accountId", "articleId", "field"])
+@Entity(
+    tableName = "sync_field_state",
+    primaryKeys = ["accountId", "articleId", "field"],
+    indices = [Index(value = ["accountId", "field", "articleId"])],
+)
 data class SyncFieldStateEntity(
     val accountId: String,
     val articleId: String,
@@ -314,6 +459,11 @@ interface SyncDao {
     @Query("SELECT * FROM sync_field_state WHERE accountId = :accountId AND articleId = :articleId")
     suspend fun states(accountId: String, articleId: String): List<SyncFieldStateEntity>
 
+    @Query("SELECT * FROM sync_field_state WHERE accountId = :accountId AND field = :field AND articleId > :after ORDER BY articleId LIMIT :limit")
+    suspend fun statesForFieldPage(
+        accountId: String, field: String, after: String, limit: Int,
+    ): List<SyncFieldStateEntity>
+
     @Query("SELECT * FROM sync_field_state WHERE accountId = :accountId")
     suspend fun allStates(accountId: String): List<SyncFieldStateEntity>
 
@@ -321,11 +471,12 @@ interface SyncDao {
     suspend fun putState(state: SyncFieldStateEntity)
 }
 
-@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class], version = 13, exportSchema = false)
+@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class, FolioCollectionEntity::class, FolioTagEntity::class, ArticleCollectionEntity::class, ArticleTagEntity::class], version = 14, exportSchema = false)
 abstract class ArticleDatabase : RoomDatabase() {
     abstract fun articleDao(): ArticleDao
     abstract fun syncDao(): SyncDao
     abstract fun annotationDao(): ReaderAnnotationDao
+    abstract fun organizationDao(): OrganizationDao
     abstract fun captureQueueDao(): CaptureQueueDao
     abstract fun offlineMediaDao(): OfflineMediaDao
     abstract fun lateMediaOutboxDao(): LateMediaOutboxDao
@@ -495,6 +646,20 @@ abstract class ArticleDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS folio_collections (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, normalizedName TEXT NOT NULL, createdAt INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_sync_field_state_accountId_field_articleId ON sync_field_state(accountId, field, articleId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_folio_collections_normalizedName ON folio_collections(normalizedName)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS folio_tags (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, normalizedName TEXT NOT NULL, createdAt INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_folio_tags_normalizedName ON folio_tags(normalizedName)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS article_collections (articleId TEXT NOT NULL, collectionId TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(articleId, collectionId), FOREIGN KEY(articleId) REFERENCES articles(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(collectionId) REFERENCES folio_collections(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_article_collections_collectionId_articleId ON article_collections(collectionId, articleId)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS article_tags (articleId TEXT NOT NULL, tagId TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(articleId, tagId), FOREIGN KEY(articleId) REFERENCES articles(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(tagId) REFERENCES folio_tags(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_article_tags_tagId_articleId ON article_tags(tagId, articleId)")
+            }
+        }
+
         @Volatile private var instance: ArticleDatabase? = null
 
         fun get(context: Context): ArticleDatabase = instance ?: synchronized(this) {
@@ -502,7 +667,7 @@ abstract class ArticleDatabase : RoomDatabase() {
                 context.applicationContext,
                 ArticleDatabase::class.java,
                 "nous-articles.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14).build().also { instance = it }
         }
     }
 }
