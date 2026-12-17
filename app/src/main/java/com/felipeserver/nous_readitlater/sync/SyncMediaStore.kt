@@ -48,9 +48,10 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
             found.putIfAbsent(image.originalRef, image)
         }
         previews.fileFor(articleId)?.let { file ->
-            runCatching { if (file.length() in 1..MAX_MEDIA_BYTES.toLong()) file.readBytes() else null }.getOrNull()?.takeIf(ByteArray::isNotEmpty)?.let { bytes ->
-                found.putIfAbsent(COVER_REF, SyncLocalImage(COVER_REF, "image/jpeg", bytes))
-            }
+            runCatching { if (file.length() in 1..MAX_MEDIA_BYTES.toLong()) file.readBytes() else null }
+                .getOrNull()
+                ?.takeIf { isSupportedRaster("image/jpeg", it) }
+                ?.let { bytes -> found.putIfAbsent(COVER_REF, SyncLocalImage(COVER_REF, "image/jpeg", bytes)) }
         }
         found.values.toList()
     }

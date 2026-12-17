@@ -348,6 +348,8 @@ class ArticleRepository(
         val url = article.url ?: return@withContext
         try {
             previewStore.save(articleId, snapshot, url)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             // A missing preview must not make a saved article unavailable.
         }

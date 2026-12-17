@@ -58,6 +58,38 @@ class SyncMediaStoreRasterOnlyTest {
         assertNull(store.resolveFile(articleId, "https://example.com/spoof.png"))
     }
 
+    private fun jpeg(): ByteArray {
+        val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        return try {
+            ByteArrayOutputStream().use { output ->
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output))
+                output.toByteArray()
+            }
+        } finally { bitmap.recycle() }
+    }
+
+    @Test fun coverPreviewMustBeARealJpegBeforeSyncExport() = runBlocking {
+        val storageDirectory = temporary.newFolder("cover-root")
+        val store = SyncMediaStore(context, storageDirectory)
+        val articleId = UUID.randomUUID().toString()
+        val previewDirectory = java.io.File(storageDirectory, "article-previews").apply { mkdirs() }
+        val preview = java.io.File(previewDirectory, "$articleId.jpg")
+        try {
+            preview.writeText("""<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="4"/></svg>""")
+            assertTrue(store.localImages(articleId, "").isEmpty())
+
+            preview.writeBytes(png())
+            assertTrue(store.localImages(articleId, "").isEmpty())
+
+            preview.writeBytes(jpeg())
+            val cover = store.localImages(articleId, "").single()
+            assertEquals(SyncMediaStore.COVER_REF, cover.originalRef)
+            assertEquals("image/jpeg", cover.mimeType)
+        } finally {
+            preview.delete()
+        }
+    }
+
     @Test fun rasterMediaStillRestoresAndIsReturnedForSync() = runBlocking {
         val store = SyncMediaStore(context, temporary.newFolder("raster-store"))
         val articleId = UUID.randomUUID().toString()
