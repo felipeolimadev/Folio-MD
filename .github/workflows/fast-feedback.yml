@@ -63,6 +63,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Test OAuth Web client ID validation guard
+        run: python3 -m unittest tools.tests.test_validate_google_oauth_client_id -v
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
