@@ -3,6 +3,7 @@ package com.felipeserver.nous_readitlater
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
@@ -212,6 +218,10 @@ internal fun MarkdownArticle(
     onSpeakSelected: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    var imageViewerUri by rememberSaveable(articleId) { mutableStateOf<String?>(null) }
+    val imageTransformer = remember(articleId) {
+        FolioArticleImageTransformer { imageViewerUri = it }
+    }
     val loadedDocument = if (managedDocument) document else rememberReaderDocument(markdown, articleId)
     val parsed = loadedDocument?.state ?: remember { State.Loading() }
     val colorScheme = MaterialTheme.colorScheme
@@ -339,7 +349,7 @@ internal fun MarkdownArticle(
                     animations = markdownAnimations(animateTextSize = { this }),
                     modifier = (if (lazyListState != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                         .testTag("markdown-renderer-mikepenz"),
-                    imageTransformer = FolioArticleImageTransformer,
+                    imageTransformer = imageTransformer,
                     success = { state, components, contentModifier ->
                         if (lazyListState == null) {
                             Column(contentModifier) {
@@ -393,13 +403,26 @@ internal fun MarkdownArticle(
         } else {
             FolioDockSelectionHost(selection, content = articleContent)
         }
+        imageViewerUri?.let { imageUri ->
+            FolioImageViewer(imageUri = imageUri, onDismiss = { imageViewerUri = null })
+        }
     }
 }
 
-private object FolioArticleImageTransformer : ImageTransformer by Coil3ImageTransformerImpl {
+private class FolioArticleImageTransformer(
+    private val onImageClick: (String) -> Unit,
+) : ImageTransformer by Coil3ImageTransformerImpl {
     @Composable
     override fun transform(link: String): ImageData = Coil3ImageTransformerImpl.transform(link).let {
-        it.copy(modifier = it.modifier.clip(RoundedCornerShape(8.dp)))
+        it.copy(
+            modifier = it.modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = "Abrir imagem em tela cheia",
+                ) { onImageClick(link) }
+                .testTag("folio-markdown-image"),
+        )
     }
 }
 

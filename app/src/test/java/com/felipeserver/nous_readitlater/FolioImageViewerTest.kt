@@ -1,0 +1,166 @@
+package com.felipeserver.nous_readitlater
+
+import android.app.Application
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.mikepenz.markdown.model.parseMarkdown
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.io.FileOutputStream
+
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "pt-rBR-w393dp-h700dp-mdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class FolioImageViewerTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun fitUsesContainScaleAndRejectsUnknownIntrinsicSizes() {
+        assertEquals(Size(300f, 150f), fittedImageViewerSize(Size(1200f, 600f), Size(300f, 300f)))
+        assertEquals(Size.Zero, fittedImageViewerSize(Size.Unspecified, Size(300f, 300f)))
+        assertEquals(Size.Zero, fittedImageViewerSize(Size(120f, 80f), Size.Zero))
+    }
+
+    @Test fun zoomAndPanStayInsideTheImageBounds() {
+        assertEquals(6f, nextImageViewerScale(5f, 2f), 0f)
+        assertEquals(1f, nextImageViewerScale(2f, 0.1f), 0f)
+        assertEquals(
+            Offset(100f, 0f),
+            clampImageViewerPan(Offset(400f, -100f), 2f, Size(200f, 100f), Size(200f, 200f)),
+        )
+        assertEquals(
+            Offset(50f, 50f),
+            clampImageViewerPan(Offset(80f, 90f), 2f, Size(100f, 100f), Size(100f, 100f)),
+        )
+        assertEquals(Offset.Zero, clampImageViewerPan(
+            Offset(40f, 50f), 1f, Size(200f, 100f), Size(200f, 200f),
+        ))
+    }
+
+    @Test fun viewerSurfaceKeepsAccessibleCloseActionAndProducesPreview() {
+        var dismissed = false
+        val bitmap = Bitmap.createBitmap(1200, 800, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.rgb(31, 48, 46))
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(189, 173, 130) }
+        canvas.drawCircle(860f, 220f, 150f, paint)
+        paint.color = android.graphics.Color.rgb(94, 120, 108)
+        canvas.drawRoundRect(110f, 360f, 1090f, 760f, 70f, 70f, paint)
+
+        compose.setContent {
+            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+                FolioImageViewerSurface(
+                    painter = BitmapPainter(bitmap.asImageBitmap()),
+                    loading = false,
+                    failed = false,
+                    onDismiss = { dismissed = true },
+                )
+            }
+        }
+        compose.onNodeWithTag("folio-image-viewer").assertExists()
+        compose.onNodeWithContentDescription("Fechar imagem").assertHasClickAction()
+        val file = File("build/outputs/roborazzi/previews/folio-image-viewer.png").absoluteFile
+        file.parentFile.mkdirs()
+        compose.onNodeWithTag("folio-image-viewer").captureRoboImage(
+            file,
+            RoborazziOptions(taskType = RoborazziTaskType.Record),
+        )
+        compose.onNodeWithContentDescription("Fechar imagem").performClick()
+        compose.runOnIdle { assertTrue(dismissed) }
+    }
+    @Test fun tappingMarkdownImageOpensViewerAndCloseKeepsReaderScrollState() {
+        val markdown = "# Article\n\n![Photo](file:///does-not-exist.png)\n\nA paragraph after the image."
+        val document = ReaderDocument(parseMarkdown(markdown), null)
+        lateinit var readerState: LazyListState
+
+        compose.setContent {
+            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+                readerState = rememberLazyListState()
+                MarkdownArticle(
+                    markdown = markdown,
+                    renderer = MarkdownRenderer.MIKEPENZ,
+                    modifier = Modifier.fillMaxSize(),
+                    document = document,
+                    managedDocument = true,
+                    lazyListState = readerState,
+                )
+            }
+        }
+        compose.onNodeWithTag("folio-markdown-image").assertExists().assertHasClickAction()
+        compose.onNodeWithContentDescription("Photo").assertExists()
+        var before = -1
+        var beforeOffset = -1
+        compose.runOnIdle {
+            before = readerState.firstVisibleItemIndex
+            beforeOffset = readerState.firstVisibleItemScrollOffset
+        }
+        compose.onNodeWithTag("folio-markdown-image").performClick()
+        compose.onNodeWithTag("folio-image-viewer").assertExists()
+        compose.onNodeWithContentDescription("Fechar imagem").performClick()
+        compose.onNodeWithTag("folio-image-viewer").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(before, readerState.firstVisibleItemIndex)
+            assertEquals(beforeOffset, readerState.firstVisibleItemScrollOffset)
+        }
+        compose.onNodeWithTag("markdown-renderer-mikepenz").assertExists()
+    }
+
+    @Test fun viewerLoadsPersistedOfflineFileUri() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = File(context.cacheDir, "folio-viewer-offline-test.png")
+        val bitmap = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).drawColor(android.graphics.Color.rgb(130, 150, 120))
+        FileOutputStream(file).use { output ->
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
+        }
+
+        compose.setContent {
+            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+                FolioImageViewer(file.toURI().toString(), onDismiss = {})
+            }
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("folio-image-viewer-loading").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithTag("folio-image-viewer-error").assertDoesNotExist()
+        compose.onNodeWithTag("folio-image-viewer").assertExists()
+        val preview = File("build/outputs/roborazzi/previews/folio-image-viewer-offline.png").absoluteFile
+        preview.parentFile.mkdirs()
+        compose.onNodeWithTag("folio-image-viewer").captureRoboImage(
+            preview,
+            RoborazziOptions(taskType = RoborazziTaskType.Record),
+        )
+        file.delete()
+    }
+
+}
