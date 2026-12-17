@@ -78,3 +78,10 @@ CI 49959729483 SUCCESS: 207 testes, 0 falhas/erros/ignorados. A integração usa
 
 ### P0.6 — fase 5 em validação
 Regressão de recuperação: upload publica pack e falha antes do descriptor segment; o novo engine reabre o mesmo journal, verifica bytes pelo ID reservado, publica o descriptor e só então confirma o outbox. Outra regressão interrompe o download de um segment antes do apply/cursor; o novo engine rebaixa a mesma página e aplica o artigo uma única vez. CI pendente.
+
+
+### P0.6 — fase 5 validada
+CI 49960262615 SUCCESS: 209 testes, 0 falhas, 0 erros, 0 ignorados. O upload é interrompido depois de publicar um pack e antes do segment descriptor; após recriar o engine, o journal reutiliza os IDs e verifica o pack existente antes de publicar o descriptor/confirmar o outbox. O download é interrompido ao buscar o segment; não avança cursor nem aplica campos parcialmente e a recriação baixa novamente a página.
+
+### P0.6 — fase 6 em validação: claims do ID token
+Antes de persistir subject/email, GoogleIdTokenClaims verifica estrutura/tamanho, issuer, audience e authorized party, exp/iat/nbf, email_verified, correspondência do email com o credential e subject. O token continua em memória apenas para a resposta de sign-in e não é persistido. Importante: a rotina valida consistência de claims, não verifica criptograficamente a assinatura JWT e não substitui validação server-side. Google Cloud, client ID real, pacote/SHA-1 e consentimento físico seguem pendentes. Testes JVM preparados, CI pendente.

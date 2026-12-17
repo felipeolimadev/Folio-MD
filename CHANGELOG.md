@@ -3,6 +3,9 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-040] [main] **Validação:** Recuperação de upload parcial e download interrompido aprovada no CI 49960262615 (209/209 JVM).
+- [folio-capture-041] [main] **Segurança:** Valida consistência dos claims do Google ID token antes de vincular subject/email; não persiste o token e não declara verificação criptográfica da assinatura. Validação pendente.
+
 - [folio-capture-039] [main] **Testes:** Acrescenta cenários de recuperação após upload parcial e download interrompido, recriando o engine com journal e estado persistidos. Validação pendente.
 
 - [folio-capture-038] [main] **Testes:** Acrescenta regressões integradas de sincronização entre dois dispositivos, convergência de campos independentes, tombstone contra edição offline de revisão superior e isolamento de outboxes por conta. Validação pendente.

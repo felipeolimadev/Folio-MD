@@ -41,11 +41,8 @@ object DriveAuthorization {
             "Unexpected Google credential type"
         }
         val google = GoogleIdTokenCredential.createFrom(credential.data)
-        val subject = runCatching {
-            val payload = google.idToken.split('.')[1]
-            org.json.JSONObject(String(android.util.Base64.decode(payload, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP), Charsets.UTF_8)).getString("sub")
-        }.getOrElse { throw IllegalStateException("Google sign-in token did not include a subject", it) }
-        return GoogleSignIn(google.id, subject, google.idToken)
+        val identity = GoogleIdTokenClaims.parse(google.idToken, google.id, clientId)
+        return GoogleSignIn(identity.email, identity.subject, google.idToken)
     }
 
     /** Requests appDataFolder access. Resolve RequiresUserConsent.pendingIntent in the foreground UI. */
