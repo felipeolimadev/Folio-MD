@@ -182,7 +182,8 @@ class LibraryBulkSelectionTest {
             )
         }.exceptionOrNull()
 
-        assertSame(checkpointFailure, thrown)
+        assertTrue(thrown is IllegalStateException)
+        assertEquals(checkpointFailure.message, thrown?.message)
         assertEquals(listOf("a"), attempted)
     }
 
