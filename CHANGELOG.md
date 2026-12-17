@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-063] [main] **Offline:** Decodifica character references HTML na URL de fetch, mantendo a referência original como chave local e de sincronização. Validação pendente.
+
 - [folio-capture-061] [main] **Validação:** Captura HTML img/src e srcset, incluindo source em picture, validada com 249/249 testes JVM; parser ignora código e preserva descritores/atributos.
 - [folio-capture-062] [main] **Correções:** Corrige o cursor mutável do tokenizer HTML antes da validação JVM completa da captura HTML.
 

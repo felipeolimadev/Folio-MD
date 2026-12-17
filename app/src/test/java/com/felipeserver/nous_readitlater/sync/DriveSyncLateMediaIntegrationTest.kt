@@ -64,7 +64,7 @@ class DriveSyncLateMediaIntegrationTest {
         val a = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val b = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val id = UUID.randomUUID().toString()
-        val ref = "../images/${UUID.randomUUID()}.png"
+        val ref = "../images/${UUID.randomUUID()}.png?width=640&amp;format=webp"
         val markdown = """
             # Saved
             ![Image][hero]
@@ -155,7 +155,7 @@ class DriveSyncLateMediaIntegrationTest {
         val a = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val b = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val id = UUID.randomUUID().toString()
-        val ref = "../images/${UUID.randomUUID()}.png"
+        val ref = "../images/${UUID.randomUUID()}.png?width=640&amp;format=webp"
         val url = "https://example.com/articles/saved"
         val markdown = """
             <picture>

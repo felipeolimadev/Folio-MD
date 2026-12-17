@@ -200,7 +200,7 @@ class OfflineImageCaptureTest {
         val base = "https://example.com/articles/story"
         val markdown = """
             <picture>
-              <source srcset="../images/hero.webp 1x, //cdn.example.com/hero@2x.webp 2x" type="image/webp">
+              <source srcset="../images/hero.webp?width=640&amp;format=webp 1x, //cdn.example.com/hero@2x.webp 2x" type="image/webp">
               <img src="../images/hero.png" alt="Hero">
             </picture>
             <img src="/assets/root.png" srcset="/assets/root-1.png 1x, /assets/root-2.png 2x" alt="Root">
@@ -213,7 +213,7 @@ class OfflineImageCaptureTest {
             ~~~
         """.trimIndent()
         val expected = listOf(
-            "../images/hero.webp",
+            "../images/hero.webp?width=640&amp;format=webp",
             "//cdn.example.com/hero@2x.webp",
             "../images/hero.png",
             "/assets/root.png",
@@ -232,7 +232,7 @@ class OfflineImageCaptureTest {
         assertEquals(OfflineImageReport(6, 6, 6), capture.prepare(article, markdown, baseUrl = base))
         assertEquals(
             listOf(
-                "https://example.com/images/hero.webp",
+                "https://example.com/images/hero.webp?width=640&format=webp",
                 "https://cdn.example.com/hero@2x.webp",
                 "https://example.com/images/hero.png",
                 "https://example.com/assets/root.png",
@@ -264,6 +264,37 @@ class OfflineImageCaptureTest {
             listOf("../safe.png", "../valid.png"),
             OfflineImagePolicy.references(markdown, "https://example.com/articles/story"),
         )
+    }
+
+    @Test fun htmlCharacterReferencesDecodeForFetchButPreserveRawStorageKey() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val base = "https://example.com/articles/story"
+        val raw = "../images/photo.png?width=640&amp;format=webp"
+        val fetchUrl = "https://example.com/images/photo.png?width=640&format=webp"
+        assertEquals(fetchUrl, OfflineImagePolicy.resolveUrl(raw, base))
+        assertEquals(fetchUrl, OfflineImagePolicy.resolveUrl(
+            "../images/photo.png?width=640&#38;format=webp", base))
+        assertEquals(fetchUrl, OfflineImagePolicy.resolveUrl(
+            "../images/photo.png?width=640&#x26;format=webp", base))
+        assertEquals("https://example.com/images/photo.png",
+            OfflineImagePolicy.resolveUrl("https&#58;//example.com/images/photo.png", base))
+        assertNull(OfflineImagePolicy.resolveUrl("javascript&#58;alert(1)", base))
+        assertNull(OfflineImagePolicy.resolveUrl("javascript&colon;alert(1)", base))
+        assertNull(OfflineImagePolicy.resolveUrl("../images/photo&#32;bad.png", base))
+
+        val markdown = """<img src="$raw" alt="Photo">"""
+        val calls = mutableListOf<String>()
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { url, _ ->
+            calls += url
+            SyncLocalImage(url, "image/png", png())
+        }
+        assertEquals(OfflineImageReport(1, 1, 1), capture.prepare(article, markdown, baseUrl = base))
+        assertEquals(listOf(fetchUrl), calls)
+        assertNotNull(store.resolveFile(article, raw))
+        assertNull(store.resolveFile(article, fetchUrl))
+        assertEquals(raw, store.localImages(article, markdown, base).single().originalRef)
+        assertTrue(store.resolveMarkdown(article, markdown).contains("src=" + '"' + "file:"))
     }
 
     @Test fun addressPolicyRejectsLocalAndSpecialNetworks() {

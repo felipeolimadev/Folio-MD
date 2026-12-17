@@ -1,6 +1,7 @@
 package com.felipeserver.nous_readitlater.sync
 
 import android.graphics.BitmapFactory
+import android.text.Html
 import com.felipeserver.nous_readitlater.network.PublicNetworkAddressPolicy
 import com.felipeserver.nous_readitlater.network.PublicNetworkDns
 import kotlinx.coroutines.CancellationException
@@ -284,22 +285,37 @@ internal object OfflineImagePolicy {
         return url.isHttps && url.port == 443 && url.username.isEmpty() && url.password.isEmpty()
     }
 
-    /** Syntax gate for a raw Markdown key; receiver must still resolve it against the article URL. */
-    fun supportedReferenceSyntax(reference: String): Boolean {
-        if (reference.isBlank() || reference.length > 8192 || reference.any(Char::isWhitespace) ||
-            reference.startsWith("#")) return false
+    /** Decode HTML character references for URL semantics without changing the raw storage key. */
+    private fun decodedReference(reference: String): String? {
+        if (reference.isBlank() || reference.length > 8192) return null
+        // Protect literal angle brackets so Html.fromHtml treats the value as text, not markup.
+        val protected = reference.replace("<", "&lt;").replace(">", "&gt;")
+        val decoded = if ('&' in protected) {
+            Html.fromHtml(protected, Html.FROM_HTML_MODE_LEGACY).toString()
+        } else protected
+        return decoded.takeIf {
+            it.isNotBlank() && it.length <= 8192 && !it.any(Char::isWhitespace) && !it.startsWith("#")
+        }
+    }
+
+    private fun hasSupportedSyntax(reference: String): Boolean {
         val absolute = reference.toHttpUrlOrNull()
         return if (absolute != null) eligibleUrl(reference) else !explicitScheme.containsMatchIn(reference)
     }
 
-    /** Resolve a Markdown destination without ever upgrading HTTP or accepting non-HTTP schemes. */
+    /** Syntax gate for a raw Markdown/HTML key; receiver still resolves it against the article URL. */
+    fun supportedReferenceSyntax(reference: String): Boolean =
+        decodedReference(reference)?.let(::hasSupportedSyntax) == true
+
+    /** Resolve an entity-decoded destination without ever upgrading HTTP or accepting non-HTTP schemes. */
     fun resolveUrl(reference: String, baseUrl: String? = null): String? {
-        if (!supportedReferenceSyntax(reference)) return null
-        val absolute = reference.toHttpUrlOrNull()
+        val decoded = decodedReference(reference) ?: return null
+        if (!hasSupportedSyntax(decoded)) return null
+        val absolute = decoded.toHttpUrlOrNull()
         val resolved = if (absolute != null) absolute else {
-            if (explicitScheme.containsMatchIn(reference)) return null
+            if (explicitScheme.containsMatchIn(decoded)) return null
             val base = baseUrl?.takeIf(::eligibleUrl)?.toHttpUrlOrNull() ?: return null
-            base.resolve(reference) ?: return null
+            base.resolve(decoded) ?: return null
         }
         return resolved.toString().takeIf(::eligibleUrl)
     }
