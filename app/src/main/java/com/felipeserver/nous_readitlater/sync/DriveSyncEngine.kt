@@ -333,7 +333,8 @@ internal class DriveSyncEngine(
             val fields = op.getJSONObject("fields")
             if (fields.has("primaryMarkdown") && !fields.isNull("primaryMarkdown")) {
                 val packs = mutableListOf<JSONObject>()
-                val images = media.localImages(article, fields.getString("primaryMarkdown"))
+                val articleUrl = repository.articleUrl(article)
+                val images = media.localImages(article, fields.getString("primaryMarkdown"), articleUrl)
                     .filter { it.bytes.isNotEmpty() && it.bytes.size <= 20 * 1024 * 1024 && it.mimeType.startsWith("image/") }
                 val groups = mutableListOf<List<SyncLocalImage>>()
                 var group = mutableListOf<SyncLocalImage>()

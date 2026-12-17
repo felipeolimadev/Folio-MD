@@ -64,7 +64,7 @@ class DriveSyncLateMediaIntegrationTest {
         val a = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val b = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val id = UUID.randomUUID().toString()
-        val ref = "https://example.com/${UUID.randomUUID()}.png"
+        val ref = "../images/${UUID.randomUUID()}.png"
         val markdown = "# Saved\n\n![Image]($ref)"
         val drive = MemoryDrive()
         val dirA = temporary.newFolder("device-a")
@@ -121,6 +121,45 @@ class DriveSyncLateMediaIntegrationTest {
             assertTrue(repoB.readPendingSync(account).isEmpty())
             assertEquals(1, drive.objects.count { it.value.first.startsWith(DriveLateMedia.PREFIX) })
             assertEquals(segments, drive.objects.count { it.value.first.startsWith("folio-v2-segment-") })
+        } finally { a.close(); b.close() }
+    }
+
+    @Test fun legacyPackUploadsAndRestoresRelativeImageUsingSavedArticleUrl() = runBlocking {
+        val a = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val b = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val id = UUID.randomUUID().toString()
+        val ref = "../images/${UUID.randomUUID()}.png"
+        val url = "https://example.com/articles/saved"
+        val markdown = "![Saved image]($ref)"
+        val drive = MemoryDrive()
+        val dirA = temporary.newFolder("relative-a")
+        val dirB = temporary.newFolder("relative-b")
+        val mediaA = SyncMediaStore(context, dirA)
+        val mediaB = SyncMediaStore(context, dirB)
+        fun prefs(name: String) = context.getSharedPreferences("$id-$name", Context.MODE_PRIVATE)
+        val repoA = ArticleRepository(context, a.articleDao(), emptyList(), database = a,
+            syncPreferences = prefs("account-a"), syncMediaStore = mediaA)
+        val repoB = ArticleRepository(context, b.articleDao(), emptyList(), database = b,
+            syncPreferences = prefs("account-b"), syncMediaStore = mediaB)
+        fun engineA() = DriveSyncEngine(context, account, drive, repository = repoA,
+            media = mediaA, state = prefs("drive-a"), root = File(dirA, "drive"))
+        fun engineB() = DriveSyncEngine(context, account, drive, repository = repoB,
+            media = mediaB, state = prefs("drive-b"), root = File(dirB, "drive"))
+        try {
+            a.articleDao().upsertArticle(ArticleEntity(id, url, "Saved",
+                null, null, "link", null, markdown, null, 1L))
+            val image = png()
+            mediaA.saveRestored(id, ref, "image/png", image)
+            repoA.beginSync(account)
+            repoB.beginSync(account)
+
+            engineA().sync()
+            engineB().sync()
+
+            assertEquals(markdown, b.articleDao().getArticle(id)?.primaryMarkdown)
+            assertArrayEquals(image, mediaB.resolveFile(id, ref)?.readBytes())
+            assertTrue(repoB.readPendingSync(account).isEmpty())
+            assertTrue(drive.objects.values.none { it.first.startsWith(DriveLateMedia.PREFIX) })
         } finally { a.close(); b.close() }
     }
 

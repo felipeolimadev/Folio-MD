@@ -20,7 +20,7 @@ internal data class DriveLateMedia(
     init {
         require(DriveV2Codec.validId(articleId) && DriveV2Codec.validId(bodyOperationId))
         require(bodyRevision > 0 && DriveV2Codec.validId(packId))
-        require(OfflineImagePolicy.eligibleUrl(reference))
+        require(OfflineImagePolicy.supportedReferenceSyntax(reference))
         require(mime in setOf("image/png", "image/jpeg", "image/webp", "image/gif"))
         require(DIGEST.matches(imageHash) && DIGEST.matches(packHash))
     }

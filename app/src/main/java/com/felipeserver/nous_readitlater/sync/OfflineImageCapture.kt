@@ -58,17 +58,39 @@ internal object OfflineImagePolicy {
     const val MAX_TOTAL_BYTES = 24 * 1024 * 1024
 
 
+    private val explicitScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
+
     fun eligibleUrl(reference: String): Boolean {
         if (reference.length > 8192 || reference.any(Char::isWhitespace)) return false
         val url = reference.toHttpUrlOrNull() ?: return false
         return url.isHttps && url.port == 443 && url.username.isEmpty() && url.password.isEmpty()
     }
 
+    /** Syntax gate for a raw Markdown key; receiver must still resolve it against the article URL. */
+    fun supportedReferenceSyntax(reference: String): Boolean {
+        if (reference.isBlank() || reference.length > 8192 || reference.any(Char::isWhitespace) ||
+            reference.startsWith("#")) return false
+        val absolute = reference.toHttpUrlOrNull()
+        return if (absolute != null) eligibleUrl(reference) else !explicitScheme.containsMatchIn(reference)
+    }
+
+    /** Resolve a Markdown destination without ever upgrading HTTP or accepting non-HTTP schemes. */
+    fun resolveUrl(reference: String, baseUrl: String? = null): String? {
+        if (!supportedReferenceSyntax(reference)) return null
+        val absolute = reference.toHttpUrlOrNull()
+        val resolved = if (absolute != null) absolute else {
+            if (explicitScheme.containsMatchIn(reference)) return null
+            val base = baseUrl?.takeIf(::eligibleUrl)?.toHttpUrlOrNull() ?: return null
+            base.resolve(reference) ?: return null
+        }
+        return resolved.toString().takeIf(::eligibleUrl)
+    }
+
     fun publicAddress(address: InetAddress): Boolean = PublicNetworkAddressPolicy.isPublic(address)
 
-    fun references(markdown: String): List<String> =
+    fun references(markdown: String, baseUrl: String? = null): List<String> =
         MarkdownMediaReferences.inline(markdown).map { it.reference }
-            .filter(::eligibleUrl).distinct()
+            .filter { resolveUrl(it, baseUrl) != null }.distinct()
 
     fun rasterMime(bytes: ByteArray): String? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -149,8 +171,9 @@ internal data class OfflineImageAvailability(val eligible: Int, val present: Int
 
 internal suspend fun inspectOfflineImages(
     store: SyncMediaStore, articleId: String, markdown: String, pending: Boolean,
+    baseUrl: String? = null,
 ): OfflineImageAvailability? = withContext(Dispatchers.IO) {
-    val refs = OfflineImagePolicy.references(markdown)
+    val refs = OfflineImagePolicy.references(markdown, baseUrl)
     if (refs.isEmpty()) return@withContext null
     var present = 0
     for (ref in refs) {
@@ -173,11 +196,11 @@ internal class OfflineImageCapture(
         store.saveCaptured(articleId, image)
 
     suspend fun prepare(
-        articleId: String, markdown: String, round: Int = 0,
+        articleId: String, markdown: String, round: Int = 0, baseUrl: String? = null,
         persist: suspend (String, SyncLocalImage) -> Boolean = store::saveCaptured,
     ): OfflineImageReport = withContext(Dispatchers.IO) {
         require(round >= 0)
-        val refs = OfflineImagePolicy.references(markdown)
+        val refs = OfflineImagePolicy.references(markdown, baseUrl)
         var present = 0
         var downloaded = 0
         var attempts = 0
@@ -193,13 +216,16 @@ internal class OfflineImageCapture(
             if (attempts >= OfflineImagePolicy.MAX_IMAGES || remaining <= 0) continue
             attempts++
             val limit = minOf(remaining, OfflineImagePolicy.MAX_IMAGE_BYTES)
+            val fetchUrl = OfflineImagePolicy.resolveUrl(reference, baseUrl) ?: continue
             // Charge the full attempt budget, even on failure, bounding total received bytes.
             remaining -= limit
             try {
-                val image = fetch(reference, limit) ?: continue
-                if (image.originalRef != reference || image.bytes.size !in 1..limit ||
+                val image = fetch(fetchUrl, limit) ?: continue
+                if (image.originalRef != fetchUrl || image.bytes.size !in 1..limit ||
                     OfflineImagePolicy.rasterMime(image.bytes) != image.mimeType) continue
-                if (persist(articleId, image)) downloaded++
+                // The raw Markdown reference is the stable local/sync key; only network I/O uses
+                // the resolved absolute URL.
+                if (persist(articleId, image.copy(originalRef = reference))) downloaded++
                 if (store.resolveFile(articleId, reference) != null) present++
             } catch (cancelled: CancellationException) {
                 throw cancelled

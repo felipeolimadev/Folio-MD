@@ -136,9 +136,12 @@ internal class OfflineMediaProcessor(
             return false
         }
         val article = db.articleDao().getArticle(id) ?: return false
-        val report = capture.prepare(id, article.primaryMarkdown, round) { articleId, image ->
+        val report = capture.prepare(
+            id, article.primaryMarkdown, round, baseUrl = article.url,
+        ) { articleId, image ->
             db.withTransaction {
-                if (db.articleDao().getArticle(articleId)?.primaryMarkdown != article.primaryMarkdown ||
+                val current = db.articleDao().getArticle(articleId)
+                if (current == null || current.primaryMarkdown != article.primaryMarkdown || current.url != article.url ||
                     dao.get(articleId)?.status != "pending") false
                 else capture.persistImage(articleId, image)
             }

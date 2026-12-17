@@ -47,6 +47,25 @@ class OfflineMediaWorkTest {
         } finally { db.close(); context.deleteDatabase(name) }
     }
 
+    @Test fun processorResolvesRelativeImagesAgainstSavedArticleUrl() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        try {
+            val markdown = "![Relative](../media/image.png)"
+            db.articleDao().upsertArticle(article("relative").copy(primaryMarkdown = markdown))
+            db.offlineMediaDao().insert(OfflineMediaJob("relative"))
+            val calls = mutableListOf<String>()
+            val processor = OfflineMediaProcessor(db, OfflineImageCapture(SyncMediaStore(context)) { url, _ ->
+                calls += url
+                null
+            })
+
+            assertTrue(processor.run("relative", 0))
+            assertEquals(listOf("https://example.com/media/image.png"), calls)
+            assertEquals(1, db.offlineMediaDao().get("relative")?.eligible)
+            assertEquals(0, db.offlineMediaDao().get("relative")?.present)
+        } finally { db.close() }
+    }
+
     @Test fun exhaustedAttemptBudgetPreservesLastCountsWithoutNetwork() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         try {

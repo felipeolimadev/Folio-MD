@@ -28,11 +28,15 @@ internal fun FolioArticleOfflineStatus(articleId: String, markdown: String) {
     key(articleId, markdown) {
         val availability by produceState<OfflineImageAvailability?>(null, app, owner) {
             suspend fun observe() {
-                val dao = ArticleDatabase.get(app).offlineMediaDao()
+                val database = ArticleDatabase.get(app)
+                val articleUrl = database.articleDao().getArticle(articleId)?.url
+                val dao = database.offlineMediaDao()
                 val store = SyncMediaStore(app)
                 dao.observeJob(articleId).collectLatest { job ->
                     value = try {
-                        inspectOfflineImages(store, articleId, markdown, job?.status == "pending")
+                        inspectOfflineImages(
+                            store, articleId, markdown, job?.status == "pending", baseUrl = articleUrl,
+                        )
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {

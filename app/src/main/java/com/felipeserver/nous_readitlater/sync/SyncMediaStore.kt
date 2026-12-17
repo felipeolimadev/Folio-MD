@@ -34,14 +34,16 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
     private val previews = ArticlePreviewStore(File(storageDir, "article-previews"))
     private val imageLoader: ImageLoader by lazy { SingletonImageLoader.get(appContext) }
 
-    suspend fun localImages(articleId: String, markdown: String): List<SyncLocalImage> = withContext(Dispatchers.IO) {
+    suspend fun localImages(
+        articleId: String, markdown: String, baseUrl: String? = null,
+    ): List<SyncLocalImage> = withContext(Dispatchers.IO) {
         val found = LinkedHashMap<String, SyncLocalImage>()
         imageReferences(markdown).forEach { reference ->
             val restored = resolvedFile(articleId, reference)?.takeIf { it.length() in 1..MAX_MEDIA_BYTES.toLong() }?.let { file ->
                 val mime = File(file.parentFile, file.name + ".mime").takeIf(File::isFile)?.readText() ?: "image/jpeg"
                 SyncLocalImage(reference, mime, file.readBytes())
             }
-            val image = restored ?: readLocalImage(reference) ?: return@forEach
+            val image = restored ?: readLocalImage(reference, baseUrl) ?: return@forEach
             found.putIfAbsent(image.originalRef, image)
         }
         previews.fileFor(articleId)?.let { file ->
@@ -68,24 +70,25 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
     }
 
     /** Read only an actual persisted eligible raster, never Coil/network or a local URL. */
-    internal suspend fun readCapturedImage(articleId: String, reference: String): SyncLocalImage? =
-        withContext(Dispatchers.IO) {
-            if (!OfflineImagePolicy.eligibleUrl(reference)) return@withContext null
-            synchronized(writeGate) {
-                val file = resolvedFile(articleId, reference) ?: return@synchronized null
-                if (Files.isSymbolicLink(root.toPath()) || Files.isSymbolicLink(file.toPath()) || Files.isSymbolicLink(file.parentFile!!.toPath()) ||
-                    file.length() !in 1..OfflineImagePolicy.MAX_IMAGE_BYTES.toLong()) return@synchronized null
-                val bytes = try {
-                    file.inputStream().use { DriveV2Codec.readBounded(it, OfflineImagePolicy.MAX_IMAGE_BYTES) }
-                } catch (_: java.io.IOException) {
-                    return@synchronized null
-                } catch (_: IllegalArgumentException) {
-                    return@synchronized null
-                }
-                val mime = OfflineImagePolicy.rasterMime(bytes) ?: return@synchronized null
-                SyncLocalImage(reference, mime, bytes)
+    internal suspend fun readCapturedImage(
+        articleId: String, reference: String, baseUrl: String? = null,
+    ): SyncLocalImage? = withContext(Dispatchers.IO) {
+        if (OfflineImagePolicy.resolveUrl(reference, baseUrl) == null) return@withContext null
+        synchronized(writeGate) {
+            val file = resolvedFile(articleId, reference) ?: return@synchronized null
+            if (Files.isSymbolicLink(root.toPath()) || Files.isSymbolicLink(file.toPath()) || Files.isSymbolicLink(file.parentFile!!.toPath()) ||
+                file.length() !in 1..OfflineImagePolicy.MAX_IMAGE_BYTES.toLong()) return@synchronized null
+            val bytes = try {
+                file.inputStream().use { DriveV2Codec.readBounded(it, OfflineImagePolicy.MAX_IMAGE_BYTES) }
+            } catch (_: java.io.IOException) {
+                return@synchronized null
+            } catch (_: IllegalArgumentException) {
+                return@synchronized null
             }
+            val mime = OfflineImagePolicy.rasterMime(bytes) ?: return@synchronized null
+            SyncLocalImage(reference, mime, bytes)
         }
+    }
 
     /**
      * Caller holds a Room transaction containing the current article IDs.
@@ -167,10 +170,14 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
     fun resolveFile(articleId: String, originalRef: String): File? =
         resolvedFile(articleId, originalRef)
 
-    private suspend fun readLocalImage(reference: String): SyncLocalImage? {
+    private suspend fun readLocalImage(reference: String, baseUrl: String?): SyncLocalImage? {
         if (reference == COVER_REF) return null
         if (reference.startsWith("http://", true) || reference.startsWith("https://", true)) {
             return readCachedRemoteImage(reference)
+        }
+        val resolvedRemote = OfflineImagePolicy.resolveUrl(reference, baseUrl)
+        if (resolvedRemote != null) {
+            return readCachedRemoteImage(resolvedRemote)?.copy(originalRef = reference)
         }
         if (reference.startsWith("data:image/", ignoreCase = true)) {
             val comma = reference.indexOf(',')
@@ -187,6 +194,8 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
             return SyncLocalImage(reference, mime, decoded)
         }
         val uri = runCatching { Uri.parse(reference) }.getOrNull() ?: return null
+        // With a web base URL, an unresolved relative destination is not a process-relative file.
+        if (baseUrl != null && uri.scheme.isNullOrEmpty()) return null
         val file = when (uri.scheme?.lowercase()) {
             "file" -> uri.path?.let(::File)
             null, "" -> File(reference)

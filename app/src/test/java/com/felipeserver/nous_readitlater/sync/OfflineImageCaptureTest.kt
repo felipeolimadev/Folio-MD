@@ -70,6 +70,72 @@ class OfflineImageCaptureTest {
         )
     }
 
+    @Test fun relativeAndProtocolRelativeImagesRequireAnEligibleHttpsBase() {
+        val markdown = """
+            ![relative](../images/relative.png)
+            ![root](/assets/root.png)
+            ![protocol](//cdn.example.com/protocol.png)
+            ![insecure](http://example.com/insecure.png)
+            ![data](data:image/png;base64,AAAA)
+            ![scheme](javascript:alert(1))
+        """.trimIndent()
+        val base = "https://example.com/articles/story"
+
+        assertTrue(OfflineImagePolicy.references(markdown).isEmpty())
+        assertEquals(
+            listOf("../images/relative.png", "/assets/root.png", "//cdn.example.com/protocol.png"),
+            OfflineImagePolicy.references(markdown, base),
+        )
+        assertEquals("https://example.com/images/relative.png",
+            OfflineImagePolicy.resolveUrl("../images/relative.png", base))
+        assertEquals("https://example.com/assets/root.png",
+            OfflineImagePolicy.resolveUrl("/assets/root.png", base))
+        assertEquals("https://cdn.example.com/protocol.png",
+            OfflineImagePolicy.resolveUrl("//cdn.example.com/protocol.png", base))
+        assertNull(OfflineImagePolicy.resolveUrl("../images/relative.png", "http://example.com/story"))
+        assertNull(OfflineImagePolicy.resolveUrl("../images/relative.png", "https://example.com:8443/story"))
+        assertNull(OfflineImagePolicy.resolveUrl("../images/relative.png", "https://user:pass@example.com/story"))
+        assertNull(OfflineImagePolicy.resolveUrl("http://example.com/insecure.png", base))
+        assertNull(OfflineImagePolicy.resolveUrl("data:image/png;base64,AAAA", base))
+        assertNull(OfflineImagePolicy.resolveUrl("javascript:alert(1)", base))
+        assertNull(OfflineImagePolicy.resolveUrl("#fragment", base))
+    }
+
+    @Test fun captureFetchesResolvedUrlsButPersistsOriginalMarkdownReferences() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val base = "https://example.com/articles/story"
+        val markdown = """
+            ![relative](../images/relative.png)
+            ![root](/assets/root.png)
+            ![protocol](//cdn.example.com/protocol.png)
+        """.trimIndent()
+        val bytes = png()
+        val calls = mutableListOf<String>()
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { url, _ ->
+            calls += url
+            SyncLocalImage(url, "image/png", bytes)
+        }
+
+        assertEquals(OfflineImageReport(3, 3, 3), capture.prepare(article, markdown, baseUrl = base))
+        assertEquals(
+            listOf(
+                "https://example.com/images/relative.png",
+                "https://example.com/assets/root.png",
+                "https://cdn.example.com/protocol.png",
+            ),
+            calls,
+        )
+        assertArrayEquals(bytes, store.resolveFile(article, "../images/relative.png")?.readBytes())
+        assertEquals(
+            listOf("../images/relative.png", "/assets/root.png", "//cdn.example.com/protocol.png"),
+            store.localImages(article, markdown, base).map { it.originalRef },
+        )
+        assertTrue(store.resolveMarkdown(article, markdown).contains("file:"))
+        assertEquals(OfflineImageAvailability(3, 3, false),
+            inspectOfflineImages(store, article, markdown, pending = false, baseUrl = base))
+    }
+
     @Test fun addressPolicyRejectsLocalAndSpecialNetworks() {
         for (host in listOf("127.0.0.1", "10.0.0.1", "192.168.1.2", "172.16.1.2",
             "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fc00::1", "fe80::1",

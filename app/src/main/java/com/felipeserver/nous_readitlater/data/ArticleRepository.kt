@@ -116,6 +116,8 @@ class ArticleRepository(
         }
     }
 
+    internal suspend fun articleUrl(articleId: String): String? = dao.getArticle(articleId)?.url
+
     suspend fun readPendingSync(accountId: String, limit: Int = Int.MAX_VALUE): List<SyncChange> = syncDao.pending(accountId, limit).map { row ->
         val json = JSONObject(row.fieldsJson)
         SyncChange(row.articleId, row.operationId, row.revision, json.keys().asSequence().associateWith { key ->
@@ -167,12 +169,12 @@ class ArticleRepository(
         val body = syncDao.states(accountId, articleId).firstOrNull { it.field == "primaryMarkdown" }
             ?.toSyncFieldStamp() ?: return@withTransaction false
         if (body.value != article.primaryMarkdown) return@withTransaction false
-        if (eligibleOnly && reference !in OfflineImagePolicy.references(article.primaryMarkdown)) {
+        if (eligibleOnly && reference !in OfflineImagePolicy.references(article.primaryMarkdown, article.url)) {
             return@withTransaction false
         }
         // Incremental media never replaces a valid local raster for the same
         // reference. This also prevents competing devices from oscillating it.
-        if (!eligibleOnly || syncMediaStore.readCapturedImage(articleId, reference) == null) {
+        if (!eligibleOnly || syncMediaStore.readCapturedImage(articleId, reference, article.url) == null) {
             syncMediaStore.saveRestored(articleId, reference, mime, bytes)
         }
         true
@@ -206,9 +208,9 @@ class ArticleRepository(
             }
             val article = dao.getArticle(descriptor.articleId) ?: return@withTransaction LateMediaDisposition.Waiting
             if (body.value != article.primaryMarkdown) return@withTransaction LateMediaDisposition.Waiting
-            if (descriptor.reference !in OfflineImagePolicy.references(article.primaryMarkdown))
+            if (descriptor.reference !in OfflineImagePolicy.references(article.primaryMarkdown, article.url))
                 return@withTransaction LateMediaDisposition.Stale
-            if (syncMediaStore.readCapturedImage(descriptor.articleId, descriptor.reference) != null)
+            if (syncMediaStore.readCapturedImage(descriptor.articleId, descriptor.reference, article.url) != null)
                 LateMediaDisposition.Present else LateMediaDisposition.Ready
         }
 
@@ -224,14 +226,17 @@ class ArticleRepository(
                 return@withTransaction false
             val body = syncDao.states(entry.accountId, entry.articleId)
                 .firstOrNull { it.field == "primaryMarkdown" }?.toSyncFieldStamp() ?: return@withTransaction false
-            val markdown = dao.getArticle(entry.articleId)?.primaryMarkdown ?: return@withTransaction false
-            body.value == markdown && entry.reference in OfflineImagePolicy.references(markdown)
+            val article = dao.getArticle(entry.articleId) ?: return@withTransaction false
+            body.value == article.primaryMarkdown &&
+                entry.reference in OfflineImagePolicy.references(article.primaryMarkdown, article.url)
         }
 
     internal suspend fun readCurrentLateMedia(entry: LateMediaOutboxEntry): SyncLocalImage? =
         withContext(Dispatchers.IO) {
             if (!isCurrentLateMedia(entry)) return@withContext null
-            val image = syncMediaStore.readCapturedImage(entry.articleId, entry.reference) ?: return@withContext null
+            val articleUrl = dao.getArticle(entry.articleId)?.url ?: return@withContext null
+            val image = syncMediaStore.readCapturedImage(entry.articleId, entry.reference, articleUrl)
+                ?: return@withContext null
             image.takeIf {
                 lateMediaEntry(entry.accountId, entry.articleId, entry.bodyRevision, entry.bodyOperationId, it) == entry
                     && isCurrentLateMedia(entry)
@@ -266,17 +271,18 @@ class ArticleRepository(
                     if (states["deleted"]?.toSyncFieldStamp()?.value == "true" ||
                         stamp.value != article.primaryMarkdown) return@withTransaction null
                     database.lateMediaOutboxDao().discardSuperseded(accountId, id, stamp.operationId, stamp.revision)
-                    stamp to article.primaryMarkdown
+                    Triple(stamp, article.primaryMarkdown, article.url)
                 } ?: continue
-                for (reference in OfflineImagePolicy.references(body.second)) {
+                for (reference in OfflineImagePolicy.references(body.second, body.third)) {
                     currentCoroutineContext().ensureActive()
                     checkAccount()
-                    val image = syncMediaStore.readCapturedImage(id, reference) ?: continue
+                    val image = syncMediaStore.readCapturedImage(id, reference, body.third) ?: continue
                     val entry = lateMediaEntry(accountId, id, body.first.revision, body.first.operationId, image)
                     database.withTransaction {
                         checkAccount()
+                        val current = dao.getArticle(id)
                         if (isCurrentSyncContent(accountId, id, body.first.revision, body.first.operationId) &&
-                            dao.getArticle(id)?.primaryMarkdown == body.second) {
+                            current != null && current.primaryMarkdown == body.second && current.url == body.third) {
                             database.lateMediaOutboxDao().insert(entry)
                         }
                     }
