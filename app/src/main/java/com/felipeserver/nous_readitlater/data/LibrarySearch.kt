@@ -38,7 +38,9 @@ internal object LibrarySearchQuery {
         if (raw.length > 256) return null
         val tokens = tokenPattern.findAll(raw).map { it.value }.distinctBy { it.lowercase(Locale.ROOT) }.take(13).toList()
         if (tokens.isEmpty() || tokens.size > 12) return null
-        return tokens.joinToString(" AND ") { token ->
+        // FTS4 treats adjacent quoted phrases as AND. Keep every token quoted so reserved
+        // words remain literal data, while avoiding explicit-AND parser differences on Android SQLite.
+        return tokens.joinToString(" ") { token ->
             "\"" + token.replace("\"", "\"\"") + "\""
         }
     }

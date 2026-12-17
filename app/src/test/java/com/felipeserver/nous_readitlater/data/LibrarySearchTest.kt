@@ -78,13 +78,22 @@ class LibrarySearchTest {
         ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getString(0) }
         assertTrue("Annotation note text was not indexed: $noteBody", noteBody.contains("spin"))
         val compiledAndQuery = requireNotNull(LibrarySearchQuery.compile("quantum spin"))
-        val rawMatchCount = database.openHelper.readableDatabase.query(
+        val readableDb = database.openHelper.readableDatabase
+        fun matchCount(expression: String): Int = readableDb.query(
             SimpleSQLiteQuery(
                 "SELECT COUNT(*) FROM library_search_fts WHERE library_search_fts MATCH ?",
-                arrayOf(compiledAndQuery),
+                arrayOf(expression),
             ),
         ).use { cursor -> cursor.moveToFirst(); cursor.getInt(0) }
-        assertEquals("FTS4 AND expression did not match indexed annotation text: $compiledAndQuery / $noteBody", 1, rawMatchCount)
+        val rawMatchCount = matchCount(compiledAndQuery)
+        val diagnosticCounts = listOf(
+            "quantum", "spin", "\"quantum\" \"spin\"", "\"quantum\" AND \"spin\"",
+        ).associateWith(::matchCount)
+        assertEquals(
+            "FTS4 AND expression did not match indexed annotation text: $compiledAndQuery / $noteBody; variants=$diagnosticCounts",
+            1,
+            rawMatchCount,
+        )
         assertEquals("note-1", search.search("quantum spin").single().annotationId)
         val blankIndexCount = database.openHelper.readableDatabase.query(
             "SELECT COUNT(*) FROM library_search_meta WHERE annotationId = 'blank-1'",
@@ -210,7 +219,8 @@ class LibrarySearchTest {
     }
 
     @Test fun userInputIsTokenizedAndCannotInjectFtsOperators() {
-        assertEquals("\"hello\" AND \"OR\" AND \"world\"", LibrarySearchQuery.compile("hello OR world"))
+        assertEquals("\"hello\" \"OR\" \"world\"", LibrarySearchQuery.compile("hello OR world"))
+        assertEquals("\"OR\" \"NOT\" \"NEAR\"", LibrarySearchQuery.compile("OR NOT NEAR"))
         assertEquals("\"echo\"", LibrarySearchQuery.compile("echo echo"))
         assertEquals("\"echo\"", LibrarySearchQuery.compile("echo ECHO"))
         val multilingual = LibrarySearchQuery.compile("café 東京").orEmpty()
