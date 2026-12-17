@@ -1,9 +1,11 @@
 package com.felipeserver.nous_readitlater.sync
 
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.Base64
+import java.util.UUID
 import org.json.JSONObject
 
 internal enum class LateMediaPublishResult { Published, AlreadyPublished, Stale, Missing, Deferred }
@@ -27,7 +29,10 @@ internal class DriveLateMediaPublisher(
     private val receipts = File(directory, "receipts")
     private val deferred = File(directory, "deferred")
     private val retryCleanupCursor = File(directory, "retry-cleanup.cursor")
+    private val quarantine = File(directory, "quarantine")
     private class RemoteMismatch : Exception("Remote media checksum mismatch")
+
+    private class InvalidStageException(cause: Exception) : Exception("Stored late-media stage is invalid", cause)
 
     private data class Stage(
         val entry: LateMediaOutboxEntry,
@@ -45,22 +50,66 @@ internal class DriveLateMediaPublisher(
 
     private fun readStage(file: File = pending): Stage? {
         if (!file.isFile) return null
-        val raw = file.inputStream().use { DriveV2Codec.readBounded(it, MAX_STAGE) }
-        val doc = JSONObject(raw.decodeToString())
-        require(doc.getString("account") == accountId)
-        val descriptorId = doc.getString("descriptorId")
-        require(DriveV2Codec.validId(descriptorId))
-        val descriptorBytes = Base64.getDecoder().decode(doc.getString("descriptor"))
-        val descriptor = DriveLateMedia.decode(DriveLateMedia.PREFIX + DriveV2Codec.hash(descriptorBytes), descriptorBytes)
-        val pack = Base64.getDecoder().decode(doc.getString("pack"))
-        val image = SyncLocalImage(descriptor.reference, descriptor.mime, descriptor.verifyImage(pack))
-        val entry = lateMediaEntry(accountId, descriptor.articleId, descriptor.bodyRevision, descriptor.bodyOperationId, image)
-        require(entry.id == doc.getString("entryId"))
-        return Stage(entry, descriptorId, descriptor, descriptorBytes, pack, doc.getBoolean("reusedPack"))
+        val raw = try {
+            file.inputStream().use { DriveV2Codec.readBounded(it, MAX_STAGE) }
+        } catch (io: IOException) {
+            throw io
+        } catch (invalid: Exception) {
+            throw InvalidStageException(invalid)
+        }
+        return try {
+            val doc = JSONObject(raw.decodeToString())
+            require(doc.getString("account") == accountId)
+            val descriptorId = doc.getString("descriptorId")
+            require(DriveV2Codec.validId(descriptorId))
+            val descriptorBytes = Base64.getDecoder().decode(doc.getString("descriptor"))
+            val descriptor = DriveLateMedia.decode(
+                DriveLateMedia.PREFIX + DriveV2Codec.hash(descriptorBytes), descriptorBytes,
+            )
+            val pack = Base64.getDecoder().decode(doc.getString("pack"))
+            val image = SyncLocalImage(descriptor.reference, descriptor.mime, descriptor.verifyImage(pack))
+            val entry = lateMediaEntry(
+                accountId, descriptor.articleId, descriptor.bodyRevision, descriptor.bodyOperationId, image,
+            )
+            require(entry.id == doc.getString("entryId"))
+            Stage(entry, descriptorId, descriptor, descriptorBytes, pack, doc.getBoolean("reusedPack"))
+        } catch (invalid: Exception) {
+            throw InvalidStageException(invalid)
+        }
+    }
+
+    /** Preserve corrupt bytes for diagnosis; never discard a stage to unblock sync. */
+    private fun quarantineStage(file: File) {
+        if (!file.isFile) return
+        val existing = BoundedDirectoryPage.oldest(quarantine, MAX_QUARANTINED_STAGES) {
+            it.endsWith(".stage-corrupt")
+        }?.files.orEmpty()
+        check(existing.size < MAX_QUARANTINED_STAGES) {
+            "A quarentena de mídia está cheia; o stage original foi preservado."
+        }
+        if (!quarantine.exists() && !quarantine.mkdirs()) {
+            throw IOException("Não foi possível criar a quarentena de mídia.")
+        }
+        val suffix = UUID.randomUUID().toString()
+        val target = File(quarantine, "${file.name}.$suffix.stage-corrupt")
+        Files.move(file.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        if (file.parentFile == deferred && file.name.endsWith(".json")) {
+            val entryId = file.name.removeSuffix(".json")
+            val retry = File(deferred, "$entryId.retry")
+            if (retry.isFile) {
+                val retryTarget = File(quarantine, "$entryId.$suffix.retry-corrupt")
+                Files.move(retry.toPath(), retryTarget.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            }
+        }
     }
 
     /** Resume this item before selecting another outbox row. */
-    fun pendingEntry(): LateMediaOutboxEntry? = readStage()?.entry
+    fun pendingEntry(): LateMediaOutboxEntry? = try {
+        readStage()?.entry
+    } catch (_: InvalidStageException) {
+        quarantineStage(pending)
+        null
+    }
 
     private suspend fun stage(entry: LateMediaOutboxEntry): Stage? {
         active()
@@ -124,7 +173,12 @@ internal class DriveLateMediaPublisher(
     suspend fun maintainDeferred() {
         for (file in parkedFiles().take(MAX_PARKED)) {
             active()
-            val staged = readStage(file) ?: continue
+            val staged = try {
+                readStage(file)
+            } catch (_: InvalidStageException) {
+                quarantineStage(file)
+                continue
+            } ?: continue
             if (!isCurrent(staged.entry)) {
                 check(file.delete())
                 val retry = retryFile(staged.entry)
@@ -204,7 +258,12 @@ internal class DriveLateMediaPublisher(
         active()
         val parked = parked(entry)
         val retry = retryFile(entry)
-        val saved = readStage()
+        val saved = try {
+            readStage()
+        } catch (_: InvalidStageException) {
+            quarantineStage(pending)
+            null
+        }
         require(saved == null || saved.entry == entry) { "Resume pending media before selecting another item" }
         if (!isCurrent(entry)) {
             if (saved != null) check(pending.delete())
@@ -283,6 +342,7 @@ internal class DriveLateMediaPublisher(
         internal const val RETRY_DELAY = 24L * 60 * 60 * 1000
         private const val MAX_PARKED = 8
         private const val MAX_RETRY_MARKERS_PER_SWEEP = 32
+        private const val MAX_QUARANTINED_STAGES = 8
         private val RETRY_NAME = Regex("[0-9a-f]{64}[.]retry")
         private val PARKED_NAME = Regex("[0-9a-f]{64}[.]json")
         private const val MAX_STAGE = 8 * 1024 * 1024

@@ -219,4 +219,56 @@ class DriveLateMediaPublisherTest {
         assertTrue(marker.isFile)
     }
 
+
+    @Test fun corruptPendingStageIsQuarantinedAndOutboxCanBeRestaged() = runBlocking {
+        val drive = MemoryDrive()
+        val image = image()
+        val entry = lateMediaEntry("account-a", "article", 1L, "body", image)
+        val publisher = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { true }, { image })
+        val accountDirectory = File(temporary.root, DriveV2Codec.hash("account-a".encodeToByteArray()))
+        accountDirectory.mkdirs()
+        val pending = File(accountDirectory, "pending.json").apply { writeText("{broken stage") }
+
+        assertNull(publisher.pendingEntry())
+        assertFalse(pending.exists())
+        val quarantine = File(accountDirectory, "quarantine")
+        val preserved = quarantine.listFiles().orEmpty().single { it.name.endsWith(".stage-corrupt") }
+        assertEquals("{broken stage", preserved.readText())
+
+        assertEquals(LateMediaPublishResult.Published, publisher.publish(entry))
+        assertTrue(File(accountDirectory, "receipts/${entry.id}").isFile)
+    }
+
+    @Test fun corruptDeferredStageAndRetryMarkerMoveToQuarantineWithoutDataLoss() = runBlocking {
+        val publisher = DriveLateMediaPublisher(temporary.root, "account-a", MemoryDrive(), {}, { true }, { null })
+        val accountDirectory = File(temporary.root, DriveV2Codec.hash("account-a".encodeToByteArray()))
+        val deferred = File(accountDirectory, "deferred").apply { mkdirs() }
+        val id = markerId(777)
+        val stage = File(deferred, "${id}.json").apply { writeText("not valid stage JSON") }
+        val retry = File(deferred, "${id}.retry").apply { writeText("12345") }
+
+        publisher.maintainDeferred()
+
+        assertFalse(stage.exists())
+        assertFalse(retry.exists())
+        val quarantined = File(accountDirectory, "quarantine").listFiles().orEmpty()
+        val preservedStage = quarantined.single { it.name.endsWith(".stage-corrupt") }
+        val preservedRetry = quarantined.single { it.name.endsWith(".retry-corrupt") }
+        assertEquals("not valid stage JSON", preservedStage.readText())
+        assertEquals("12345", preservedRetry.readText())
+    }
+
+    @Test fun fullQuarantineFailsClosedAndLeavesCorruptPendingBytesInPlace() = runBlocking {
+        val publisher = DriveLateMediaPublisher(temporary.root, "account-a", MemoryDrive(), {}, { true }, { null })
+        val accountDirectory = File(temporary.root, DriveV2Codec.hash("account-a".encodeToByteArray()))
+        val quarantine = File(accountDirectory, "quarantine").apply { mkdirs() }
+        repeat(8) { File(quarantine, "saved-$it.stage-corrupt").writeText("preserved") }
+        val pending = File(accountDirectory, "pending.json").apply { writeText("{broken stage") }
+
+        val failure = runCatching { publisher.pendingEntry() }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertTrue(pending.isFile)
+        assertEquals(8, quarantine.listFiles().orEmpty().count { it.name.endsWith(".stage-corrupt") })
+    }
+
 }
