@@ -3,13 +3,15 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
-- [folio-capture-076] [main] **Segurança:** Estende o fail-closed do rasterizador SVG para dimensões root zero/negativas mesmo quando o eixo oposto é percentual; usa viewBox para dimensões percentuais, preserva a proporção nativa para dimensões numéricas e corrige o import do teste de viewport. Validação pendente.
+- [folio-capture-078] [main] **Confiabilidade:** Remove o marcador de retry quando o fetch de preview é cancelado e preserva a decodificação única de entidades HTML em meta/img[src], permitindo nova tentativa no mesmo artigo. Validado no CI 50001048439 (292/292 JVM).
 
-- [folio-capture-075] [main] **Segurança:** Rejeita viewport SVG com dimensão explicitamente zero mesmo quando há viewBox válido; adiciona cobertura de escala integral do bitmap. Validação pendente.
+- [folio-capture-077] [main] **Segurança:** Protege o download de previews OG com o fetcher HTTPS/DNS público limitado, valida MIME/bytes, reencoda capas em JPEG de até 512 px/512 KiB e mantém COVER_REF raster-only no Drive V2. Validado no CI 50000370324 (291/291 JVM).
 
+- [folio-capture-076] [main] **Segurança:** Estende o fail-closed do rasterizador SVG para dimensões root zero/negativas mesmo quando o eixo oposto é percentual; usa viewBox para dimensões percentuais, preserva a proporção nativa para dimensões numéricas e corrige o import do teste de viewport. Validado no CI 50000370324 (291/291 JVM).
 
+- [folio-capture-075] [main] **Segurança:** Rejeita viewport SVG com dimensão explicitamente zero mesmo quando há viewBox válido; adiciona cobertura de escala integral do bitmap. Validado no CI 50000370324 (291/291 JVM).
 
-- [folio-capture-073] [main] **Offline:** Rasteriza SVG estático remoto para PNG limitado, normaliza o viewport para ocupar o bitmap sem alterar a proporção, preserva a referência Markdown original e bloqueia SVG bruto/MIME falsificado em todas as entradas do media store V2. AndroidSVG 1.4 (Apache-2.0); gate raster-only do media store validado no CI 49996490761 (269/269 JVM). CI da escala final pendente.
+- [folio-capture-073] [main] **Offline:** Rasteriza SVG estático remoto para PNG limitado, normaliza o viewport para ocupar o bitmap sem alterar a proporção, preserva a referência Markdown original e bloqueia SVG bruto/MIME falsificado em todas as entradas do media store V2. AndroidSVG 1.4 (Apache-2.0); gate raster-only validado no CI 49996490761 (269/269 JVM) e rasterização/viewport no CI 50000370324 (291/291 JVM).
 
 - [folio-capture-072] [main] **Offline:** Captura imagens HTML com data-srcset, preservando descritores e promovendo o conjunto para srcset apenas quando todas as variantes estão persistidas localmente. CI direcionado 49993793856 SUCCESS (34/34) e suíte JVM completa 49993858839 SUCCESS (267/267, zero falhas/erros/skips).
 
