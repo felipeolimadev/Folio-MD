@@ -195,6 +195,77 @@ class OfflineImageCaptureTest {
         assertEquals(listOf("../images/hero.png"), store.localImages(article, markdown, base).map { it.originalRef })
     }
 
+    @Test fun htmlPictureSrcAndSrcsetResolveWhileScriptPreCommentsAndCodeStayIgnored() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val base = "https://example.com/articles/story"
+        val markdown = """
+            <picture>
+              <source srcset="../images/hero.webp 1x, //cdn.example.com/hero@2x.webp 2x" type="image/webp">
+              <img src="../images/hero.png" alt="Hero">
+            </picture>
+            <img src="/assets/root.png" srcset="/assets/root-1.png 1x, /assets/root-2.png 2x" alt="Root">
+            <!-- <img src="https://example.com/comment.png"> -->
+            <script>const example = '<img src="https://example.com/script.png">';</script>
+            <pre><img src="https://example.com/pre.png"></pre>
+
+            ~~~html
+            <img src="https://example.com/code.png">
+            ~~~
+        """.trimIndent()
+        val expected = listOf(
+            "../images/hero.webp",
+            "//cdn.example.com/hero@2x.webp",
+            "../images/hero.png",
+            "/assets/root.png",
+            "/assets/root-1.png",
+            "/assets/root-2.png",
+        )
+        val bytes = png()
+        val calls = mutableListOf<String>()
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { url, _ ->
+            calls += url
+            SyncLocalImage(url, "image/png", bytes)
+        }
+
+        assertEquals(expected, OfflineImagePolicy.references(markdown, base))
+        assertEquals(OfflineImageReport(6, 6, 6), capture.prepare(article, markdown, baseUrl = base))
+        assertEquals(
+            listOf(
+                "https://example.com/images/hero.webp",
+                "https://cdn.example.com/hero@2x.webp",
+                "https://example.com/images/hero.png",
+                "https://example.com/assets/root.png",
+                "https://example.com/assets/root-1.png",
+                "https://example.com/assets/root-2.png",
+            ),
+            calls,
+        )
+        val resolved = store.resolveMarkdown(article, markdown)
+        assertEquals(6, Regex("file:").findAll(resolved).count())
+        assertTrue(resolved.contains(" 1x, "))
+        assertTrue(resolved.contains(" 2x"))
+        assertTrue(resolved.contains("alt=" + '"' + "Hero" + '"'))
+        assertTrue(resolved.contains("script.png"))
+        assertTrue(resolved.contains("pre.png"))
+        assertTrue(resolved.contains("comment.png"))
+        assertTrue(resolved.contains("code.png"))
+        assertEquals(expected, store.localImages(article, markdown, base).map { it.originalRef })
+    }
+
+    @Test fun ambiguousOrInvalidSrcsetCandidatesAreIgnoredConservatively() {
+        val markdown = """
+            <img src="../safe.png" srcset="data:image/png;base64,AAAA 1x, ../other.png 2x">
+            <img srcset="../one.png, ../two.png">
+            <img srcset="../valid.png 640w">
+        """.trimIndent()
+
+        assertEquals(
+            listOf("../safe.png", "../valid.png"),
+            OfflineImagePolicy.references(markdown, "https://example.com/articles/story"),
+        )
+    }
+
     @Test fun addressPolicyRejectsLocalAndSpecialNetworks() {
         for (host in listOf("127.0.0.1", "10.0.0.1", "192.168.1.2", "172.16.1.2",
             "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fc00::1", "fe80::1",

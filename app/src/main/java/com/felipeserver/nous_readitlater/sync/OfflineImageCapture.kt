@@ -22,7 +22,7 @@ import java.net.Proxy
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-/** Only actual image AST nodes; never scan code spans/fences as image markup. */
+/** Extract Markdown and bounded HTML image references without treating code as media. */
 internal object MarkdownMediaReferences {
     data class Reference(
         val reference: String,
@@ -39,6 +39,8 @@ internal object MarkdownMediaReferences {
     private val referenceDefinition = Regex(
         """^ {0,3}\[([^]]+)]\s*:\s*(<[^>]+>|(?:\\.|[^\s])+)(\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$""",
     )
+    private val srcsetDescriptor = Regex("""(?:\d+w|\d+(?:\.\d+)?x)""")
+    private val ignoredHtmlTags = setOf("script", "style", "pre", "code")
 
     fun inline(markdown: String): List<Reference> {
         if (markdown.length > OfflineImagePolicy.MAX_SOURCE) return emptyList()
@@ -74,10 +76,152 @@ internal object MarkdownMediaReferences {
                     )
                 }
             } else {
+                if (node.type.toString().contains("HTML", ignoreCase = true)) {
+                    refs += htmlReferences(markdown.substring(node.startOffset, node.endOffset), node.startOffset)
+                }
                 node.children.asReversed().forEach(stack::addLast)
             }
         }
-        return refs.sortedBy { it.start }
+        return refs.distinctBy { Triple(it.start, it.end, it.reference) }.sortedBy { it.start }
+    }
+
+    private fun htmlReferences(source: String, sourceOffset: Int): List<Reference> {
+        val references = mutableListOf<Reference>()
+        var cursor = 0
+        while (cursor < source.length) {
+            val open = source.indexOf('<', cursor)
+            if (open < 0) break
+            if (source.startsWith("<!--", open)) {
+                val commentEnd = source.indexOf("-->", open + 4)
+                cursor = if (commentEnd < 0) source.length else commentEnd + 3
+                continue
+            }
+            val nameStart = open + 1
+            if (nameStart >= source.length) break
+            if (source[nameStart] == '!' || source[nameStart] == '?' || source[nameStart] == '/') {
+                val declarationEnd = findHtmlTagEnd(source, open)
+                cursor = if (declarationEnd < 0) source.length else declarationEnd + 1
+                continue
+            }
+            if (!source[nameStart].isLetter()) {
+                cursor = open + 1
+                continue
+            }
+            val tagNameStart = nameStart
+            while (nameStart < source.length &&
+                (source[nameStart].isLetterOrDigit() || source[nameStart] == '-' || source[nameStart] == ':')
+            ) nameStart++
+            val tagEnd = findHtmlTagEnd(source, open)
+            if (tagEnd < 0) break
+            val tagName = source.substring(tagNameStart, nameStart).lowercase(Locale.ROOT)
+            if (tagName in ignoredHtmlTags) {
+                val selfClosing = source.substring(open, tagEnd + 1).trimEnd().endsWith("/>")
+                if (selfClosing) {
+                    cursor = tagEnd + 1
+                } else {
+                    val closingTag = Regex("(?is)</\\s*${Regex.escape(tagName)}\\s*>")
+                        .find(source, tagEnd + 1)
+                    cursor = closingTag?.range?.last?.plus(1) ?: source.length
+                }
+                continue
+            }
+            if (tagName == "img" || tagName == "source") {
+                references += htmlAttributeReferences(source, tagName, nameStart, tagEnd, sourceOffset)
+            }
+            cursor = tagEnd + 1
+        }
+        return references
+    }
+
+    private fun findHtmlTagEnd(source: String, start: Int): Int {
+        var quote: Char? = null
+        for (index in start + 1 until source.length) {
+            val character = source[index]
+            if (quote != null) {
+                if (character == quote) quote = null
+            } else if (character == '"' || character == '\'') {
+                quote = character
+            } else if (character == '>') {
+                return index
+            }
+        }
+        return -1
+    }
+
+    private fun htmlAttributeReferences(
+        source: String,
+        tagName: String,
+        nameEnd: Int,
+        tagEnd: Int,
+        sourceOffset: Int,
+    ): List<Reference> {
+        val references = mutableListOf<Reference>()
+        var cursor = nameEnd
+        while (cursor < tagEnd) {
+            while (cursor < tagEnd && source[cursor].isWhitespace()) cursor++
+            if (cursor >= tagEnd || source[cursor] == '/') break
+            val attributeStart = cursor
+            while (cursor < tagEnd && !source[cursor].isWhitespace() &&
+                source[cursor] != '=' && source[cursor] != '/' && source[cursor] != '>'
+            ) cursor++
+            if (cursor == attributeStart) {
+                cursor++
+                continue
+            }
+            val attributeName = source.substring(attributeStart, cursor).lowercase(Locale.ROOT)
+            while (cursor < tagEnd && source[cursor].isWhitespace()) cursor++
+            if (cursor >= tagEnd || source[cursor] != '=') continue
+            cursor++
+            while (cursor < tagEnd && source[cursor].isWhitespace()) cursor++
+            if (cursor >= tagEnd) break
+
+            val valueStart: Int
+            val valueEnd: Int
+            if (source[cursor] == '"' || source[cursor] == '\'') {
+                val quote = source[cursor++]
+                valueStart = cursor
+                while (cursor < tagEnd && source[cursor] != quote) cursor++
+                if (cursor >= tagEnd) break
+                valueEnd = cursor
+                cursor++
+            } else {
+                valueStart = cursor
+                while (cursor < tagEnd && !source[cursor].isWhitespace() && source[cursor] != '>') cursor++
+                valueEnd = cursor
+            }
+            if (valueEnd <= valueStart) continue
+            val value = source.substring(valueStart, valueEnd)
+            val absoluteStart = sourceOffset + valueStart
+            when {
+                attributeName == "src" && tagName == "img" ->
+                    references += Reference(value, absoluteStart, absoluteStart + value.length)
+                attributeName == "srcset" ->
+                    references += srcsetReferences(value, absoluteStart)
+            }
+        }
+        return references
+    }
+
+    private fun srcsetReferences(value: String, valueOffset: Int): List<Reference> {
+        val candidates = value.split(',')
+        val references = mutableListOf<Reference>()
+        var candidateOffset = 0
+        for (candidate in candidates) {
+            val leading = candidate.indexOfFirst { !it.isWhitespace() }
+            if (leading < 0) return emptyList()
+            val content = candidate.substring(leading).trimEnd()
+            val separator = content.indexOfFirst { it.isWhitespace() }
+            val urlEnd = if (separator < 0) content.length else separator
+            val url = content.substring(0, urlEnd)
+            val descriptor = if (separator < 0) "" else content.substring(separator).trim()
+            if (url.isBlank() || (descriptor.isNotEmpty() && !srcsetDescriptor.matches(descriptor)) ||
+                (candidates.size > 1 && descriptor.isEmpty())
+            ) return emptyList()
+            val start = valueOffset + candidateOffset + leading
+            references += Reference(url, start, start + url.length)
+            candidateOffset += candidate.length + 1
+        }
+        return references
     }
 
     private fun referenceDefinitions(markdown: String): Map<String, Definition> {
@@ -124,7 +268,7 @@ internal object MarkdownMediaReferences {
         value.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
 }
 
-/** Initial deliberately bounded slice: inline/reference-style HTTPS raster images only. */
+/** Bounded Markdown and HTML image capture; only eligible HTTPS raster assets are persisted. */
 internal object OfflineImagePolicy {
     const val MAX_SOURCE = 750_000
     const val MAX_IMAGES = 6

@@ -51,9 +51,9 @@ class OfflineMediaWorkTest {
         val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         try {
             val markdown = """
-                ![Relative][image]
-
-                [image]: ../media/image.png "Image title"
+                <picture>
+                  <source srcset="../media/image.png 1x, ../media/image@2x.png 2x">
+                </picture>
             """.trimIndent()
             db.articleDao().upsertArticle(article("relative").copy(primaryMarkdown = markdown))
             db.offlineMediaDao().insert(OfflineMediaJob("relative"))
@@ -64,8 +64,11 @@ class OfflineMediaWorkTest {
             })
 
             assertTrue(processor.run("relative", 0))
-            assertEquals(listOf("https://example.com/media/image.png"), calls)
-            assertEquals(1, db.offlineMediaDao().get("relative")?.eligible)
+            assertEquals(
+                listOf("https://example.com/media/image.png", "https://example.com/media/image@2x.png"),
+                calls,
+            )
+            assertEquals(2, db.offlineMediaDao().get("relative")?.eligible)
             assertEquals(0, db.offlineMediaDao().get("relative")?.present)
         } finally { db.close() }
     }
