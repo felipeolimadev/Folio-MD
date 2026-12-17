@@ -55,6 +55,7 @@ internal fun LibraryFilterSheetContent(
     onClear: () -> Unit,
     onManage: () -> Unit,
 ) {
+    val selectedChipFill = FolioPalette.Olive.copy(alpha = 0.18f)
     val unreadCount = articles.count { !it.complete }
     val completedCount = articles.count { it.complete }
     Column(
@@ -84,7 +85,7 @@ internal fun LibraryFilterSheetContent(
                 val isSelected = filter == option
                 GlassChip(
                     label = option.label,
-                    fill = { if (isSelected) FolioPalette.Olive.copy(alpha = 0.18f) else Color.Transparent },
+                    fill = { if (isSelected) selectedChipFill else Color.Transparent },
                     onClick = { onFilterChange(option) },
                     modifier = Modifier.weight(1f).semantics { this.selected = isSelected }
                         .testTag("library-filter-status-" + option.name.lowercase()),
@@ -164,6 +165,7 @@ internal fun LibraryLabelManagerSheetContent(
     onRenameTag: (String, String) -> Unit,
     onDeleteTag: (String) -> Unit,
 ) {
+    val selectedChipFill = FolioPalette.Olive.copy(alpha = 0.18f)
     var showCollections by remember { mutableStateOf(true) }
     var newName by remember(showCollections) { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
@@ -201,7 +203,7 @@ internal fun LibraryLabelManagerSheetContent(
                 val isSelected = showCollections == isCollection
                 GlassChip(
                     label = label,
-                    fill = { if (isSelected) FolioPalette.Olive.copy(alpha = 0.18f) else Color.Transparent },
+                    fill = { if (isSelected) selectedChipFill else Color.Transparent },
                     onClick = {
                         showCollections = isCollection
                         editingId = null
