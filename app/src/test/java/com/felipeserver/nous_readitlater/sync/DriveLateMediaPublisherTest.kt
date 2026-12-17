@@ -33,15 +33,22 @@ class DriveLateMediaPublisherTest {
 
     private class MemoryDrive : DriveSyncTransport {
         val objects = linkedMapOf<String, Pair<String, ByteArray>>()
+        val mimeTypes = linkedMapOf<String, String>()
         var generated = 0
         var failAfterDescriptor = false
         var missingCreateId: String? = null
         var afterPack: () -> Unit = {}
-        override suspend fun generateId() = "reserved-${++generated}"
+        var afterGenerate: (String) -> Unit = {}
+        override suspend fun generateId(): String {
+            val id = "reserved-${++generated}"
+            afterGenerate(id)
+            return id
+        }
         override suspend fun create(id: String, name: String, mime: String, bytes: ByteArray) {
             if (id == missingCreateId) throw DriveApiException(404, "reserved object unavailable")
             if (id in objects) throw DriveApiException(409, "exists")
             objects[id] = name to bytes.copyOf()
+            mimeTypes[id] = mime
             if (name.startsWith("folio-v2-pack-")) afterPack()
             if (name.startsWith(DriveLateMedia.PREFIX) && failAfterDescriptor) {
                 failAfterDescriptor = false
@@ -50,7 +57,9 @@ class DriveLateMediaPublisherTest {
         }
         override suspend fun get(id: String): ByteArray = requireNotNull(objects[id]).second.copyOf()
         override suspend fun findFile(name: String): DriveFileRef? =
-            objects.entries.firstOrNull { it.value.first == name }?.let { DriveFileRef(it.key, name) }
+            objects.entries.firstOrNull { it.value.first == name }?.let {
+                DriveFileRef(it.key, it.value.first, mimeTypes[it.key])
+            }
         override suspend fun startCursor() = error("unused")
         override suspend fun listFiles(page: String?) = error("unused")
         override suspend fun changes(cursor: String) = error("unused")
@@ -111,6 +120,79 @@ class DriveLateMediaPublisherTest {
         val descriptor = DriveLateMedia.decode(descriptorEntry.value.first, descriptorEntry.value.second)
         assertEquals("reserved-1", descriptor.packId)
         assertEquals(3, drive.generated)
+    }
+
+    @Test fun reservedPackIdWithSameBytesButWrongNameIsRotated() = runBlocking {
+        val drive = MemoryDrive()
+        val image = image()
+        val pack = DriveV2Codec.mediaPack(listOf(image))
+        drive.afterGenerate = { id ->
+            if (id == "reserved-1") {
+                drive.objects[id] = "foreign-object" to pack.copyOf()
+                drive.mimeTypes[id] = "application/zip"
+            }
+        }
+        val entry = lateMediaEntry("account-a", "article", 1L, "body", image)
+        val publisher = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { true }, { image })
+
+        assertEquals(LateMediaPublishResult.Published, publisher.publish(entry))
+        assertEquals("foreign-object", drive.objects.getValue("reserved-1").first)
+        assertArrayEquals(pack, drive.get("reserved-1"))
+        val descriptorWire = drive.objects.entries.single { it.value.first.startsWith(DriveLateMedia.PREFIX) }
+        val descriptor = DriveLateMedia.decode(descriptorWire.value.first, descriptorWire.value.second)
+        assertNotEquals("reserved-1", descriptor.packId)
+        assertEquals("application/zip", drive.mimeTypes[descriptor.packId])
+    }
+
+    @Test fun reservedPackIdWithSameNameAndBytesButWrongMimeIsRotated() = runBlocking {
+        val drive = MemoryDrive()
+        val image = image()
+        val pack = DriveV2Codec.mediaPack(listOf(image))
+        val packName = "folio-v2-pack-${DriveV2Codec.hash(pack)}"
+        drive.afterGenerate = { id ->
+            if (id == "reserved-1") {
+                drive.objects[id] = packName to pack.copyOf()
+                drive.mimeTypes[id] = "text/plain"
+            }
+        }
+        val entry = lateMediaEntry("account-a", "article", 1L, "body", image)
+        val publisher = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { true }, { image })
+
+        assertEquals(LateMediaPublishResult.Published, publisher.publish(entry))
+        assertEquals(packName, drive.objects.getValue("reserved-1").first)
+        assertEquals("text/plain", drive.mimeTypes["reserved-1"])
+        assertArrayEquals(pack, drive.get("reserved-1"))
+        val descriptorWire = drive.objects.entries.single { it.value.first.startsWith(DriveLateMedia.PREFIX) }
+        val descriptor = DriveLateMedia.decode(descriptorWire.value.first, descriptorWire.value.second)
+        assertNotEquals("reserved-1", descriptor.packId)
+        assertEquals("application/zip", drive.mimeTypes[descriptor.packId])
+    }
+
+    @Test fun reservedDescriptorIdWithSameBytesButWrongNameIsRotated() = runBlocking {
+        val drive = MemoryDrive()
+        val image = image()
+        val entry = lateMediaEntry("account-a", "article", 1L, "body", image)
+        val pack = DriveV2Codec.mediaPack(listOf(image))
+        val descriptorBytes = DriveLateMedia(
+            entry.articleId, entry.bodyRevision, entry.bodyOperationId, entry.reference, entry.mime,
+            entry.imageHash, "reserved-1", DriveV2Codec.hash(pack),
+        ).encode()
+        val descriptorName = DriveLateMedia.PREFIX + DriveV2Codec.hash(descriptorBytes)
+        drive.afterGenerate = { id ->
+            if (id == "reserved-2") {
+                drive.objects[id] = "foreign-object" to descriptorBytes.copyOf()
+                drive.mimeTypes[id] = "application/gzip"
+            }
+        }
+        val publisher = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { true }, { image })
+
+        assertEquals(LateMediaPublishResult.Published, publisher.publish(entry))
+        assertEquals("foreign-object", drive.objects.getValue("reserved-2").first)
+        assertArrayEquals(descriptorBytes, drive.get("reserved-2"))
+        val descriptorWire = drive.objects.entries.single { it.value.first == descriptorName }
+        assertNotEquals("reserved-2", descriptorWire.key)
+        assertEquals("application/gzip", drive.mimeTypes[descriptorWire.key])
+        assertEquals(descriptorBytes.toList(), descriptorWire.value.second.toList())
     }
 
     @Test fun repeatedReplacementPackConflictDefersWithRewrittenStageAndResumesSameIds() = runBlocking {

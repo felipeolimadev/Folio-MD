@@ -124,6 +124,11 @@ internal class DriveLateMediaPublisher(
         } catch (conflict: DriveApiException) {
             if (conflict.statusCode != 409) throw conflict
             active()
+            val existing = drive.findFile(name) ?: return false
+            if (existing.id != id || existing.name != name || existing.mimeType != mime || existing.removed) {
+                return false
+            }
+            active()
             return drive.get(id).contentEquals(bytes)
         }
     }
@@ -182,10 +187,12 @@ internal class DriveLateMediaPublisher(
         val pack = DriveV2Codec.mediaPack(listOf(image))
         val hash = DriveV2Codec.hash(pack)
         active()
-        val existing = drive.findFile(PACK_PREFIX + hash)
+        val packName = PACK_PREFIX + hash
+        val existing = drive.findFile(packName)
         val packId = if (existing != null) {
             active()
-            if (!drive.get(existing.id).contentEquals(pack)) throw RemoteMismatch()
+            if (existing.name != packName || existing.mimeType != "application/zip" || existing.removed ||
+                !drive.get(existing.id).contentEquals(pack)) throw RemoteMismatch()
             existing.id
         } else {
             active()
@@ -199,7 +206,8 @@ internal class DriveLateMediaPublisher(
         val previous = drive.findFile(name)
         val descriptorId = if (previous != null) {
             active()
-            if (!drive.get(previous.id).contentEquals(bytes)) throw RemoteMismatch()
+            if (previous.name != name || previous.mimeType != "application/gzip" || previous.removed ||
+                !drive.get(previous.id).contentEquals(bytes)) throw RemoteMismatch()
             previous.id
         } else {
             active()
@@ -374,7 +382,11 @@ internal class DriveLateMediaPublisher(
             return LateMediaPublishResult.Stale
         }
         if (staged.reusedPack) {
-            if (!drive.get(staged.descriptor.packId).contentEquals(staged.pack)) throw RemoteMismatch()
+            val packName = PACK_PREFIX + staged.descriptor.packHash
+            val existing = drive.findFile(packName)
+            if (existing == null || existing.id != staged.descriptor.packId ||
+                existing.name != packName || existing.mimeType != "application/zip" || existing.removed ||
+                !drive.get(staged.descriptor.packId).contentEquals(staged.pack)) throw RemoteMismatch()
         } else {
             val packName = PACK_PREFIX + staged.descriptor.packHash
             if (!createOrVerifyStageObject(
