@@ -92,6 +92,9 @@ class ReaderNavigationAccessibilityTest {
         search.assertIsFocused()
         search.performKeyInput { pressKey(Key.Enter) }
         compose.runOnIdle { assertTrue(opened) }
+        opened = false
+        search.performKeyInput { pressKey(Key.Spacebar) }
+        compose.runOnIdle { assertTrue(opened) }
 
         compose.onNodeWithContentDescription("Notas").performClick()
         compose.runOnIdle { assertEquals("notes", selected.value) }

@@ -12,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -226,7 +227,7 @@ fun ReaderFloatingNavigationBar(
                 } else {
                     // The detached search capsule contracts into the dock's right edge.
                     Box(Modifier.width(right).height(height), contentAlignment = Alignment.Center) {
-                        GlassCircle(onClick = { if (!readerMode) onSearchOpen() }, modifier = Modifier.focusRequester(buttonFocus),
+                        GlassCircle(onClick = { if (!readerMode) onSearchOpen() }, modifier = Modifier.focusRequester(buttonFocus).focusable(),
                             size = minOf(height, right), label = if (readerMode) null else searchLabels.search, surface = clear.glass) {
                             if (right >= 22.dp) Icon(searchIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
                         }

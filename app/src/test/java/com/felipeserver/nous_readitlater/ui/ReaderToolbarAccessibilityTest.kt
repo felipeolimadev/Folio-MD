@@ -74,6 +74,8 @@ class ReaderToolbarAccessibilityTest {
         add.assertIsFocused()
         add.performKeyInput { pressKey(Key.Enter) }
         compose.runOnIdle { assertEquals(1, clicks.value) }
+        add.performKeyInput { pressKey(Key.Spacebar) }
+        compose.runOnIdle { assertEquals(2, clicks.value) }
 
         compose.onNodeWithContentDescription("Ajustes")
             .assertIsDisplayed().assertIsNotEnabled()

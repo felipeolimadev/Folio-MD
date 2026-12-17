@@ -8,6 +8,7 @@ import com.nous.designsystem.ui.theme.Candy
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,7 +65,7 @@ fun ReaderToolbarActionGroup(
                 label = action.contentDescription.orEmpty(),
                 size = 48.dp,
                 enabled = active,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).focusable(enabled = active),
             ) { action.content(Modifier, active) }
         }
     }
