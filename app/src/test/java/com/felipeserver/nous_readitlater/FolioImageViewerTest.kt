@@ -205,7 +205,7 @@ class FolioImageViewerTest {
         }
 
         val detailsItem = navigation.itemForAnchor("details")!!
-        val detailsLink = compose.onNodeWithText("Go to details", substring = true)
+        val detailsLink = compose.onNodeWithText("Go to details", substring = true, useUnmergedTree = true)
         detailsLink.assertExists()
         detailsLink.performClickAtTextOffset(1)
         compose.waitForIdle()
@@ -246,13 +246,13 @@ class FolioImageViewerTest {
 
         val sourceItem = navigation.itemForAnchor("folio-footnote-ref-1-1")!!
         val footnoteItem = navigation.itemForAnchor("nota-1")!!
-        val referenceLink = compose.onNodeWithText("1", substring = false)
+        val referenceLink = compose.onNodeWithText("1", substring = false, useUnmergedTree = true)
         referenceLink.assertExists()
         referenceLink.performClickAtTextOffset(0)
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(footnoteItem, readerState.firstVisibleItemIndex) }
 
-        val backlink = compose.onNodeWithText("↩ Voltar", substring = true)
+        val backlink = compose.onNodeWithText("↩ Voltar", substring = true, useUnmergedTree = true)
         backlink.assertExists()
         backlink.performClickAtTextOffset(0)
         compose.waitForIdle()
