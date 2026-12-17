@@ -6,7 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -105,10 +105,10 @@ class ReaderCitationExportTest {
     }
 
     private fun assertShareAction() {
-        compose.onNodeWithText("Compartilhar citação").assertExists()
+        compose.onNodeWithText("Compartilhar citação").assertIsDisplayed()
         compose.onNodeWithText(
             "Compartilha somente o trecho e a fonte; sua nota privada não é incluída.",
-        ).assertExists()
+        ).assertIsDisplayed()
     }
 
     private fun capture(name: String) {
