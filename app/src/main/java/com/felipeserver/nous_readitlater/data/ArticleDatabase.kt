@@ -471,7 +471,7 @@ interface SyncDao {
     suspend fun putState(state: SyncFieldStateEntity)
 }
 
-@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class, FolioCollectionEntity::class, FolioTagEntity::class, ArticleCollectionEntity::class, ArticleTagEntity::class], version = 14, exportSchema = false)
+@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class, FolioCollectionEntity::class, FolioTagEntity::class, ArticleCollectionEntity::class, ArticleTagEntity::class], version = 15, exportSchema = false)
 abstract class ArticleDatabase : RoomDatabase() {
     abstract fun articleDao(): ArticleDao
     abstract fun syncDao(): SyncDao
@@ -480,6 +480,18 @@ abstract class ArticleDatabase : RoomDatabase() {
     abstract fun captureQueueDao(): CaptureQueueDao
     abstract fun offlineMediaDao(): OfflineMediaDao
     abstract fun lateMediaOutboxDao(): LateMediaOutboxDao
+
+    /** Rebuilds the derived local FTS projection without touching source records. */
+    internal fun rebuildLibrarySearchIndex() = runInTransaction {
+        val db = openHelper.writableDatabase
+        listOf(
+            "library_search_articles_ai", "library_search_articles_au", "library_search_articles_ad",
+            "library_search_annotations_ai", "library_search_annotations_au", "library_search_annotations_ad",
+        ).forEach { db.execSQL("DROP TRIGGER IF EXISTS $it") }
+        db.execSQL("DROP TABLE IF EXISTS library_search_fts")
+        db.execSQL("DROP TABLE IF EXISTS library_search_meta")
+        Companion.createLibrarySearchIndex(db)
+    }
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -660,6 +672,160 @@ abstract class ArticleDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) = createLibrarySearchIndex(db)
+        }
+
+        internal val LIBRARY_SEARCH_CALLBACK = object : RoomDatabase.Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                createLibrarySearchIndex(db)
+            }
+        }
+
+        /** Search data is a rebuildable local projection; source tables remain authoritative. */
+        internal fun createLibrarySearchIndex(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS library_search_meta (rowid INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, kind TEXT NOT NULL, articleId TEXT NOT NULL, annotationId TEXT, createdAt INTEGER NOT NULL)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_library_search_meta_articleId ON library_search_meta(articleId)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_library_search_meta_article ON library_search_meta(articleId) WHERE kind = 'article'")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_library_search_meta_annotation ON library_search_meta(articleId, annotationId) WHERE annotationId IS NOT NULL")
+            db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS library_search_fts USING fts4(title, body, tokenize=unicode61 'remove_diacritics=2')")
+
+            db.execSQL("""
+                INSERT INTO library_search_meta(kind, articleId, annotationId, createdAt)
+                SELECT 'article', id, NULL, createdAt FROM articles
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM library_search_meta m
+                    WHERE m.kind = 'article' AND m.articleId = articles.id
+                )
+            """.trimIndent())
+            db.execSQL("""
+                INSERT INTO library_search_fts(rowid, title, body)
+                SELECT m.rowid, a.title,
+                    TRIM(COALESCE(a.author, '') || ' ' || COALESCE(a.excerpt, '') || ' ' || a.primaryMarkdown)
+                FROM library_search_meta m
+                JOIN articles a ON a.id = m.articleId
+                WHERE m.kind = 'article'
+                  AND NOT EXISTS (SELECT 1 FROM library_search_fts f WHERE f.rowid = m.rowid)
+            """.trimIndent())
+            db.execSQL("""
+                INSERT INTO library_search_meta(kind, articleId, annotationId, createdAt)
+                SELECT CASE WHEN LENGTH(TRIM(note)) > 0 THEN 'note' ELSE 'highlight' END,
+                    articleId, id, createdAt
+                FROM reader_annotations a
+                WHERE deleted = 0
+                  AND (LENGTH(TRIM(quote)) > 0 OR LENGTH(TRIM(note)) > 0)
+                  AND NOT EXISTS (
+                    SELECT 1 FROM library_search_meta m
+                    WHERE m.articleId = a.articleId AND m.annotationId = a.id
+                )
+            """.trimIndent())
+            db.execSQL("""
+                INSERT INTO library_search_fts(rowid, title, body)
+                SELECT m.rowid, '', TRIM(COALESCE(r.quote, '') || ' ' || COALESCE(r.note, ''))
+                FROM library_search_meta m
+                JOIN reader_annotations r ON r.articleId = m.articleId AND r.id = m.annotationId
+                JOIN articles a ON a.id = r.articleId
+                WHERE m.annotationId IS NOT NULL
+                  AND r.deleted = 0
+                  AND NOT EXISTS (SELECT 1 FROM library_search_fts f WHERE f.rowid = m.rowid)
+            """.trimIndent())
+
+            db.execSQL("""
+                CREATE TRIGGER IF NOT EXISTS library_search_articles_ai
+                AFTER INSERT ON articles BEGIN
+                    INSERT INTO library_search_meta(kind, articleId, annotationId, createdAt)
+                    VALUES('article', NEW.id, NULL, NEW.createdAt);
+                    INSERT INTO library_search_fts(rowid, title, body)
+                    VALUES(last_insert_rowid(), NEW.title,
+                        TRIM(COALESCE(NEW.author, '') || ' ' || COALESCE(NEW.excerpt, '') || ' ' || NEW.primaryMarkdown));
+                END
+            """.trimIndent())
+            db.execSQL("""
+                CREATE TRIGGER IF NOT EXISTS library_search_articles_au
+                AFTER UPDATE OF title, author, excerpt, primaryMarkdown ON articles
+                WHEN OLD.title IS NOT NEW.title OR OLD.author IS NOT NEW.author
+                  OR OLD.excerpt IS NOT NEW.excerpt OR OLD.primaryMarkdown IS NOT NEW.primaryMarkdown
+                BEGIN
+                    INSERT INTO library_search_meta(kind, articleId, annotationId, createdAt)
+                    SELECT 'article', NEW.id, NULL, NEW.createdAt
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM library_search_meta
+                        WHERE kind = 'article' AND articleId = NEW.id
+                    );
+                    UPDATE library_search_fts
+                    SET title = NEW.title,
+                        body = TRIM(COALESCE(NEW.author, '') || ' ' || COALESCE(NEW.excerpt, '') || ' ' || NEW.primaryMarkdown)
+                    WHERE rowid = (
+                        SELECT rowid FROM library_search_meta
+                        WHERE kind = 'article' AND articleId = NEW.id LIMIT 1
+                    );
+                    INSERT INTO library_search_fts(rowid, title, body)
+                    SELECT m.rowid, NEW.title,
+                        TRIM(COALESCE(NEW.author, '') || ' ' || COALESCE(NEW.excerpt, '') || ' ' || NEW.primaryMarkdown)
+                    FROM library_search_meta m
+                    WHERE m.kind = 'article' AND m.articleId = NEW.id
+                      AND NOT EXISTS (SELECT 1 FROM library_search_fts f WHERE f.rowid = m.rowid);
+                END
+            """.trimIndent())
+            db.execSQL("""
+                CREATE TRIGGER IF NOT EXISTS library_search_articles_ad
+                AFTER DELETE ON articles BEGIN
+                    DELETE FROM library_search_fts
+                    WHERE rowid IN (SELECT rowid FROM library_search_meta WHERE articleId = OLD.id);
+                    DELETE FROM library_search_meta WHERE articleId = OLD.id;
+                END
+            """.trimIndent())
+            db.execSQL("""
+                CREATE TRIGGER IF NOT EXISTS library_search_annotations_ai
+                AFTER INSERT ON reader_annotations
+                WHEN NEW.deleted = 0 AND (LENGTH(TRIM(NEW.quote)) > 0 OR LENGTH(TRIM(NEW.note)) > 0)
+                BEGIN
+                    INSERT INTO library_search_meta(kind, articleId, annotationId, createdAt)
+                    VALUES(
+                        CASE WHEN LENGTH(TRIM(NEW.note)) > 0 THEN 'note' ELSE 'highlight' END,
+                        NEW.articleId, NEW.id, NEW.createdAt
+                    );
+                    INSERT INTO library_search_fts(rowid, title, body)
+                    SELECT m.rowid, '', TRIM(COALESCE(NEW.quote, '') || ' ' || COALESCE(NEW.note, ''))
+                    FROM library_search_meta m JOIN articles a ON a.id = NEW.articleId
+                    WHERE m.articleId = NEW.articleId AND m.annotationId = NEW.id;
+                END
+            """.trimIndent())
+            db.execSQL("""
+                CREATE TRIGGER IF NOT EXISTS library_search_annotations_au
+                AFTER UPDATE ON reader_annotations BEGIN
+                    DELETE FROM library_search_fts
+                    WHERE rowid IN (
+                        SELECT rowid FROM library_search_meta
+                        WHERE articleId = OLD.articleId AND annotationId = OLD.id
+                    );
+                    DELETE FROM library_search_meta
+                    WHERE articleId = OLD.articleId AND annotationId = OLD.id;
+                    INSERT INTO library_search_meta(kind, articleId, annotationId, createdAt)
+                    SELECT CASE WHEN LENGTH(TRIM(NEW.note)) > 0 THEN 'note' ELSE 'highlight' END,
+                        NEW.articleId, NEW.id, NEW.createdAt
+                    WHERE NEW.deleted = 0
+                      AND (LENGTH(TRIM(NEW.quote)) > 0 OR LENGTH(TRIM(NEW.note)) > 0);
+                    INSERT INTO library_search_fts(rowid, title, body)
+                    SELECT m.rowid, '', TRIM(COALESCE(NEW.quote, '') || ' ' || COALESCE(NEW.note, ''))
+                    FROM library_search_meta m JOIN articles a ON a.id = NEW.articleId
+                    WHERE m.articleId = NEW.articleId AND m.annotationId = NEW.id;
+                END
+            """.trimIndent())
+            db.execSQL("""
+                CREATE TRIGGER IF NOT EXISTS library_search_annotations_ad
+                AFTER DELETE ON reader_annotations BEGIN
+                    DELETE FROM library_search_fts
+                    WHERE rowid IN (
+                        SELECT rowid FROM library_search_meta
+                        WHERE articleId = OLD.articleId AND annotationId = OLD.id
+                    );
+                    DELETE FROM library_search_meta
+                    WHERE articleId = OLD.articleId AND annotationId = OLD.id;
+                END
+            """.trimIndent())
+        }
+
         @Volatile private var instance: ArticleDatabase? = null
 
         fun get(context: Context): ArticleDatabase = instance ?: synchronized(this) {
@@ -667,7 +833,15 @@ abstract class ArticleDatabase : RoomDatabase() {
                 context.applicationContext,
                 ArticleDatabase::class.java,
                 "nous-articles.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14).build().also { instance = it }
+            )
+                .addMigrations(
+                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5,
+                    MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
+                    MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
+                )
+                .addCallback(LIBRARY_SEARCH_CALLBACK)
+                .build()
+                .also { instance = it }
         }
     }
 }

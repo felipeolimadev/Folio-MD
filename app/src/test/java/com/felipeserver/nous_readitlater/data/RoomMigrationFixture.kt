@@ -4,8 +4,8 @@ import android.database.sqlite.SQLiteDatabase
 
 /**
  * Room migration tests start from the current schema, then lower user_version.
- * Strip columns and v14 catalog tables/index introduced after the requested
- * historical schema instead of asking production migrations to tolerate duplicates.
+ * Strip post-v11 columns, v14 catalog tables and the v15 derived FTS projection
+ * before lowering user_version; production migrations stay strict.
  */
 internal fun SQLiteDatabase.stripPostV11ArticleColumns() {
     dropColumnIfPresent("articles", "isFavorite")
@@ -16,6 +16,14 @@ internal fun SQLiteDatabase.stripPostV11ArticleColumns() {
     dropTableIfPresent("folio_tags")
     dropTableIfPresent("folio_collections")
     dropIndexIfPresent("index_sync_field_state_accountId_field_articleId")
+    dropTriggerIfPresent("library_search_articles_ai")
+    dropTriggerIfPresent("library_search_articles_au")
+    dropTriggerIfPresent("library_search_articles_ad")
+    dropTriggerIfPresent("library_search_annotations_ai")
+    dropTriggerIfPresent("library_search_annotations_au")
+    dropTriggerIfPresent("library_search_annotations_ad")
+    dropTableIfPresent("library_search_fts")
+    dropTableIfPresent("library_search_meta")
 }
 
 private fun SQLiteDatabase.dropTableIfPresent(table: String) {
@@ -36,4 +44,8 @@ private fun SQLiteDatabase.dropColumnIfPresent(table: String, column: String) {
 
 private fun SQLiteDatabase.dropIndexIfPresent(index: String) {
     execSQL("DROP INDEX IF EXISTS $index")
+}
+
+private fun SQLiteDatabase.dropTriggerIfPresent(trigger: String) {
+    execSQL("DROP TRIGGER IF EXISTS $trigger")
 }

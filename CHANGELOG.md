@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-090] [main] **Busca:** Adiciona índice local SQLite FTS4 para artigos, notas e destaques, com migração 14→15, atualização transacional, snippets, ranking por relevância e reconstrução do índice. Validação CI pendente; interface global/navegação serão fase seguinte.
+
 - [folio-capture-089] [main] **Leitor:** Alinha a paleta semântica Folio ao tema Sépia em claro/escuro, incluindo superfícies, texto e materiais de vidro; preset Editorial passa a corresponder ao padrão de 17sp. Validação pendente.
 
 - [folio-capture-088] [main] **Leitor:** Adiciona presets tipográficos Editorial/Compacto/Relaxado e tema de leitura Sistema/Sépia persistido separadamente do tema global, com paleta adaptativa claro/escuro e controles acessíveis/roláveis. Validação pendente.

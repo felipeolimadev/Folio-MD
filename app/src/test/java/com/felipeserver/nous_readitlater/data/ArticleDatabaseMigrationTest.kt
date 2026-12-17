@@ -75,6 +75,56 @@ class ArticleDatabaseMigrationTest {
         }
     }
 
+    @Test fun migration14To15BackfillsSearchDocumentsAndMaintainsTriggers() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = temporary.newFile("legacy-v14.db")
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(file.absolutePath)
+                .callback(object : SupportSQLiteOpenHelper.Callback(14) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE articles (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, author TEXT, excerpt TEXT, primaryMarkdown TEXT NOT NULL, createdAt INTEGER NOT NULL, archivedAt INTEGER)")
+                        db.execSQL("CREATE TABLE reader_annotations (articleId TEXT NOT NULL, id TEXT NOT NULL, quote TEXT NOT NULL, note TEXT NOT NULL, block INTEGER, createdAt INTEGER NOT NULL, deleted INTEGER NOT NULL, PRIMARY KEY(articleId, id))")
+                        db.execSQL("INSERT INTO articles (id, title, author, excerpt, primaryMarkdown, createdAt) VALUES ('article-1', 'Legacy title', 'Author', 'Legacy excerpt', 'A preserved orchid paragraph.', 10)")
+                        db.execSQL("INSERT INTO reader_annotations (articleId, id, quote, note, block, createdAt, deleted) VALUES ('article-1', 'note-1', 'Orchid quotation', 'Legacy note', 1, 11, 0)")
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build(),
+        )
+
+        try {
+            val db = helper.writableDatabase
+            ArticleDatabase.MIGRATION_14_15.migrate(db)
+
+            fun matches(term: String): Int = db.query(
+                "SELECT COUNT(*) FROM library_search_fts WHERE library_search_fts MATCH '$term'",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                cursor.getInt(0)
+            }
+            assertEquals(1, matches("preserved"))
+            assertEquals(1, matches("quotation"))
+
+            db.execSQL("UPDATE articles SET primaryMarkdown = 'A refreshed amber paragraph.' WHERE id = 'article-1'")
+            assertEquals(1, matches("orchid"))
+            assertEquals(1, matches("amber"))
+
+            db.execSQL("UPDATE reader_annotations SET deleted = 1, quote = '', note = '' WHERE articleId = 'article-1' AND id = 'note-1'")
+            assertEquals(0, matches("quotation"))
+            assertEquals(0, matches("orchid"))
+
+            db.execSQL("DELETE FROM articles WHERE id = 'article-1'")
+            db.query("SELECT COUNT(*) FROM library_search_meta").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+            }
+        } finally {
+            helper.close()
+        }
+    }
+
     @Test fun migration12To13AddsFavoriteDefaultWithoutLosingExistingArticle() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val file = temporary.newFile("legacy-v12.db")
