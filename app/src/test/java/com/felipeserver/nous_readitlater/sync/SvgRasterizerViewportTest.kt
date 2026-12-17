@@ -1,7 +1,6 @@
 package com.felipeserver.nous_readitlater.sync
 
 import android.graphics.Bitmap
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import org.junit.Assert.*
@@ -80,6 +79,16 @@ class SvgRasterizerViewportTest {
         }
     }
 
+    @Test fun rejectsPercentageDimensionsWithoutViewBox() {
+        val source = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+                <rect width="100" height="50" fill="#884422"/>
+            </svg>
+        """.trimIndent()
+
+        assertNull(SvgRasterizer.rasterize(source.toByteArray()))
+    }
+
     @Test fun rejectsZeroExplicitDimensionsEvenWhenViewBoxIsValid() {
         val widthZero = """
             <svg xmlns="http://www.w3.org/2000/svg"
@@ -90,6 +99,28 @@ class SvgRasterizerViewportTest {
         val heightZero = widthZero.replace(
             "width=\"0\" height=\"100\"",
             "width=\"200\" height=\"0\"",
+        )
+
+        val negativeDimensions = widthZero.replace(
+            "width=\"0\" height=\"100\"",
+            "width=\"-200\" height=\"-100\"",
+        )
+
+        assertNull(SvgRasterizer.rasterize(widthZero.toByteArray()))
+        assertNull(SvgRasterizer.rasterize(heightZero.toByteArray()))
+        assertNull(SvgRasterizer.rasterize(negativeDimensions.toByteArray()))
+    }
+
+    @Test fun rejectsZeroDimensionWhenTheOtherRootDimensionIsPercentage() {
+        val widthZero = """
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 width="0" height="100%" viewBox="0 0 200 100">
+                <rect width="200" height="100" fill="#123456"/>
+            </svg>
+        """.trimIndent()
+        val heightZero = widthZero.replace(
+            "width=\"0\" height=\"100%\"",
+            "width=\"100%\" height=\"0\"",
         )
 
         assertNull(SvgRasterizer.rasterize(widthZero.toByteArray()))

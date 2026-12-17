@@ -121,7 +121,16 @@ internal object SvgRasterizer {
         null
     }
 
+    private val dimensionNumber = Regex("""^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?""")
+
+    private fun hasNonPositiveDimension(value: String?): Boolean {
+        val raw = value?.trim() ?: return false
+        val number = dimensionNumber.find(raw)?.value?.toDoubleOrNull() ?: return true
+        return !number.isFinite() || number <= 0.0
+    }
+
     private fun documentAspectRatio(svg: SVG, root: RootDimensions): Float? {
+        if (hasNonPositiveDimension(root.width) || hasNonPositiveDimension(root.height)) return null
         val percentageDimension = listOf(root.width, root.height)
             .any { it?.trim()?.endsWith('%') == true }
         val ratio = if (percentageDimension) {
@@ -136,8 +145,6 @@ internal object SvgRasterizer {
         } else {
             svg.documentAspectRatio
         }
-        // Explicit zero, invalid or extreme dimensions must fail closed rather than fall back
-        // to a more convenient viewBox ratio.
         if (!ratio.isFinite() || ratio <= 0f) return null
         return ratio.takeIf { it in 0.02f..50f }
     }

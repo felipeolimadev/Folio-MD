@@ -3,7 +3,11 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
-- [folio-capture-075] [main] **Segurança:** Mantém o fail-closed de SVG quando width/height explícitos são zero, sem permitir que um viewBox válido mascare viewport inválido; corrige import do teste de viewport e adiciona regressões. Validação pendente.
+- [folio-capture-076] [main] **Segurança:** Estende o fail-closed do rasterizador SVG para dimensões root zero/negativas mesmo quando o eixo oposto é percentual; usa viewBox para dimensões percentuais, preserva a proporção nativa para dimensões numéricas e corrige o import do teste de viewport. Validação pendente.
+
+- [folio-capture-075] [main] **Segurança:** Rejeita viewport SVG com dimensão explicitamente zero mesmo quando há viewBox válido; adiciona cobertura de escala integral do bitmap. Validação pendente.
+
+
 
 - [folio-capture-073] [main] **Offline:** Rasteriza SVG estático remoto para PNG limitado, normaliza o viewport para ocupar o bitmap sem alterar a proporção, preserva a referência Markdown original e bloqueia SVG bruto/MIME falsificado em todas as entradas do media store V2. AndroidSVG 1.4 (Apache-2.0); gate raster-only do media store validado no CI 49996490761 (269/269 JVM). CI da escala final pendente.
 
