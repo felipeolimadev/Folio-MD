@@ -27,15 +27,19 @@ class FolioImageExportTest {
         val bytes = pngBytes()
         val source = File(context.cacheDir, "folio-export-source.png").apply { writeBytes(bytes) }
 
-        val shared = FolioImageExport(context).prepareShare(source.toURI().toString())
+        try {
+            val shared = FolioImageExport(context).prepareShare(source.toURI().toString())
 
-        assertNotNull(shared)
-        assertEquals("content", shared!!.uri.scheme)
-        assertEquals(context.packageName + ".fileprovider", shared.uri.authority)
-        assertEquals("image/png", shared.mimeType)
-        val sharedBytes = context.contentResolver.openInputStream(shared.uri)!!.use { it.readBytes() }
-        assertArrayEquals(bytes, sharedBytes)
-        source.delete()
+            assertNotNull(shared)
+            assertEquals("content", shared!!.uri.scheme)
+            assertEquals(context.packageName + ".fileprovider", shared.uri.authority)
+            assertEquals("image/png", shared.mimeType)
+            val sharedBytes = context.contentResolver.openInputStream(shared.uri)!!.use { it.readBytes() }
+            assertArrayEquals(bytes, sharedBytes)
+        } finally {
+            source.delete()
+        }
+        Unit
     }
 
     @Test fun savePublishesImageInPicturesFolioWithoutPendingRows() = runBlocking {
@@ -43,28 +47,32 @@ class FolioImageExportTest {
         val bytes = pngBytes()
         val source = File(context.cacheDir, "folio-save-source.png").apply { writeBytes(bytes) }
 
-        val saved = FolioImageExport(context).saveToGallery(source.toURI().toString())
+        try {
+            val saved = FolioImageExport(context).saveToGallery(source.toURI().toString())
 
-        assertNotNull(saved)
-        val cursor = context.contentResolver.query(
-            saved!!,
-            arrayOf(
-                android.provider.MediaStore.Images.Media.RELATIVE_PATH,
-                android.provider.MediaStore.Images.Media.IS_PENDING,
-            ),
-            null,
-            null,
-            null,
-        )
-        assertNotNull(cursor)
-        cursor!!.use {
-            assertTrue(it.moveToFirst())
-            assertEquals("Pictures/Folio", it.getString(0).trimEnd('/'))
-            assertEquals(0, it.getInt(1))
+            assertNotNull(saved)
+            val cursor = context.contentResolver.query(
+                saved!!,
+                arrayOf(
+                    android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                    android.provider.MediaStore.Images.Media.IS_PENDING,
+                ),
+                null,
+                null,
+                null,
+            )
+            assertNotNull(cursor)
+            cursor!!.use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Pictures/Folio", it.getString(0).trimEnd('/'))
+                assertEquals(0, it.getInt(1))
+            }
+            val savedBytes = context.contentResolver.openInputStream(saved)!!.use { it.readBytes() }
+            assertArrayEquals(bytes, savedBytes)
+        } finally {
+            source.delete()
         }
-        val savedBytes = context.contentResolver.openInputStream(saved)!!.use { it.readBytes() }
-        assertArrayEquals(bytes, savedBytes)
-        source.delete()
+        Unit
     }
 
     @Test fun exportRejectsRelativeAndPrivateWebReferences() = runBlocking {
