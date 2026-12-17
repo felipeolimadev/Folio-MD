@@ -48,7 +48,7 @@ Offline availability of images depends on whether they have been cached or resto
 4. Share an article from your browser to Folio, or add its URL inside the app.
 5. Open the saved article from your library and customize the reader to your preference.
 
-The repository and its CI prereleases are private; downloading requires authorized GitHub access. CI APKs are development builds, not stable public releases. Updates must use a compatible signing certificate. Do not uninstall an existing installation merely to bypass a signature mismatch, as doing so may remove local data.
+The Folio repository and Hub Issues are public by project decision; the NOUS Project #1 planning board is private to maintainers. Do not put secrets, tokens, personal data or user content in public Issues. CI APKs are development builds, not stable releases; GitHub Releases are the distribution source. Updates must use a compatible signing certificate. Do not uninstall an existing installation merely to bypass a signature mismatch, as doing so may remove local data.
 
 ## Architecture
 
@@ -156,11 +156,11 @@ The project intentionally rejects stale dependency pins, missing authorization a
 
 All Folio development is on main. Pushes and internal PRs run [Fast feedback](.github/workflows/fast-feedback.yml). The [Android APK workflow](.github/workflows/android-apk.yml) is manually dispatched and chains JVM validation, full tests when necessary, lint, signed APK and publication to the official [main release](https://github.com/felipeolimadev/Folio-by-NOUS/releases/tag/main), including Folio.apk and update.json. Use gh workflow run android-apk.yml --ref main -f profile=validated -f scope=full. Private package and signing credentials are provided by the approved Bitwarden CI configuration; never commit secrets. The Design System pin changes only in an explicitly authorized task. Historical Artefact releases remain available.
 
-See [product roadmap](TODO.md) and [visual roadmap](https://chatgpt.com/space/page_9191a950ffc08191bb9367b1445b3f25).
+See the [Folio product backlog](https://github.com/users/felipeolimadev/projects/1/views/7) (maintainers), the [implementation and validation evidence](TODO.md), and the [visual roadmap](https://chatgpt.com/space/page_9191a950ffc08191bb9367b1445b3f25).
 
 ## Project direction
 
-Folio is under active development. Potential areas for improvement include more resilient article capture, fuller offline image preservation, persistent favorites, tags and collections, annotations and highlights, and desktop capture integrations. These are development directions, not promises of current availability.
+Folio is under active development. The authoritative product priorities and accepted proposals are tracked in the private NOUS Project #1 Folio view; this README describes current capabilities and does not create a separate roadmap.
 
 ## Documentation
 
@@ -168,7 +168,8 @@ Folio is under active development. Potential areas for improvement include more 
 - [Drive synchronization](docs/DRIVE-SYNC.md)
 - [Glass UI migration notes](docs/HAZE-MIGRATION.md)
 - [Original product planning and architecture](Reference/)
-- [Current task list](TODO.md)
+- [Implementation and validation evidence](TODO.md)
+- [Folio product backlog — NOUS Project #1, view 7](https://github.com/users/felipeolimadev/projects/1/views/7) (maintainers)
 
 Historical planning documents in `Reference/` describe earlier proposals and may differ from the implementation. The source code, current build configuration and published artifacts take precedence.
 
