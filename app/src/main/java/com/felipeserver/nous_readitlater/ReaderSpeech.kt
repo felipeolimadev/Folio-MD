@@ -6,6 +6,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -77,7 +78,10 @@ internal class ReaderSpeechState(private val context: Context, internal val arti
     private var offset = 0
     private var baseOffset = 0
     private var chunks: List<SpeechChunk> = emptyList()
+    private var timeline = ReaderSpeechTimeline.estimate(emptyList())
     private var sleepTask: Runnable? = null
+    private var progressSessionUpdate: Runnable? = null
+    private var lastProgressSessionUpdateAt = 0L
     private var preparedPosition = false
     var ready by mutableStateOf(false)
         private set
@@ -101,6 +105,10 @@ internal class ReaderSpeechState(private val context: Context, internal val arti
         private set
     var position by mutableIntStateOf(0)
         private set
+    internal val characterOffset: Int get() = offset
+    internal val estimatedDurationMs: Long get() = timeline.durationMs
+    internal val estimatedPositionMs: Long get() = timeline.positionMs(position, offset)
+    internal val hasSeekableTimeline: Boolean get() = timeline.isSeekable
     var total by mutableIntStateOf(0)
         private set
     var currentItem by mutableIntStateOf(0)
@@ -138,7 +146,12 @@ internal class ReaderSpeechState(private val context: Context, internal val arti
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
-                handler.post { if (!disposed && utteranceId == activeId && playing) offset = baseOffset + start }
+                handler.post {
+                    if (!disposed && utteranceId == activeId && playing) {
+                        offset = (baseOffset + start).coerceIn(0, chunks.getOrNull(position)?.text?.length ?: 0)
+                        scheduleProgressSessionUpdate()
+                    }
+                }
             }
             override fun onDone(utteranceId: String?) {
                 handler.post {
@@ -195,6 +208,7 @@ internal class ReaderSpeechState(private val context: Context, internal val arti
         if (disposed) return
         chunks = parts
         total = parts.size
+        timeline = ReaderSpeechTimeline.estimate(parts, speed)
         detectedLanguage = detected
         preparedNavigation = navigation
         hasPreparedNavigation = true
@@ -208,9 +222,9 @@ internal class ReaderSpeechState(private val context: Context, internal val arti
         updatePosition(chunks.indexOfFirst { it.item >= item }.takeIf { it >= 0 } ?: 0)
     }
 
-    private fun updatePosition(index: Int) {
+    private fun updatePosition(index: Int, characterOffset: Int = 0) {
         position = index.coerceIn(0, (chunks.lastIndex).coerceAtLeast(0))
-        offset = 0
+        offset = characterOffset.coerceIn(0, chunks.getOrNull(position)?.text?.length ?: 0)
         currentItem = chunks.getOrNull(position)?.item ?: 0
         excerpt = chunks.getOrNull(position)?.text.orEmpty()
         notifySession()
@@ -228,9 +242,11 @@ internal class ReaderSpeechState(private val context: Context, internal val arti
     }
 
     fun changeSpeed(value: Float) {
-        speed = value.coerceIn(.5f, 2f)
+        speed = value.takeIf { it.isFinite() }?.coerceIn(.5f, 2f) ?: 1f
         prefs.edit().putFloat("speed", speed).apply()
         engine?.setSpeechRate(speed)
+        timeline = ReaderSpeechTimeline.estimate(chunks, speed)
+        notifySession()
     }
     fun changePitch(value: Float) {
         pitch = value.coerceIn(.7f, 1.3f)
@@ -260,6 +276,9 @@ internal class ReaderSpeechState(private val context: Context, internal val arti
 
     fun play() {
         if (!ready || total == 0 || detecting || disposed) return
+        if (offset >= (chunks.getOrNull(position)?.text?.length ?: 0)) {
+            updatePosition(if (position >= chunks.lastIndex) 0 else position + 1)
+        }
         error = null
         if (!configure()) return
         if (!requestAudioFocus()) {
@@ -293,6 +312,7 @@ internal class ReaderSpeechState(private val context: Context, internal val arti
     private fun pauseForFocusLoss() = pauseInternal(abandonFocus = false, updateSession = true)
 
     private fun pauseInternal(abandonFocus: Boolean, updateSession: Boolean) {
+        clearProgressSessionUpdate()
         activeId = null
         playing = false
         engine?.stop()
@@ -330,8 +350,31 @@ internal class ReaderSpeechState(private val context: Context, internal val arti
         get() = context.applicationContext as? ReaderApplication
 
     private fun notifySession() {
+        clearProgressSessionUpdate()
+        lastProgressSessionUpdateAt = SystemClock.uptimeMillis()
         application?.updateReaderSpeech(this)
     }
+
+    private fun scheduleProgressSessionUpdate() {
+        val now = SystemClock.uptimeMillis()
+        val wait = 750L - (now - lastProgressSessionUpdateAt)
+        if (wait <= 0L) {
+            notifySession()
+        } else if (progressSessionUpdate == null) {
+            val task = Runnable {
+                progressSessionUpdate = null
+                if (!disposed && playing) notifySession()
+            }
+            progressSessionUpdate = task
+            handler.postDelayed(task, wait)
+        }
+    }
+
+    private fun clearProgressSessionUpdate() {
+        progressSessionUpdate?.let(handler::removeCallbacks)
+        progressSessionUpdate = null
+    }
+
     fun toggle() { if (playing) pause() else play() }
     fun seek(index: Int) {
         if (total == 0 || index.coerceIn(0, total - 1) == position) return
@@ -339,6 +382,19 @@ internal class ReaderSpeechState(private val context: Context, internal val arti
         pause(); preparedPosition = true; updatePosition(index)
         if (resume) play()
     }
+
+    fun seekToTime(positionMs: Long) {
+        val target = timeline.locate(positionMs) ?: return
+        if (target.chunkIndex == position && target.characterOffset == offset) return
+        val atEnd = target.chunkIndex == chunks.lastIndex &&
+            target.characterOffset >= (chunks.lastOrNull()?.text?.length ?: 0)
+        val resume = playing && !atEnd
+        pause()
+        preparedPosition = true
+        updatePosition(target.chunkIndex, target.characterOffset)
+        if (resume) play()
+    }
+
     fun skip(delta: Int) = seek(position + delta)
     fun sleep(minutes: Int) {
         clearTimer()

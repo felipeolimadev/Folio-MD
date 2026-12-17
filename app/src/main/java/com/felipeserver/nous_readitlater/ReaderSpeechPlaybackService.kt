@@ -23,12 +23,16 @@ internal fun readerSpeechPlaybackState(
     active: Boolean,
     playing: Boolean,
     speed: Float = 1f,
+    positionMs: Long = PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+    seekable: Boolean = false,
 ): PlaybackState {
-    val actions = PlaybackState.ACTION_PLAY or
+    val transportActions = PlaybackState.ACTION_PLAY or
         PlaybackState.ACTION_PAUSE or
         PlaybackState.ACTION_STOP or
         PlaybackState.ACTION_SKIP_TO_PREVIOUS or
         PlaybackState.ACTION_SKIP_TO_NEXT
+    val actions = transportActions or
+        (if (active && seekable) PlaybackState.ACTION_SEEK_TO else 0L)
     val state = when {
         !active -> PlaybackState.STATE_STOPPED
         playing -> PlaybackState.STATE_PLAYING
@@ -38,11 +42,22 @@ internal fun readerSpeechPlaybackState(
         .setActions(actions)
         .setState(
             state,
-            PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+            if (active && seekable) positionMs.coerceAtLeast(0L) else PlaybackState.PLAYBACK_POSITION_UNKNOWN,
             if (playing) speed.coerceIn(.5f, 2f) else 0f,
         )
         .build()
 }
+
+internal fun readerSpeechMetadata(state: ReaderSpeechState): MediaMetadata =
+    MediaMetadata.Builder()
+        .putString(MediaMetadata.METADATA_KEY_TITLE, READER_SPEECH_NOTIFICATION_TITLE)
+        .putString(MediaMetadata.METADATA_KEY_ARTIST, "Folio")
+        .putString(MediaMetadata.METADATA_KEY_ALBUM, "Leitura em voz alta")
+        .putLong(MediaMetadata.METADATA_KEY_TRACK_NUMBER, (state.position + 1).toLong())
+        .putLong(MediaMetadata.METADATA_KEY_NUM_TRACKS, state.total.toLong())
+        .putLong(MediaMetadata.METADATA_KEY_DURATION, state.estimatedDurationMs)
+        .putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION, "Duração estimada")
+        .build()
 
 internal class ReaderSpeechPlaybackService : Service() {
     private val app: ReaderApplication get() = application as ReaderApplication
@@ -73,6 +88,10 @@ internal class ReaderSpeechPlaybackService : Service() {
 
                 override fun onSkipToPrevious() {
                     app.activeReaderSpeech?.skip(-1)
+                }
+
+                override fun onSeekTo(pos: Long) {
+                    app.activeReaderSpeech?.seekToTime(pos) ?: stopPlayback()
                 }
             })
             setSessionActivity(
@@ -127,17 +146,15 @@ internal class ReaderSpeechPlaybackService : Service() {
 
     private fun updateMediaSession(state: ReaderSpeechState) {
         val session = mediaSession ?: return
-        session.setMetadata(
-            MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, READER_SPEECH_NOTIFICATION_TITLE)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Folio")
-                .putString(MediaMetadata.METADATA_KEY_ALBUM, "Leitura em voz alta")
-                .putLong(MediaMetadata.METADATA_KEY_TRACK_NUMBER, (state.position + 1).toLong())
-                .putLong(MediaMetadata.METADATA_KEY_NUM_TRACKS, state.total.toLong())
-                .build(),
-        )
+        session.setMetadata(readerSpeechMetadata(state))
         session.setPlaybackState(
-            readerSpeechPlaybackState(active = true, playing = state.playing, speed = state.speed),
+            readerSpeechPlaybackState(
+                active = true,
+                playing = state.playing,
+                speed = state.speed,
+                positionMs = state.estimatedPositionMs,
+                seekable = state.hasSeekableTimeline,
+            ),
         )
         session.isActive = true
     }

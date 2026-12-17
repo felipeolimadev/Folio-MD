@@ -1,7 +1,9 @@
 package com.felipeserver.nous_readitlater
 
 import android.app.Notification
+import android.media.MediaMetadata
 import android.media.session.PlaybackState
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,6 +36,67 @@ class ReaderSpeechMediaSessionTest {
         assertEquals(PlaybackState.PLAYBACK_POSITION_UNKNOWN, playing.position)
         assertEquals(1.5f, playing.playbackSpeed, 0.001f)
         assertEquals(0f, paused.playbackSpeed, 0.001f)
+    }
+
+    @Test
+    fun playbackStateExposesEstimatedSeekOnlyWhenTimelineIsAvailable() {
+        val seekable = readerSpeechPlaybackState(
+            active = true, playing = false, positionMs = 1_250L, seekable = true,
+        )
+        val unavailable = readerSpeechPlaybackState(
+            active = true, playing = false, seekable = false,
+        )
+
+        assertTrue((seekable.actions and PlaybackState.ACTION_SEEK_TO) != 0L)
+        assertEquals(1_250L, seekable.position)
+        assertFalse((unavailable.actions and PlaybackState.ACTION_SEEK_TO) != 0L)
+        assertEquals(PlaybackState.PLAYBACK_POSITION_UNKNOWN, unavailable.position)
+    }
+
+    @Test
+    fun seekToEstimatedPositionUpdatesChunkAndOffsetWithoutStartingPlayback() = runBlocking {
+        val app = RuntimeEnvironment.getApplication() as ReaderApplication
+        val state = ReaderSpeechState(app, "article-1")
+        val navigation = ReaderNavigationContent(
+            emptyList(),
+            listOf(
+                ReaderTextBlock(2, "First paragraph has several words."),
+                ReaderTextBlock(5, "Second paragraph continues the narration."),
+            ),
+        )
+        try {
+            state.prepare(navigation)
+            val timeline = ReaderSpeechTimeline.estimate(speechChunks(navigation.blocks))
+            val target = timeline.locate(timeline.durationMs * 3 / 4)!!
+            state.seekToTime(target.positionMs)
+
+            assertEquals(target.chunkIndex, state.position)
+            assertEquals(target.characterOffset, state.characterOffset)
+            assertEquals(
+                timeline.positionMs(target.chunkIndex, target.characterOffset),
+                state.estimatedPositionMs,
+            )
+            assertFalse(state.playing)
+        } finally {
+            state.close()
+        }
+    }
+
+    @Test
+    fun mediaMetadataPublishesEstimatedDurationWithoutClaimingExactTiming() = runBlocking {
+        val app = RuntimeEnvironment.getApplication() as ReaderApplication
+        val state = ReaderSpeechState(app, "article-1")
+        try {
+            state.prepare(ReaderNavigationContent(
+                emptyList(), listOf(ReaderTextBlock(1, "A short sentence for the estimated timeline.")),
+            ))
+            val metadata = readerSpeechMetadata(state)
+
+            assertEquals(state.estimatedDurationMs, metadata.getLong(MediaMetadata.METADATA_KEY_DURATION))
+            assertEquals("Duração estimada", metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION))
+        } finally {
+            state.close()
+        }
     }
 
     @Test
