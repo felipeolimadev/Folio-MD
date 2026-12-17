@@ -187,8 +187,10 @@ class DriveSyncLateMediaIntegrationTest {
                 null, null, "link", null, markdown, null, 1L))
             val image = png()
             val lazyImage = png()
-            assertTrue(mediaA.saveRestored(id, ref, "image/png", image))
-            assertTrue(mediaA.saveRestored(id, lazyRef, "image/png", lazyImage))
+            mediaA.saveRestored(id, ref, "image/png", image)
+            mediaA.saveRestored(id, lazyRef, "image/png", lazyImage)
+            assertNotNull(mediaA.resolveFile(id, ref))
+            assertNotNull(mediaA.resolveFile(id, lazyRef))
             repoA.beginSync(account)
             repoB.beginSync(account)
 
