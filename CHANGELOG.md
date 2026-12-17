@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-038] [main] **Testes:** Acrescenta regressões integradas de sincronização entre dois dispositivos, convergência de campos independentes, tombstone contra edição offline de revisão superior e isolamento de outboxes por conta. Validação pendente.
+
 - [folio-capture-037] [main] **Correções:** Corrige a referência de LaunchedEffect no fluxo de primeiro acesso Google, bloqueada pela compilação Kotlin. Validação pendente.
 
 - [folio-capture-036] [main] **Correções:** Vincula o consentimento Google à tentativa e geração de sessão que o iniciou; tarefas antigas do WorkManager e commits de sincronização são rejeitados após troca ou reconexão de conta. Validação pendente.

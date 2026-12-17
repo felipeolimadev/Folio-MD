@@ -62,3 +62,12 @@ DriveSyncSession incrementa geração em activate/disconnect; solicitações Wor
 Limites: cancelamento de rede em andamento depende do próximo ponto de cooperação; efeitos externos já aceitos pelo Drive não podem ser desfeitos, mas IDs/journal são idempotentes e o recibo local não é confirmado por geração obsoleta. SharedPreferences e Room continuam sem transação de disco comum; a recuperação fail-closed cobre split-brain, não torna a gravação cross-store atômica. Geração local não substitui validação OAuth/consentimento real nem resolve conflito entre dispositivos. CI pendente; sem credenciais reais, schema, pin ou APK.
 
 Hotfix fase 3: CI 49958581944 identificou somente import ausente de Compose LaunchedEffect em GoogleFirstLaunchOnboarding.kt:218; a compilação parou antes dos testes. Import explícito adicionado; candidato precisa de nova suíte full. Nenhuma falha de teste foi observada porque a fase de testes não iniciou.
+
+
+### P0.6 — fase 3 validada
+Hotfix 7eb9e45 corrigiu o import LaunchedEffect apontado pelo CI inicial 49958581944. CI full 49958994949 SUCCESS: 204 testes, 0 falhas, 0 erros, 0 ignorados; compileDebugKotlin e Roborazzi verify executados pelo workflow.
+
+Auditoria de configuração: Gradle aceita propriedade/variável NOUS_GOOGLE_WEB_CLIENT_ID; android-apk.yml obtém o valor pelo UUID configurado na variável NOUS_GOOGLE_WEB_CLIENT_ID_UUID e Bitwarden Secrets Manager. Os nomes de variável e segredo de acesso estão configurados, mas o valor do segredo não foi inspecionado nem o fluxo real foi executado. O client ID é validado por formato em DriveAuthorization; pacote/SHA-1, consentimento Google Cloud e autorização física ainda precisam de comprovação.
+
+### P0.6 — fase 4 em validação
+Nova regressão usa duas instâncias Room independentes e um Drive appData compartilhado. Casos: merge de campos diferentes feitos offline em ambas as bibliotecas; tombstone de baixa revisão prevalece sobre edição offline com clock 901, sem ressurreição; troca de conta preserva outboxes separados. Testes preparados, CI pendente.
