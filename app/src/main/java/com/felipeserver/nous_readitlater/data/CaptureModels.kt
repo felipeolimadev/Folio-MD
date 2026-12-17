@@ -87,6 +87,7 @@ data class SavedArticle(
     val isRead: Boolean = false,
     val readProgress: Float = 0f,
     val lastOpenedAt: Long? = null,
+    val isFavorite: Boolean = false,
 )
 
 internal fun selectContinueReadingArticle(articles: List<SavedArticle>): SavedArticle? = articles

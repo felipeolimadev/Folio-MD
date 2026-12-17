@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.felipeserver.nous_readitlater.data.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -88,6 +89,10 @@ class DriveSyncConflictIntegrationTest {
             b.repository.setRead(id, true)
             assertEquals(2L, a.db.syncDao().clock(account))
             assertEquals(2L, b.db.syncDao().clock(account))
+            b.repository.setFavorite(id, true)
+            b.repository.setFavorite(id, true) // idempotent: no second outbox operation
+            assertEquals(3L, b.db.syncDao().clock(account))
+            assertEquals("true", b.repository.readPendingSync(account).single { "isFavorite" in it.fields }.fields["isFavorite"])
 
             a.engine.sync()
             b.engine.sync()
@@ -97,12 +102,88 @@ class DriveSyncConflictIntegrationTest {
                 val merged = requireNotNull(device.db.articleDao().getArticle(id))
                 assertNotNull(merged.archivedAt)
                 assertTrue(merged.isRead)
+                assertTrue(merged.isFavorite)
+                assertEquals(0L, merged.contentRevision)
                 assertTrue(device.repository.readPendingSync(account).isEmpty())
             }
             assertEquals(
                 a.db.articleDao().getArticle(id)?.archivedAt,
                 b.db.articleDao().getArticle(id)?.archivedAt,
             )
+        } finally {
+            a.db.close()
+            b.db.close()
+        }
+    }
+
+    @Test fun favoritePersistsAcrossDatabaseReopenAndIsIncludedInInitialSyncSnapshot() = runBlocking {
+        val id = UUID.randomUUID().toString()
+        val databaseFile = temporary.newFile("favorite-restart.db")
+        val preferences = context.getSharedPreferences("favorite-restart-$id", Context.MODE_PRIVATE)
+        val firstDb = Room.databaseBuilder(context, ArticleDatabase::class.java, databaseFile.absolutePath).build()
+        try {
+            firstDb.articleDao().upsertArticle(article(id))
+            val firstRepository = ArticleRepository(
+                context, firstDb.articleDao(), emptyList(), database = firstDb,
+                syncPreferences = preferences,
+            )
+            firstRepository.setFavorite(id, true) // local-only changes are included by the first sync snapshot
+            firstRepository.beginSync(account)
+            val initial = firstRepository.readPendingSync(account)
+            assertEquals(1, initial.size)
+            assertEquals("true", initial.single().fields["isFavorite"])
+            firstRepository.acknowledgeSync(account, initial.map { it.operationId })
+
+            firstRepository.setFavorite(id, true)
+            assertTrue(firstRepository.readPendingSync(account).isEmpty())
+            firstRepository.setFavorite(id, false)
+            firstRepository.setFavorite(id, true)
+            val favoriteChanges = firstRepository.readPendingSync(account)
+            assertEquals(2, favoriteChanges.size)
+            assertEquals(listOf("false", "true"), favoriteChanges.map { it.fields["isFavorite"] })
+            assertEquals(0L, firstDb.articleDao().getArticle(id)?.contentRevision)
+        } finally {
+            firstDb.close()
+        }
+
+        val reopened = Room.databaseBuilder(context, ArticleDatabase::class.java, databaseFile.absolutePath).build()
+        try {
+            assertTrue(reopened.articleDao().getArticle(id)?.isFavorite == true)
+            assertEquals(0L, reopened.articleDao().getArticle(id)?.contentRevision)
+            val reopenedRepository = ArticleRepository(
+                context, reopened.articleDao(), emptyList(), database = reopened,
+                syncPreferences = preferences,
+            )
+            assertTrue(reopenedRepository.observeArticles().first().single().isFavorite)
+        } finally {
+            reopened.close()
+        }
+    }
+
+    @Test fun favoriteCanBeUnsetAndConvergesAcrossIndependentLibraries() = runBlocking {
+        val drive = MemoryDrive()
+        val a = device("favorite-unset-a", drive)
+        val b = device("favorite-unset-b", drive)
+        val id = UUID.randomUUID().toString()
+        try {
+            a.db.articleDao().upsertArticle(article(id))
+            a.repository.beginSync(account)
+            b.repository.beginSync(account)
+            a.engine.sync()
+            b.engine.sync()
+            a.repository.setFavorite(id, true)
+            a.engine.sync()
+            b.engine.sync()
+            assertTrue(a.db.articleDao().getArticle(id)?.isFavorite == true)
+            assertTrue(b.db.articleDao().getArticle(id)?.isFavorite == true)
+
+            b.repository.setFavorite(id, false)
+            b.engine.sync()
+            a.engine.sync()
+            assertFalse(a.db.articleDao().getArticle(id)?.isFavorite == true)
+            assertFalse(b.db.articleDao().getArticle(id)?.isFavorite == true)
+            assertEquals(0L, a.db.articleDao().getArticle(id)?.contentRevision)
+            assertEquals(0L, b.db.articleDao().getArticle(id)?.contentRevision)
         } finally {
             a.db.close()
             b.db.close()

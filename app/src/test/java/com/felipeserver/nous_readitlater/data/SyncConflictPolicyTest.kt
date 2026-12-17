@@ -19,6 +19,15 @@ class SyncConflictPolicyTest {
     }
 
     @Test
+    fun favoriteUsesItsOwnLastWriterWinsStampAndCanBeUnset() {
+        val current = mapOf("isFavorite" to SyncFieldStamp(8, "op-z", "true"))
+
+        assertTrue(syncFieldWins("isFavorite", SyncFieldStamp(9, "op-a", "false"), current))
+        assertFalse(syncFieldWins("isFavorite", SyncFieldStamp(7, "op-z", "false"), current))
+        assertFalse(syncFieldWins("isFavorite", SyncFieldStamp(8, "op-a", "false"), current))
+    }
+
+    @Test
     fun tombstoneWinsAgainstOfflineHighRevisionAndBlocksEveryLaterField() {
         val current = mapOf(
             "title" to SyncFieldStamp(500, "offline", "old"),

@@ -538,7 +538,6 @@ private fun ReaderApp(
     var previewRefresh by remember { mutableStateOf(0) }
     var selectedProcessorId by rememberSaveable { mutableStateOf(ProcessorId.KLEAD.storedValue) }
     var selectedMarkdownRenderer by remember(selectedArticleId) { mutableStateOf(MarkdownRenderer.MIKEPENZ.storedValue) }
-    var favorite by rememberSaveable { mutableStateOf(false) }
     var readerOpeningFraction by rememberSaveable { mutableStateOf(0f) }
     var readerControlsVisible by remember(screen, selectedArticleId) { mutableStateOf(true) }
     var showArticleMenu by remember { mutableStateOf(false) }
@@ -567,6 +566,18 @@ private fun ReaderApp(
                 throw exception
             } catch (exception: Exception) {
                 showMessage = exception.message ?: "Não foi possível atualizar o status de leitura."
+            }
+        }
+    }
+
+    val setArticleFavorite: (Article, Boolean) -> Unit = { target, isFavorite ->
+        scope.launch {
+            try {
+                repository.setFavorite(target.id, isFavorite)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                showMessage = exception.message ?: "Não foi possível atualizar os favoritos."
             }
         }
     }
@@ -1157,7 +1168,7 @@ private fun ReaderApp(
                     showTypographySheet = showReaderTypography && captureFeedback == null,
                     processingProcessor = processingProcessor,
                     processingError = processingError,
-                    favorite = favorite,
+                    favorite = currentArticle.saved?.isFavorite == true,
                     isRead = currentArticle.complete,
                     progress = maxOf(readerOpeningFraction, currentArticle.saved?.readProgress ?: 0f) * 100f,
                     onReaderControlsVisibilityChange = { readerControlsVisible = it },
@@ -1167,7 +1178,7 @@ private fun ReaderApp(
                     lineSpacing = readerLineSpacing,
                     onTypographyChange = onReaderTypographyChange,
                     onTypographySheetChange = { showReaderTypography = it },
-                    onFavorite = { favorite = !favorite },
+                    onFavorite = { setArticleFavorite(currentArticle, currentArticle.saved?.isFavorite != true) },
                     onBack = { screen = previousScreen },
                     onToggleRead = { setArticleRead(currentArticle, !currentArticle.complete) },
                     onMenu = { showArticleMenu = true },
@@ -1237,10 +1248,10 @@ private fun ReaderApp(
                                 selectedMarkdownRenderer = selectedMarkdownRenderer,
                                 processingProcessor = processingProcessor,
                                 processingError = processingError,
-                                favorite = favorite,
+                                favorite = article.saved?.isFavorite == true,
                                 isLinkArticle = article.saved?.sourceKind == SourceKind.LINK,
                                 savedUrl = article.saved?.url,
-                                onFavorite = { favorite = !favorite },
+                                onFavorite = { setArticleFavorite(article, article.saved?.isFavorite != true) },
                                 onSelectProcessor = onProcessorSelected,
                                 onSelectMarkdownRenderer = { selectedMarkdownRenderer = it.storedValue },
                                 onReprocess = { reprocess(ProcessorId.KLEAD.storedValue) },
@@ -1389,10 +1400,10 @@ private fun ReaderApp(
                                 selectedMarkdownRenderer = selectedMarkdownRenderer,
                                 processingProcessor = processingProcessor,
                                 processingError = processingError,
-                                favorite = favorite,
+                                favorite = article.saved?.isFavorite == true,
                                 isLinkArticle = article.saved?.sourceKind == SourceKind.LINK,
                                 savedUrl = article.saved?.url,
-                                onFavorite = { favorite = !favorite },
+                                onFavorite = { setArticleFavorite(article, article.saved?.isFavorite != true) },
                                 onSelectProcessor = onProcessorSelected,
                                 onSelectMarkdownRenderer = { selectedMarkdownRenderer = it.storedValue },
                                 onReprocess = { reprocess(ProcessorId.KLEAD.storedValue) },

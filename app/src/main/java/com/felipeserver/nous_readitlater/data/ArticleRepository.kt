@@ -693,6 +693,15 @@ class ArticleRepository(
         }
     }
 
+    suspend fun setFavorite(articleId: String, isFavorite: Boolean) {
+        database.withTransaction {
+            val before = dao.getArticle(articleId) ?: return@withTransaction
+            if (before.isFavorite == isFavorite) return@withTransaction
+            dao.setFavorite(articleId, isFavorite)
+            currentSyncAccount()?.let { enqueueSync(it, articleId, mapOf("isFavorite" to isFavorite.toString())) }
+        }
+    }
+
     suspend fun setReadingProgress(articleId: String, fraction: Float, openedAt: Long? = null) {
         database.withTransaction {
             val before = dao.getArticle(articleId) ?: return@withTransaction
@@ -802,6 +811,7 @@ class ArticleRepository(
         "primaryProcessor" to article.primaryProcessor, "createdAt" to article.createdAt.toString(),
         "archivedAt" to article.archivedAt?.toString(), "isRead" to article.isRead.toString(),
         "readProgress" to article.readProgress.toString(), "lastOpenedAt" to article.lastOpenedAt?.toString(),
+        "isFavorite" to article.isFavorite.toString(),
     )
 
     private suspend fun applyArticleFields(existing: ArticleEntity?, articleId: String, fields: Map<String, String?>) {
@@ -822,6 +832,7 @@ class ArticleRepository(
             primaryProcessor = text("primaryProcessor", old.primaryProcessor),
             createdAt = number("createdAt", old.createdAt) ?: old.createdAt,
             archivedAt = number("archivedAt", old.archivedAt), isRead = flag("isRead", old.isRead),
+            isFavorite = flag("isFavorite", old.isFavorite),
             readProgress = com.felipeserver.nous_readitlater.maximumReadProgress(old.readProgress, fields["readProgress"]?.toFloatOrNull() ?: old.readProgress),
             lastOpenedAt = number("lastOpenedAt", old.lastOpenedAt),
         ))
@@ -1006,6 +1017,7 @@ private fun ArticleEntity.toSavedArticle() = SavedArticle(
     isRead = isRead,
     readProgress = readProgress,
     lastOpenedAt = lastOpenedAt,
+    isFavorite = isFavorite,
 )
 
 private fun SyncFieldStateEntity.toSyncFieldStamp(): SyncFieldStamp = SyncFieldStamp(

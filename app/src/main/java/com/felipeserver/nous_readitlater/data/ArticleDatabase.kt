@@ -41,6 +41,7 @@ data class ArticleEntity(
     val readProgress: Float = 0f,
     val lastOpenedAt: Long? = null,
     @ColumnInfo(defaultValue = "0") val contentRevision: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false,
 )
 
 @Entity(
@@ -162,14 +163,15 @@ interface ArticleDao {
             sourceKind = :sourceKind, snapshotFile = :snapshotFile,
             primaryMarkdown = :primaryMarkdown, primaryProcessor = :primaryProcessor,
             createdAt = :createdAt, error = :error, archivedAt = :archivedAt,
-            isRead = :isRead, readProgress = :readProgress, lastOpenedAt = :lastOpenedAt
+            isRead = :isRead, readProgress = :readProgress, lastOpenedAt = :lastOpenedAt,
+            isFavorite = :isFavorite
         WHERE id = :id
     """)
     suspend fun updateArticle(
         id: String, url: String?, title: String, author: String?, excerpt: String?,
         sourceKind: String, snapshotFile: String?, primaryMarkdown: String, primaryProcessor: String?,
         createdAt: Long, error: String?, archivedAt: Long?, isRead: Boolean,
-        readProgress: Float, lastOpenedAt: Long?,
+        readProgress: Float, lastOpenedAt: Long?, isFavorite: Boolean,
     ): Int
 
     @Transaction
@@ -178,7 +180,7 @@ interface ArticleDao {
             article.id, article.url, article.title, article.author, article.excerpt,
             article.sourceKind, article.snapshotFile, article.primaryMarkdown, article.primaryProcessor,
             article.createdAt, article.error, article.archivedAt, article.isRead,
-            article.readProgress, article.lastOpenedAt,
+            article.readProgress, article.lastOpenedAt, article.isFavorite,
         )
         if (updated == 0) {
             check(insertArticle(article.copy(contentRevision = 0L)) != -1L) {
@@ -253,6 +255,9 @@ interface ArticleDao {
     @Query("UPDATE articles SET isRead = :isRead WHERE id = :articleId")
     suspend fun setRead(articleId: String, isRead: Boolean)
 
+    @Query("UPDATE articles SET isFavorite = :isFavorite WHERE id = :articleId")
+    suspend fun setFavorite(articleId: String, isFavorite: Boolean)
+
     @Query("UPDATE articles SET readProgress = MAX(readProgress, :progress), lastOpenedAt = COALESCE(:openedAt, lastOpenedAt) WHERE id = :articleId")
     suspend fun setReadingProgress(articleId: String, progress: Float, openedAt: Long?)
 
@@ -316,7 +321,7 @@ interface SyncDao {
     suspend fun putState(state: SyncFieldStateEntity)
 }
 
-@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class], version = 12, exportSchema = false)
+@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class], version = 13, exportSchema = false)
 abstract class ArticleDatabase : RoomDatabase() {
     abstract fun articleDao(): ArticleDao
     abstract fun syncDao(): SyncDao
@@ -484,6 +489,12 @@ abstract class ArticleDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE articles ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile private var instance: ArticleDatabase? = null
 
         fun get(context: Context): ArticleDatabase = instance ?: synchronized(this) {
@@ -491,7 +502,7 @@ abstract class ArticleDatabase : RoomDatabase() {
                 context.applicationContext,
                 ArticleDatabase::class.java,
                 "nous-articles.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13).build().also { instance = it }
         }
     }
 }
