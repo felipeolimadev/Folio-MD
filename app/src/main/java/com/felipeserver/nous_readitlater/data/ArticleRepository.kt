@@ -554,7 +554,7 @@ class ArticleRepository(
         }
     }
 
-    suspend fun reprocess(articleId: String, processorId: ProcessorId) = withContext(Dispatchers.IO) {
+    suspend fun reprocess(articleId: String, processorId: ProcessorId, selectResult: Boolean = false) = withContext(Dispatchers.IO) {
         val (article, previous, account) = database.withTransaction {
             Triple(
                 dao.getArticle(articleId) ?: throw IllegalArgumentException("Artigo não encontrado."),
@@ -593,14 +593,19 @@ class ArticleRepository(
         database.withTransaction {
             check(stillCurrent()) { "O artigo mudou durante o reprocessamento. Tente novamente." }
             persistSuccessfulResult(articleId, processor, output)
-            if (article.primaryProcessor == null) {
+            val changes = linkedMapOf<String, String?>()
+            if (selectResult || article.primaryProcessor == null) {
                 dao.selectPrimary(articleId, processor.id.storedValue, output.markdown)
-                enqueueCurrentArticleFields(articleId, "primaryMarkdown" to output.markdown, "primaryProcessor" to processor.id.storedValue)
+                changes["primaryMarkdown"] = output.markdown
+                changes["primaryProcessor"] = processor.id.storedValue
             }
             dao.updateMetadata(articleId, output.title, output.author, output.excerpt, null)
-            // Match updateMetadata: an absent/blank title does not overwrite the old title.
-            enqueueCurrentArticleFields(articleId, "title" to output.title?.takeIf(String::isNotEmpty),
-                "author" to output.author, "excerpt" to output.excerpt)
+            // Match updateMetadata: absent/empty values do not erase old metadata.
+            output.title?.takeIf(String::isNotEmpty)?.let { changes["title"] = it }
+            output.author?.let { changes["author"] = it }
+            output.excerpt?.let { changes["excerpt"] = it }
+            // Publish the chosen body, processor and metadata in one revision.
+            account?.let { enqueueSync(it, articleId, changes) }
         }
     }
 

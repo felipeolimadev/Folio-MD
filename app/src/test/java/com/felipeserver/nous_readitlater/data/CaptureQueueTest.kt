@@ -676,4 +676,48 @@ class CaptureQueueTest {
         } finally { db.close(); store.delete(snapshot) }
     }
 
+
+    @Test fun reprocessAndSelectPublishesOneRevisionAndPreservesConcurrentReadingState() = runBlocking(Dispatchers.IO) {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val store = HtmlSnapshotStore(java.io.File(context.filesDir, "capture-snapshots"))
+        val articleId = UUID.randomUUID().toString()
+        val snapshot = store.write(articleId, "<p>Original HTML</p>")
+        try {
+            val dao = db.articleDao()
+            dao.upsertArticle(ArticleEntity(articleId, "https://example.com/atomic", "Original title",
+                "Original author", null, "link", snapshot, "Original body", "other", 42L))
+            var concurrentChange = false
+            val processor = object : ArticleProcessor {
+                override val id = ProcessorId.KLEAD
+                override val version = "test"
+                override suspend fun process(html: String, sourceUrl: String): ProcessingOutput {
+                    if (concurrentChange) dao.selectPrimary(articleId = articleId, processorId = "other", markdown = "Newer body")
+                    else dao.setReadingProgress(articleId, .8f, 99L)
+                    return ProcessingOutput("Reprocessed body", title = "Reprocessed title")
+                }
+            }
+            val repo = repository(db, processors = listOf(processor))
+            val account = "test-account"
+            repo.beginSync(account)
+            val baseline = repo.readPendingSync(account)
+            repo.acknowledgeSync(account, baseline.map { it.operationId })
+            repo.reprocess(articleId, ProcessorId.KLEAD, selectResult = true)
+            val result = requireNotNull(dao.getArticle(articleId))
+            assertEquals("klead", result.primaryProcessor)
+            assertEquals("Reprocessed body", result.primaryMarkdown)
+            assertEquals("Reprocessed title", result.title)
+            assertEquals("Original author", result.author)
+            assertEquals(.8f, result.readProgress, 0f)
+            val change = repo.readPendingSync(account).single()
+            assertEquals(mapOf("primaryMarkdown" to "Reprocessed body", "primaryProcessor" to "klead",
+                "title" to "Reprocessed title"), change.fields)
+            val states = db.syncDao().states(account, articleId).associateBy { it.field }
+            for (field in change.fields.keys) assertEquals(change.operationId, states[field]?.operationId)
+            concurrentChange = true
+            assertTrue(runCatching { repo.reprocess(articleId, ProcessorId.KLEAD, selectResult = true) }.exceptionOrNull() is IllegalStateException)
+            assertEquals("Newer body", dao.getArticle(articleId)?.primaryMarkdown)
+            assertEquals(listOf(change), repo.readPendingSync(account))
+        } finally { db.close(); store.delete(snapshot) }
+    }
+
 }

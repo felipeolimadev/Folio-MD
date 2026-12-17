@@ -766,8 +766,7 @@ private fun ReaderApp(
             processingError = null
             try {
                 articleKey?.let {
-                    repository.reprocess(it, processor)
-                    repository.selectPrimary(it, processor.storedValue)
+                    repository.reprocess(it, processor, selectResult = true)
                 }
             }
             catch (exception: Exception) { processingError = exception.message ?: "Falha ao reprocessar este artigo." }
