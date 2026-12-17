@@ -126,7 +126,18 @@ internal object MarkdownMediaReferences {
                 }
                 continue
             }
-            if (tagName == "img" || tagName == "source" || tagName == "video") {
+            if (tagName == "video") {
+                references += htmlAttributeReferences(source, tagName, nameStart, tagEnd, sourceOffset)
+                val selfClosing = source.substring(open, tagEnd + 1).trimEnd().endsWith("/>")
+                if (selfClosing) {
+                    cursor = tagEnd + 1
+                } else {
+                    val closingTag = Regex("(?is)</\\s*video\\s*>").find(source, tagEnd + 1)
+                    cursor = closingTag?.range?.last?.plus(1) ?: source.length
+                }
+                continue
+            }
+            if (tagName == "img" || tagName == "source") {
                 references += htmlAttributeReferences(source, tagName, nameStart, tagEnd, sourceOffset)
             }
             cursor = tagEnd + 1
@@ -198,7 +209,7 @@ internal object MarkdownMediaReferences {
                     references += Reference(value, absoluteStart, absoluteStart + value.length)
                 attributeName == "poster" && tagName == "video" ->
                     references += Reference(value, absoluteStart, absoluteStart + value.length)
-                attributeName == "srcset" ->
+                attributeName == "srcset" && (tagName == "img" || tagName == "source") ->
                     references += srcsetReferences(value, absoluteStart)
             }
         }

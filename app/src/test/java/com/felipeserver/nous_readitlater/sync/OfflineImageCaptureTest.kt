@@ -257,7 +257,11 @@ class OfflineImageCaptureTest {
         val article = UUID.randomUUID().toString()
         val base = "https://example.com/articles/story"
         val poster = "../media/poster.png"
-        val markdown = """<video poster="$poster" src="https://example.com/movie.mp4"></video>"""
+        val markdown = """
+            <video poster="$poster" src="https://example.com/movie.mp4" srcset="../media/video-preview.png 1x">
+                <source src="https://example.com/movie.webm" srcset="../media/source-preview.png 1x">
+            </video>
+        """.trimIndent()
         val calls = mutableListOf<String>()
         val store = SyncMediaStore(context)
         val capture = OfflineImageCapture(store) { url, _ ->
