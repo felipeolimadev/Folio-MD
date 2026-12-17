@@ -215,6 +215,34 @@ jobs:
           set -euo pipefail
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           python3 tools/nous_signing.py verify "$RUNNER_TEMP/Folio-debug-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT.apk" "$apksigner"
+      - name: Report Android OAuth registration metadata (lab only)
+        if: inputs.profile == 'lab'
+        env:
+          APK_PATH: ${{ runner.temp }}/Folio-debug-${{ github.run_number }}-${{ github.run_attempt }}.apk
+          EXPECTED_PACKAGE: com.felipeserver.nous_readitlater
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          apksigner="$build_tools/apksigner"
+          aapt="$build_tools/aapt"
+          [[ -x "$apksigner" && -x "$aapt" ]]
+          cert_report="$("$apksigner" verify --print-certs "$APK_PATH" 2>&1)"
+          package="$("$aapt" dump badging "$APK_PATH" | awk -F"'" '/^package: name=/{print $2; exit}')"
+          sha1="$(printf '%s\n' "$cert_report" | awk -F': ' '/certificate SHA-1 digest:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          sha256="$(printf '%s\n' "$cert_report" | awk -F': ' '/certificate SHA-256 digest:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          [[ "$package" == "$EXPECTED_PACKAGE" ]]
+          [[ "$sha1" =~ ^[0-9A-F]{40}$ ]]
+          [[ "$sha256" =~ ^[0-9A-F]{64}$ ]]
+          sha1_display="$(printf '%s' "$sha1" | sed 's/../&:/g; s/:$//')"
+          sha256_display="$(printf '%s' "$sha256" | sed 's/../&:/g; s/:$//')"
+          {
+            printf '%s\n' '### Android OAuth registration metadata (lab build)' ''
+            printf -- '- Android package: **%s**\n' "$package"
+            printf -- '- Signing certificate SHA-1: **%s**\n' "$sha1_display"
+            printf -- '- Signing certificate SHA-256: **%s**\n' "$sha256_display"
+            printf '%s\n' '- Web client ID format: validated; value withheld.' '- This confirms the APK signer only; it does not prove Google Cloud client registration or consent-screen publication.'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Record immutable APK digest
         if: inputs.profile != 'probe'
         id: digest
