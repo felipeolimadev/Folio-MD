@@ -49,12 +49,27 @@ class ReaderPreferencesTest {
             val scheme = readerColorScheme(ReaderThemeChoice.Sepia, base)
             assertTrue(contrast(scheme.onSurface, scheme.surface) >= 4.5)
             assertTrue(contrast(scheme.onSurfaceVariant, scheme.surfaceVariant) >= 4.5)
+            assertTrue(contrast(scheme.onPrimary, scheme.primary) >= 4.5)
+            assertTrue(contrast(scheme.onSecondary, scheme.secondary) >= 4.5)
+            assertTrue(contrast(scheme.onTertiary, scheme.tertiary) >= 4.5)
+            assertTrue(contrast(scheme.onPrimaryContainer, scheme.primaryContainer) >= 4.5)
+            assertTrue(contrast(scheme.onSecondaryContainer, scheme.secondaryContainer) >= 4.5)
+            assertTrue(contrast(scheme.onTertiaryContainer, scheme.tertiaryContainer) >= 4.5)
         }
     }
 
     @Test fun typographyPresetsStayWithinSupportedReaderBounds() {
         assertEquals(3, ReaderTypographyPreset.entries.map { it.storedValue }.distinct().size)
         assertTrue(ReaderTypographyPreset.entries.all { it.fontSizeSp in 14..22 })
+        assertEquals(17, ReaderTypographyPreset.Editorial.fontSizeSp)
+    }
+
+    @Test fun sepiaFolioTokensKeepBodyInkAndSecondaryTextAccessible() {
+        listOf(FolioLightTokens, FolioDarkTokens).forEach { base ->
+            val tokens = readerFolioTokens(ReaderThemeChoice.Sepia, base)
+            assertTrue(contrast(tokens.ink, tokens.surface) >= 4.5)
+            assertTrue(contrast(tokens.secondary, tokens.muted) >= 4.5)
+        }
     }
 
     private fun contrast(foreground: Color, background: Color): Double {

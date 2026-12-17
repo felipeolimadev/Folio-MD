@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-089] [main] **Leitor:** Alinha a paleta semântica Folio ao tema Sépia em claro/escuro, incluindo superfícies, texto e materiais de vidro; preset Editorial passa a corresponder ao padrão de 17sp. Validação pendente.
+
 - [folio-capture-088] [main] **Leitor:** Adiciona presets tipográficos Editorial/Compacto/Relaxado e tema de leitura Sistema/Sépia persistido separadamente do tema global, com paleta adaptativa claro/escuro e controles acessíveis/roláveis. Validação pendente.
 
 - [folio-capture-087] [main] **Testes:** Reconstrói fixtures de migração Room v5–v11 removendo apenas colunas introduzidas depois da versão-alvo, preservando dados e mantendo migrations de produção estritas. Validado no CI 50012720023 (32/32) e na suíte completa 50013249544 (326/326 JVM).

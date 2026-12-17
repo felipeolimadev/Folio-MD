@@ -46,19 +46,28 @@ class ReaderAppearancePreviewTest {
                 ReaderContentTheme(ReaderThemeChoice.Sepia) {
                     Box(
                         Modifier.fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(FolioPalette.Canvas)
                             .testTag("reader-sepia-preview"),
                     ) {
+                        val paletteAligned = FolioPalette.Canvas == MaterialTheme.colorScheme.background &&
+                            FolioPalette.Ink == MaterialTheme.colorScheme.onSurface &&
+                            FolioPalette.Secondary == MaterialTheme.colorScheme.onSurfaceVariant
                         Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(
+                                if (paletteAligned) "Tokens alinhados" else "Tokens divergentes",
+                                modifier = Modifier.testTag("reader-sepia-token-alignment"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FolioPalette.Secondary,
+                            )
                             Text(
                                 "Uma leitura mais tranquila",
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = FolioPalette.Ink,
                             )
                             Text(
                                 "O conteúdo mantém contraste confortável em uma superfície quente, sem alterar o tema global do aplicativo.",
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = FolioPalette.Secondary,
                             )
                         }
                     }
@@ -67,6 +76,7 @@ class ReaderAppearancePreviewTest {
         }
 
         compose.onNodeWithTag("reader-sepia-preview").assertExists()
+        compose.onNodeWithText("Tokens alinhados").assertExists()
         capture("reader-sepia-content-$suffix")
     }
 
@@ -101,6 +111,7 @@ class ReaderAppearancePreviewTest {
             }
         }
 
+        compose.onNodeWithTag("reader-preset-editorial").assertExists().assertIsSelected()
         compose.onNodeWithTag("reader-preset-compact").assertExists()
         compose.onNodeWithTag("reader-theme-sepia").assertExists()
         capture("reader-appearance-$suffix")
@@ -123,6 +134,7 @@ class ReaderAppearancePreviewTest {
             assertEquals(17, fontSize)
             assertEquals(ReaderLineSpacing.Comfortable, lineSpacing)
         }
+        compose.onNodeWithTag("reader-preset-editorial").assertIsSelected()
     }
 
     private fun capture(name: String) {

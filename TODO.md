@@ -45,7 +45,7 @@ P0.6 Sync V2 e OAuth: validar estado atual da autenticação; dois dispositivos,
 O backlog canônico é [#200](https://github.com/felipeolimadev/Hub-by-NOUS/issues/200); configuração Google Cloud e validação física em dois dispositivos: [#305](https://github.com/felipeolimadev/Hub-by-NOUS/issues/305). As claims técnicas ativas e seus checkpoints permanecem na central NOUS v2.
 
 ## Capacidades já implementadas
-- Leitor virtualizado Compose MP, cache AST em memória/disco, tipografia básica, restauração de posição; índice, busca interna, tempo estimado, TTS e controles contextuais implementados.
+- Leitor virtualizado Compose MP, cache AST em memória/disco, restauração de posição; índice, busca interna, tempo estimado, TTS e controles contextuais implementados. Presets Editorial/Compacto/Relaxado e tema de leitura Sistema/Sépia persistido adicionados; alinhamento dos tokens semânticos e validação CI em andamento.
 - Destaques inline, notas Room/Sync V2, seleção contextual, remoção, biblioteca de anotações e swipe com confirmação implementados.
 
 ## Demais prioridades de produto
