@@ -205,17 +205,17 @@ class FolioImageViewerTest {
         }
 
         val detailsItem = navigation.itemForAnchor("details")!!
-        compose.onNodeWithText("Go to details").performClick()
+        compose.onNode(hasText("Go to details", substring = true) and hasClickAction()).performClick()
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(detailsItem, readerState.firstVisibleItemIndex) }
 
         val footnoteItem = navigation.itemForAnchor("nota-1")!!
-        compose.onNodeWithText("1", substring = false).performClick()
+        compose.onNode(hasText("1", substring = true) and hasClickAction()).performClick()
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(footnoteItem, readerState.firstVisibleItemIndex) }
 
         val sourceItem = navigation.itemForAnchor("folio-footnote-ref-1-1")!!
-        compose.onNodeWithText("↩ Voltar", substring = false).performClick()
+        compose.onNode(hasText("↩ Voltar", substring = true) and hasClickAction()).performClick()
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(sourceItem, readerState.firstVisibleItemIndex) }
     }

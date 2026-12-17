@@ -26,7 +26,7 @@ class ReaderFootnotesTest {
 
         val expanded = ReaderFootnotes.expand(markdown)
 
-        assertEquals(2, "[1](#nota-1)".toRegex().findAll(expanded).count())
+        assertEquals(2, expanded.split("[1](#nota-1)").size - 1)
         assertTrue(expanded.contains("`[^source]` stays code"))
         assertTrue(expanded.contains("[^source]` remains code too."))
         assertTrue(expanded.contains("~~~md\n[^source]: fenced code is not a definition\n[^source]\n~~~"))

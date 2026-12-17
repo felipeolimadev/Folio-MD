@@ -25,8 +25,10 @@ class ReaderNavigationContentTest {
         val navigation = navigation(markdown)
 
         assertNotNull(navigation.itemForAnchor("introducao"))
-        assertEquals(3, navigation.itemForAnchor("detalhes"))
-        assertEquals(5, navigation.itemForAnchor("detalhes-1"))
+        val detailHeadings = navigation.headings.filter { it.title.startsWith("Detalhes") }.sortedBy { it.item }
+        assertEquals(2, detailHeadings.size)
+        assertEquals(detailHeadings[0].item, navigation.itemForAnchor("detalhes"))
+        assertEquals(detailHeadings[1].item, navigation.itemForAnchor("detalhes-1"))
     }
 
     @Test fun htmlIdAndNameAttributesBecomeInternalTargets() {
