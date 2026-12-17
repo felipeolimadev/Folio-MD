@@ -42,6 +42,27 @@ object SharedInputParser {
     }.getOrNull()
 }
 
+/**
+ * Compare only the HTTP origin's case and explicit default port.
+ * The raw suffix is an opaque identity: no query sorting, tracking removal,
+ * fragment removal, slash insertion, percent-decoding or case folding.
+ */
+internal data class CaptureUrlIdentity(val origin: String, val alternateOrigin: String, val suffix: String) {
+    companion object {
+        fun fromValidated(url: String): CaptureUrlIdentity {
+            val uri = URI(url)
+            val scheme = uri.scheme.lowercase(java.util.Locale.ROOT)
+            val defaultPort = if (scheme == "https") 443 else 80
+            val host = uri.host.lowercase(java.util.Locale.ROOT)
+            val base = "$scheme://$host"
+            val origin = if (uri.port == -1 || uri.port == defaultPort) base else "$base:${uri.port}"
+            val alternate = if (uri.port == -1 || uri.port == defaultPort) "$base:$defaultPort" else origin
+            val suffix = url.substring(uri.scheme.length + 3 + uri.rawAuthority.length)
+            return CaptureUrlIdentity(origin, alternate, suffix)
+        }
+    }
+}
+
 data class ProcessingOutput(
     val markdown: String,
     val title: String? = null,

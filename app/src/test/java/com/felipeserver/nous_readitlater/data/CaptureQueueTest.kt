@@ -526,4 +526,44 @@ class CaptureQueueTest {
         } finally { db.close(); context.deleteDatabase(name) }
     }
 
+
+    @Test fun equivalentOriginsReuseExistingArticleButOpaqueSuffixRemainsDistinct() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        var fetches = 0
+        val repo = repository(db, object : HtmlFetcher {
+            override suspend fun fetch(url: String): FetchedHtml {
+                fetches++
+                return FetchedHtml("<article>Readable</article>", url)
+            }
+        }, listOf(object : ArticleProcessor {
+            override val id = ProcessorId.KLEAD
+            override val version = "test"
+            override suspend fun process(html: String, sourceUrl: String) = ProcessingOutput("Readable")
+        }))
+        try {
+            val oldUrl = "HTTPS://Example.COM:443/Article?ref=A&x=1#Section"
+            val first = repo.captureSharedContent(oldUrl)
+            db.articleDao().setReadingProgress(first, .6f, 123L)
+            assertEquals(first, repo.captureSharedContent("https://example.com/Article?ref=A&x=1#Section"))
+            assertEquals(first, repo.captureSharedContent("https://EXAMPLE.com:443/Article?ref=A&x=1#Section"))
+            assertEquals(1, fetches)
+            assertEquals(oldUrl, db.articleDao().getArticle(first)?.url)
+            assertEquals(.6f, db.articleDao().getArticle(first)?.readProgress)
+            val distinct = listOf(
+                "https://example.com/article?ref=A&x=1#Section",
+                "https://example.com/Article?ref=a&x=1#Section",
+                "https://example.com/Article?x=1&ref=A#Section",
+                "https://example.com/Article?ref=A&x=1#section",
+                "https://example.com:8443/Article?ref=A&x=1#Section",
+                "http://example.com/Article?ref=A&x=1#Section",
+                "https://example.com.evil.test/Article?ref=A&x=1#Section",
+                "https://example.com/%41rticle?ref=A&x=1#Section",
+            )
+            val ids = distinct.map { repo.captureSharedContent(it) }
+            assertEquals(distinct.size, ids.distinct().size)
+            assertFalse(first in ids)
+            assertEquals(distinct.size + 1, fetches)
+        } finally { db.close() }
+    }
+
 }

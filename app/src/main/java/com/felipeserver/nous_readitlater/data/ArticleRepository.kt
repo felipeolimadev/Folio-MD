@@ -448,6 +448,12 @@ class ArticleRepository(
         return id
     }
 
+    private suspend fun findCapturedLinkId(url: String): String? {
+        dao.findCapturedLink(url)?.let { return it.id }
+        val identity = CaptureUrlIdentity.fromValidated(url)
+        return dao.findEquivalentCapturedLinkId(identity.origin, identity.alternateOrigin, identity.suffix)
+    }
+
     /**
      * Keep network/extraction outside the DB transaction. Commit only a readable article,
      * its processor variants and sync operation together. A duplicate capture reuses the
@@ -457,7 +463,7 @@ class ArticleRepository(
         val normalized = SharedInputParser.validatedHttpUrl(url)
             ?: throw IllegalArgumentException("O link precisa ser HTTP ou HTTPS válido.")
         database.withTransaction {
-            dao.findCapturedLink(normalized)?.let { completeCapture(lease, it.id) }
+            findCapturedLinkId(normalized)?.let { completeCapture(lease, it) }
         }?.let { return@withLock it }
         advanceCapture(lease, CaptureStage.Downloading)
         val fetched = fetcher.fetch(normalized)
@@ -465,7 +471,7 @@ class ArticleRepository(
         val finalUrl = SharedInputParser.validatedHttpUrl(fetched.finalUrl)
             ?: throw IllegalArgumentException("O destino do link não é HTTP(S) válido.")
         database.withTransaction {
-            dao.findCapturedLink(finalUrl)?.let { completeCapture(lease, it.id) }
+            findCapturedLinkId(finalUrl)?.let { completeCapture(lease, it) }
         }?.let { return@withLock it }
 
         advanceCapture(lease, CaptureStage.Extracting)
@@ -508,7 +514,7 @@ class ArticleRepository(
         try {
             database.withTransaction {
                 // Recheck after extraction: a sync operation may have inserted the URL.
-                dao.findCapturedLink(finalUrl)?.let { return@withTransaction completeCapture(lease, it.id) }
+                findCapturedLinkId(finalUrl)?.let { return@withTransaction completeCapture(lease, it) }
                 dao.upsertArticle(article)
                 database.offlineMediaDao().insert(OfflineMediaJob(id))
                 successes.forEach { (processor, output) -> persistSuccessfulResult(id, processor, output) }

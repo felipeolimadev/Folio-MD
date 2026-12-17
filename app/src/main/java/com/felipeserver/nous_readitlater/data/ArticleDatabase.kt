@@ -107,6 +107,20 @@ interface ArticleDao {
     @Query("SELECT * FROM articles WHERE sourceKind = 'link' AND url = :url AND length(trim(primaryMarkdown)) > 0 ORDER BY createdAt DESC LIMIT 1")
     suspend fun findCapturedLink(url: String): ArticleEntity?
 
+    // Only the origin is case-insensitive; path/query/fragment compare exactly.
+    // Project ID only to avoid materializing other articles in the fallback scan.
+    @Query("""
+        SELECT id FROM articles WHERE sourceKind = 'link'
+        AND (
+            (substr(url, 1, length(:origin)) COLLATE NOCASE = :origin AND substr(url, length(:origin) + 1) = :suffix)
+            OR (substr(url, 1, length(:alternateOrigin)) COLLATE NOCASE = :alternateOrigin AND substr(url, length(:alternateOrigin) + 1) = :suffix)
+        )
+        AND length(trim(primaryMarkdown)) > 0
+        ORDER BY createdAt DESC, id LIMIT 1
+    """)
+    suspend fun findEquivalentCapturedLinkId(origin: String, alternateOrigin: String, suffix: String): String?
+
+
     @Query("SELECT * FROM articles WHERE id = :articleId LIMIT 1")
     fun observeArticle(articleId: String): Flow<ArticleEntity?>
 
