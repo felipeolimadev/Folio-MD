@@ -3,6 +3,10 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-045] [main] **Validação:** Hardening DNS/redirect da captura aprovado no CI 49963589525 (225/225 JVM).
+
+- [folio-capture-044] [main] **Desempenho:** Limita a memória da enumeração de snapshots órfãos a uma página de 256 nomes com DirectoryStream e heap, preservando cursor e revalidação transacional. Validação pendente.
+
 - [folio-capture-043] [main] **Segurança:** Restringe a captura HTTP(S) a destinos DNS públicos, valida cada redirect, bloqueia downgrade HTTPS e não envia cookies, credenciais ou referrer. Limita redirecionamentos e corpo HTML. Validação pendente.
 
 - [folio-capture-042] [main] **Correções:** Usa Base64 URL-safe do Java no parser e nas fixtures de Google ID token, eliminando dependência de API Android em testes JVM. Validação pendente.

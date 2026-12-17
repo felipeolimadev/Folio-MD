@@ -126,4 +126,33 @@ class HtmlSnapshotStoreTest {
         assertNull(saved)
     }
 
+
+    @Test fun directoryEnumerationUsesBoundedLexicalPagesRegardlessOfCreationOrder() = runBlocking {
+        val store = HtmlSnapshotStore(temp.root)
+        val now = System.currentTimeMillis()
+        val names = (0 until 400).map { index ->
+            "00000000-0000-0000-0000-" + index.toString(16).padStart(12, '0') + ".html.gz"
+        }
+        names.asReversed().forEach { name ->
+            File(temp.root, name).apply {
+                writeText("fixture")
+                assertTrue(setLastModified(now - HtmlSnapshotStore.GRACE_MILLIS - 1000))
+            }
+        }
+
+        val first = mutableListOf<String>()
+        store.cleanupOrphans(now, referencedNames = { page ->
+            assertTrue(page.size <= HtmlSnapshotStore.MAX_VISITED * 2)
+            emptySet()
+        }) { first += it; false }
+        assertEquals(names.take(HtmlSnapshotStore.MAX_CANDIDATES), first)
+
+        val second = mutableListOf<String>()
+        store.cleanupOrphans(now, referencedNames = { page ->
+            assertTrue(page.size <= HtmlSnapshotStore.MAX_VISITED * 2)
+            emptySet()
+        }) { second += it; false }
+        assertEquals(names.drop(HtmlSnapshotStore.MAX_CANDIDATES).take(HtmlSnapshotStore.MAX_CANDIDATES), second)
+    }
+
 }

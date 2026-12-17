@@ -4,7 +4,10 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.nio.file.DirectoryIteratorException
+import java.nio.file.Files
 import java.nio.charset.CodingErrorAction
+import java.util.PriorityQueue
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.currentCoroutineContext
@@ -90,40 +93,70 @@ internal class HtmlSnapshotStore(
         referencedNames: suspend (List<String>) -> Set<String>,
         deleteIfUnreferenced: suspend (String) -> Boolean,
     ): Int {
-        val names = directory.list()?.sortedArray() ?: return 0
-        val after = cleanupCursor
-        val start = if (after == null) 0 else names.binarySearch(after).let {
-            if (it >= 0) it + 1 else -it - 1
-        }
-        val end = minOf(names.size, start + MAX_VISITED)
-        if (start >= end) {
-            cleanupCursor = null
-            saveCleanupCursor(null)
+        if (!directory.isDirectory) return 0
+        val pageResult = pageAfter(cleanupCursor) ?: return 0
+        val names = pageResult.names
+        if (names.isEmpty()) {
+            if (cleanupCursor != null) {
+                cleanupCursor = null
+                saveCleanupCursor(null)
+            }
             return 0
         }
         // At most 512 bind parameters, even with temporary/final name pairs.
-        val page = names.asList().subList(start, end)
-        val candidates = page.filter(orphanName::matches)
+        val candidates = names.filter(orphanName::matches)
             .flatMap { listOf(it, it.removeSuffix(".tmp")) }.distinct()
         val referenced = if (candidates.isEmpty()) emptySet() else referencedNames(candidates)
         var removed = 0
         var checked = 0
-        var index = start
-        while (index < end && checked < MAX_CANDIDATES) {
+        var visited = 0
+        while (visited < names.size && checked < MAX_CANDIDATES) {
             currentCoroutineContext().ensureActive()
-            val name = names[index++]
+            val name = names[visited++]
             if (name !in referenced && name.removeSuffix(".tmp") !in referenced && oldOrphan(name, now) != null) {
                 checked++
                 if (deleteIfUnreferenced(name)) removed++
             }
             cleanupCursor = name
         }
-        // Continue on the next sweep even when earlier removals fail.
-        if (index >= names.size) cleanupCursor = null
-        // One checkpoint per successful sweep. Interrupted sweeps may repeat;
-        // all removals are independently guarded and idempotent.
+        if (visited >= names.size && !pageResult.hasMore) cleanupCursor = null
+        // A bounded lexical checkpoint survives process death; DB reference and deletion checks stay transactional.
         saveCleanupCursor(cleanupCursor)
         return removed
+    }
+
+    private data class SnapshotNamePage(val names: List<String>, val hasMore: Boolean)
+
+    /**
+     * Keeps only the next lexical page in memory. DirectoryStream still scans
+     * O(n) entries, but avoids materializing/sorting every File for each sweep.
+     */
+    private fun pageAfter(cursor: String?): SnapshotNamePage? = try {
+        val selected = PriorityQueue<String>(MAX_VISITED + 1, compareByDescending<String> { it })
+        var hasMore = false
+        Files.newDirectoryStream(directory.toPath()).use { entries ->
+            for (entry in entries) {
+                val name = entry.fileName.toString()
+                if (cursor == null || name > cursor) {
+                    if (selected.size < MAX_VISITED) {
+                        selected.add(name)
+                    } else {
+                        hasMore = true
+                        if (name < selected.peek()) {
+                            selected.poll()
+                            selected.add(name)
+                        }
+                    }
+                }
+            }
+        }
+        SnapshotNamePage(selected.toList().sorted(), hasMore)
+    } catch (_: IOException) {
+        null
+    } catch (_: DirectoryIteratorException) {
+        null
+    } catch (_: SecurityException) {
+        null
     }
 
     companion object {
