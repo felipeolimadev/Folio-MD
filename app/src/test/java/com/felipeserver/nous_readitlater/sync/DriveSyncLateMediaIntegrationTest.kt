@@ -158,6 +158,7 @@ class DriveSyncLateMediaIntegrationTest {
         val b = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val id = UUID.randomUUID().toString()
         val ref = "../images/${UUID.randomUUID()}.png?width=640&amp;format=webp"
+        val lazyRef = "../images/${UUID.randomUUID()}-lazy.png?variant=full"
         val url = "https://example.com/articles/saved"
         val markdown = """
             <picture>
@@ -165,6 +166,7 @@ class DriveSyncLateMediaIntegrationTest {
               <img src="$ref" alt="Saved image">
             </picture>
             <video poster="$ref"></video>
+            <img src="/placeholder.gif" data-src="$lazyRef" alt="Lazy image">
         """.trimIndent()
         val drive = MemoryDrive()
         val dirA = temporary.newFolder("relative-a")
@@ -184,7 +186,9 @@ class DriveSyncLateMediaIntegrationTest {
             a.articleDao().upsertArticle(ArticleEntity(id, url, "Saved",
                 null, null, "link", null, markdown, null, 1L))
             val image = png()
-            mediaA.saveRestored(id, ref, "image/png", image)
+            val lazyImage = png()
+            assertTrue(mediaA.saveRestored(id, ref, "image/png", image))
+            assertTrue(mediaA.saveRestored(id, lazyRef, "image/png", lazyImage))
             repoA.beginSync(account)
             repoB.beginSync(account)
 
@@ -193,8 +197,11 @@ class DriveSyncLateMediaIntegrationTest {
 
             assertEquals(markdown, b.articleDao().getArticle(id)?.primaryMarkdown)
             assertArrayEquals(image, mediaB.resolveFile(id, ref)?.readBytes())
+            assertArrayEquals(lazyImage, mediaB.resolveFile(id, lazyRef)?.readBytes())
             val rendered = mediaB.resolveMarkdown(id, b.articleDao().getArticle(id)!!.primaryMarkdown)
             assertEquals(4, Regex("file:").findAll(rendered).count())
+            assertTrue(rendered.contains("data-src=" + '"' + lazyRef + '"'))
+            assertFalse(rendered.contains("placeholder.gif"))
             assertTrue(repoB.readPendingSync(account).isEmpty())
             assertTrue(drive.objects.values.none { it.first.startsWith(DriveLateMedia.PREFIX) })
         } finally { a.close(); b.close() }
