@@ -234,6 +234,8 @@ private fun ColumnScope.ReaderNotesContent(
 ) {
     val scope = rememberCoroutineScope()
     val notes by remember(repository, articleId) { repository.observeAnnotations(articleId) }.collectAsState(emptyList())
+    val articleDetails by remember(repository, articleId) { repository.observeArticleDetails(articleId) }.collectAsState(initial = null)
+    val context = LocalContext.current
     var quote by remember(articleId) { mutableStateOf(initialQuote.orEmpty()) }
     var editing by remember(articleId) { mutableStateOf(initialQuote != null) }
     val notesListState = rememberLazyListState()
@@ -276,6 +278,19 @@ private fun ColumnScope.ReaderNotesContent(
                 if (quote.isNotBlank()) Text(quote,
                     style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
                     color = FolioPalette.Ink, modifier = Modifier.padding(vertical = 10.dp))
+                if (quote.isNotBlank()) ReaderCitationShareAction(
+                    enabled = !saving && articleDetails?.article != null,
+                    onShare = {
+                        val source = articleDetails?.article
+                        if (source == null) {
+                            message = "A origem do artigo ainda não está disponível."
+                        } else if (!shareReaderCitation(context, quote, source.title, source.author, source.url)) {
+                            message = "Não foi possível abrir o compartilhamento."
+                        } else {
+                            message = null
+                        }
+                    },
+                )
                 GlassTextField(draft, { draft = it.take(12000) }, "Sua anotação (opcional)", singleLine = false, accent = FolioPalette.Olive)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassTextAction("Salvar", {
