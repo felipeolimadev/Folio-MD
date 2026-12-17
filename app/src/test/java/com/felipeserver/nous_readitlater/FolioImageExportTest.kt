@@ -27,6 +27,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowContentResolver
@@ -46,6 +47,7 @@ class FolioImageExportTest {
         context = ApplicationProvider.getApplicationContext()
         mediaProvider = InMemoryMediaStoreProvider(
             File(context.cacheDir, "media-store-tests/${UUID.randomUUID()}"),
+            shadowOf(context.contentResolver),
         )
         ShadowContentResolver.registerProviderInternal("media", mediaProvider)
     }
@@ -110,7 +112,7 @@ class FolioImageExportTest {
 
             saved = FolioImageExport(context).saveToGallery(sourceRef)
 
-            assertNotNull(saved)
+            assertNotNull("MediaStore publication must return a URI", saved)
             val savedUri = saved!!
             val cursor = context.contentResolver.query(
                 savedUri,
@@ -160,7 +162,10 @@ class FolioImageExportTest {
         }
     }
 
-    private class InMemoryMediaStoreProvider(private val root: File) : ContentProvider() {
+    private class InMemoryMediaStoreProvider(
+        private val root: File,
+        private val resolver: ShadowContentResolver,
+    ) : ContentProvider() {
         private data class Entry(val file: File, val values: ContentValues)
         private val entries = linkedMapOf<String, Entry>()
         private var nextId = 0L
@@ -177,6 +182,9 @@ class FolioImageExportTest {
             val file = File(root, name)
             val storedValues = ContentValues().apply { values?.let(::putAll) }
             entries[result.toString()] = Entry(file, storedValues)
+            // Use actual file streams instead of emulated binder file descriptors.
+            resolver.registerOutputStreamSupplier(result) { file.outputStream() }
+            resolver.registerInputStreamSupplier(result) { file.inputStream() }
             return result
         }
 
