@@ -218,3 +218,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-capture-032] [main] **Correções:** Persiste o cursor de manutenção de snapshots e torna transacional a gravação do reprocessamento, rejeitando resultados obsoletos diante de alterações concorrentes e preservando o progresso. Validação pendente.
 
 - [folio-capture-033] [main] **Correções:** Reprocessamento e seleção do conteúdo principal passam a ser atômicos no leitor, com uma revisão de sincronização para corpo, processador e metadados, evitando uma janela de concorrência. Validação pendente.
+
+- [folio-capture-034] [main] **Correções:** Distingue falhas de rede, autorização e configuração no Worker Drive com diagnósticos locais saneados. Revalida a conta após autorização para evitar iniciar sync de uma sessão desatualizada. Validação pendente.

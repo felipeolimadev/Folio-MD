@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 data class DriveAccount(val id: String, val email: String)
@@ -175,15 +174,21 @@ class DriveSyncWorker(context: Context, params: WorkerParameters) : CoroutineWor
         if (inputData.getBoolean(INPUT_CLEAR_FOLLOW_UP_LATCH, false)) {
             DriveSyncSession.markOneShotStarted(applicationContext, accountId)
         }
-        val account = DriveSyncSession.read(applicationContext)
-            ?.takeIf { it.id == accountId } ?: return Result.failure()
+        if (DriveSyncSession.read(applicationContext)?.id != accountId) return Result.failure()
+        val repository = (applicationContext as com.felipeserver.nous_readitlater.ReaderApplication).articleRepository
         return try {
             DriveWorkerMutex.mutex.withLock {
                 val currentAccount = DriveSyncSession.read(applicationContext)
                     ?.takeIf { it.id == accountId } ?: return Result.failure()
+                if (repository.currentSyncAccount() != accountId) return Result.failure()
                 DriveSyncSession.markDownloadProgress(applicationContext, accountId, DriveDownloadProgress(null, 0))
                 DriveSyncSession.markStatus(applicationContext, accountId, "syncing")
                 val auth = DriveAuthorization.authorize(applicationContext, currentAccount)
+                // Authorization may suspend while the user disconnects or switches accounts.
+                if (DriveSyncSession.read(applicationContext) != currentAccount ||
+                    repository.currentSyncAccount() != accountId) {
+                    return Result.failure()
+                }
                 val granted = auth as? DriveAuthorizationResult.Granted ?: run {
                     DriveSyncSession.markStatus(applicationContext, accountId, "needs_consent")
                     return Result.failure(androidx.work.workDataOf("authorizationRequired" to true))
@@ -199,29 +204,20 @@ class DriveSyncWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 } finally {
                     DriveSyncSession.markRunning(accountId, false)
                 }
-                DriveSyncSession.markStatus(applicationContext, accountId, "ready")
+                if (DriveSyncSession.read(applicationContext) == currentAccount &&
+                    repository.currentSyncAccount() == accountId) {
+                    DriveSyncSession.markStatus(applicationContext, accountId, "ready")
+                }
             }
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (e: DriveAuthorizationException) {
-            val rateLimited = e.reason in setOf("rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded")
-            val needsConsent = !rateLimited
-            DriveSyncSession.markStatus(applicationContext, accountId, if (rateLimited) "retrying" else if (needsConsent) "needs_consent" else "error", "Drive HTTP ${e.statusCode}${e.reason?.let { ": $it" }.orEmpty()}")
-            if (rateLimited) Result.retry() else Result.failure()
-        } catch (e: DriveApiException) {
-            val transient = e.statusCode == 429 || e.statusCode >= 500 || e.reason in setOf("rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded")
-            DriveSyncSession.markStatus(applicationContext, accountId, if (transient) "retrying" else "error", "Drive HTTP ${e.statusCode}${e.reason?.let { ": $it" }.orEmpty()}")
-            if (transient) Result.retry() else Result.failure()
-        } catch (e: IOException) {
-            DriveSyncSession.markStatus(applicationContext, accountId, "retrying", e.message)
-            Result.retry()
-        } catch (e: SecurityException) {
-            DriveSyncSession.markStatus(applicationContext, accountId, "needs_consent", e.message)
-            Result.failure()
         } catch (e: Exception) {
-            DriveSyncSession.markStatus(applicationContext, accountId, "error", e.message ?: e.javaClass.simpleName)
-            Result.failure()
+            if (DriveSyncSession.read(applicationContext)?.id != accountId ||
+                repository.currentSyncAccount() != accountId) return Result.failure()
+            val failure = DriveWorkerFailurePolicy.classify(e)
+            DriveSyncSession.markStatus(applicationContext, accountId, failure.status, "FOLIO-SYNC-" + failure.code)
+            if (failure.retry) Result.retry() else Result.failure()
         }
     }
 
