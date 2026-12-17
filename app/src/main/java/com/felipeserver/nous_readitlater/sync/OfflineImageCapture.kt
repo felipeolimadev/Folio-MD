@@ -31,9 +31,19 @@ internal object MarkdownMediaReferences {
         val end: Int,
         val altText: String? = null,
         val titleSuffix: String? = null,
+        /** Prefix used when a lazy data-src attribute must become an active src attribute. */
+        val replacementPrefix: String = "",
     )
 
     private data class Definition(val destination: String, val titleSuffix: String?)
+    private data class HtmlAttribute(
+        val name: String,
+        val nameStart: Int,
+        val nameEnd: Int,
+        val valueStart: Int,
+        val valueEnd: Int,
+        val value: String,
+    )
 
     private val inlineImage = Regex("""!\[([^]]*)]\((<[^>]+>|(?:\\.|[^)\s])+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\)""")
     private val referenceImage = Regex("""!\[([^]]*)](?:\s*\[([^]]*)])?""")
@@ -169,20 +179,21 @@ internal object MarkdownMediaReferences {
         tagEnd: Int,
         sourceOffset: Int,
     ): List<Reference> {
-        val references = mutableListOf<Reference>()
+        val attributes = mutableListOf<HtmlAttribute>()
         var cursor = nameEnd
         while (cursor < tagEnd) {
             while (cursor < tagEnd && source[cursor].isWhitespace()) cursor++
             if (cursor >= tagEnd || source[cursor] == '/') break
-            val attributeStart = cursor
+            val nameStart = cursor
             while (cursor < tagEnd && !source[cursor].isWhitespace() &&
                 source[cursor] != '=' && source[cursor] != '/' && source[cursor] != '>'
             ) cursor++
-            if (cursor == attributeStart) {
+            if (cursor == nameStart) {
                 cursor++
                 continue
             }
-            val attributeName = source.substring(attributeStart, cursor).lowercase(Locale.ROOT)
+            val attributeNameEnd = cursor
+            val attributeName = source.substring(nameStart, attributeNameEnd).lowercase(Locale.ROOT)
             while (cursor < tagEnd && source[cursor].isWhitespace()) cursor++
             if (cursor >= tagEnd || source[cursor] != '=') continue
             cursor++
@@ -203,16 +214,58 @@ internal object MarkdownMediaReferences {
                 while (cursor < tagEnd && !source[cursor].isWhitespace() && source[cursor] != '>') cursor++
                 valueEnd = cursor
             }
-            if (valueEnd <= valueStart) continue
-            val value = source.substring(valueStart, valueEnd)
-            val absoluteStart = sourceOffset + valueStart
-            when {
-                attributeName == "src" && tagName == "img" ->
-                    references += Reference(value, absoluteStart, absoluteStart + value.length)
-                attributeName == "poster" && tagName == "video" ->
-                    references += Reference(value, absoluteStart, absoluteStart + value.length)
-                attributeName == "srcset" && (tagName == "img" || tagName == "source") ->
-                    references += srcsetReferences(value, absoluteStart)
+            attributes += HtmlAttribute(
+                attributeName, nameStart, attributeNameEnd, valueStart, valueEnd,
+                source.substring(valueStart, valueEnd),
+            )
+        }
+
+        val references = mutableListOf<Reference>()
+        when (tagName) {
+            "img" -> {
+                val lazySource = attributes.firstOrNull { it.name == "data-src" && it.value.isNotBlank() }
+                if (lazySource != null) {
+                    val activeSource = attributes.firstOrNull { it.name == "src" }
+                    if (activeSource != null) {
+                        // Keep the lazy URL as the stable key, but replace the placeholder src for
+                        // offline rendering so the image is visible without running page scripts.
+                        references += Reference(
+                            lazySource.value,
+                            sourceOffset + activeSource.valueStart,
+                            sourceOffset + activeSource.valueEnd,
+                        )
+                    } else {
+                        // Promote data-src to src only when a local copy exists; otherwise the
+                        // original lazy-loading markup remains untouched.
+                        references += Reference(
+                            lazySource.value,
+                            sourceOffset + lazySource.nameStart,
+                            sourceOffset + lazySource.valueEnd,
+                            replacementPrefix = "src" + source.substring(lazySource.nameEnd, lazySource.valueStart),
+                        )
+                    }
+                } else {
+                    attributes.firstOrNull { it.name == "src" && it.value.isNotBlank() }?.let { attribute ->
+                        references += Reference(
+                            attribute.value,
+                            sourceOffset + attribute.valueStart,
+                            sourceOffset + attribute.valueEnd,
+                        )
+                    }
+                }
+                attributes.filter { it.name == "srcset" }.forEach { attribute ->
+                    references += srcsetReferences(attribute.value, sourceOffset + attribute.valueStart)
+                }
+            }
+            "source" -> attributes.filter { it.name == "srcset" }.forEach { attribute ->
+                references += srcsetReferences(attribute.value, sourceOffset + attribute.valueStart)
+            }
+            "video" -> attributes.firstOrNull { it.name == "poster" && it.value.isNotBlank() }?.let { attribute ->
+                references += Reference(
+                    attribute.value,
+                    sourceOffset + attribute.valueStart,
+                    sourceOffset + attribute.valueEnd,
+                )
             }
         }
         return references

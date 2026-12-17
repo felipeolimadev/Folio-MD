@@ -278,11 +278,58 @@ class OfflineImageCaptureTest {
         assertTrue(rendered.contains("src=" + '"' + "https://example.com/movie.mp4"))
     }
 
+    @Test fun htmlLazyDataSrcIsPromotedToSrcWhenNoActiveSourceExists() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val base = "https://example.com/articles/story"
+        val raw = "../media/lazy.png"
+        val markdown = """<img data-src = '$raw' alt="Lazy image">"""
+        val calls = mutableListOf<String>()
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { url, _ ->
+            calls += url
+            SyncLocalImage(url, "image/png", png())
+        }
+
+        assertEquals(listOf(raw), OfflineImagePolicy.references(markdown, base))
+        assertEquals(OfflineImageReport(1, 1, 1), capture.prepare(article, markdown, baseUrl = base))
+        assertEquals(listOf("https://example.com/media/lazy.png"), calls)
+        val rendered = store.resolveMarkdown(article, markdown)
+        assertTrue(rendered.contains("<img src = 'file:"))
+        assertTrue(rendered.contains("alt=" + '"' + "Lazy image" + '"'))
+        assertFalse(rendered.contains("data-src"))
+        assertEquals(raw, store.localImages(article, markdown, base).single().originalRef)
+    }
+
+    @Test fun htmlLazyDataSrcOverridesPlaceholderSrcButKeepsRawLazyKey() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val base = "https://example.com/articles/story"
+        val raw = "../media/lazy.png"
+        val markdown = """<img src="/placeholder.gif" data-src="$raw" alt="Lazy image">"""
+        val calls = mutableListOf<String>()
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { url, _ ->
+            calls += url
+            SyncLocalImage(url, "image/png", png())
+        }
+
+        assertEquals(listOf(raw), OfflineImagePolicy.references(markdown, base))
+        assertEquals(OfflineImageReport(1, 1, 1), capture.prepare(article, markdown, baseUrl = base))
+        assertEquals(listOf("https://example.com/media/lazy.png"), calls)
+        val rendered = store.resolveMarkdown(article, markdown)
+        assertTrue(rendered.contains("src=" + '"' + "file:"))
+        assertTrue(rendered.contains("data-src=" + '"' + raw + '"'))
+        assertFalse(rendered.contains("placeholder.gif"))
+        assertEquals(raw, store.localImages(article, markdown, base).single().originalRef)
+    }
+
     @Test fun ambiguousOrInvalidSrcsetCandidatesAreIgnoredConservatively() {
         val markdown = """
             <img src="../safe.png" srcset="data:image/png;base64,AAAA 1x, ../other.png 2x">
             <img srcset="../one.png, ../two.png">
             <img srcset="../valid.png 640w">
+            <img data-src="javascript:alert(1)">
+            <source data-src="../ignored-source.png">
+            <video data-src="../ignored-video.png"></video>
         """.trimIndent()
 
         assertEquals(

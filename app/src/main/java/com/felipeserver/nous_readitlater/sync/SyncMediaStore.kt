@@ -160,9 +160,11 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
                     append(markdown, ref.start, ref.end)
                 } else {
                     val uri = Uri.fromFile(local).toString()
-                    val replacement = if (ref.altText != null) {
-                        "![${ref.altText}]($uri${ref.titleSuffix.orEmpty()})"
-                    } else uri
+                    val replacement = when {
+                        ref.altText != null -> "![${ref.altText}]($uri${ref.titleSuffix.orEmpty()})"
+                        ref.replacementPrefix.isNotEmpty() -> ref.replacementPrefix + uri
+                        else -> uri
+                    }
                     append(replacement)
                 }
                 offset = ref.end

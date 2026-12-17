@@ -71,6 +71,7 @@ class DriveSyncLateMediaIntegrationTest {
 
             [hero]: $ref "Image title"
             <video poster="$ref"></video>
+            <img src="/placeholder.gif" data-src="$ref" alt="Lazy image">
         """.trimIndent()
         val drive = MemoryDrive()
         val dirA = temporary.newFolder("device-a")
@@ -193,7 +194,7 @@ class DriveSyncLateMediaIntegrationTest {
             assertEquals(markdown, b.articleDao().getArticle(id)?.primaryMarkdown)
             assertArrayEquals(image, mediaB.resolveFile(id, ref)?.readBytes())
             val rendered = mediaB.resolveMarkdown(id, b.articleDao().getArticle(id)!!.primaryMarkdown)
-            assertEquals(3, Regex("file:").findAll(rendered).count())
+            assertEquals(4, Regex("file:").findAll(rendered).count())
             assertTrue(repoB.readPendingSync(account).isEmpty())
             assertTrue(drive.objects.values.none { it.first.startsWith(DriveLateMedia.PREFIX) })
         } finally { a.close(); b.close() }
