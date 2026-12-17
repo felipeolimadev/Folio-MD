@@ -74,6 +74,7 @@ internal object MarkdownMediaReferences {
         val definitions = referenceDefinitions(markdown)
         val root = MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(markdown)
         val stack = ArrayDeque<ASTNode>()
+        val htmlNodes = mutableListOf<ASTNode>()
         val refs = mutableListOf<Reference>()
         stack.add(root)
         while (stack.isNotEmpty()) {
@@ -103,20 +104,27 @@ internal object MarkdownMediaReferences {
                     )
                 }
             } else if (node.type.toString().contains("HTML", ignoreCase = true)) {
-                // The scanner consumes the complete HTML source range, including nested tags.
-                // Do not walk parser children separately: doing so would re-enter <source> inside
-                // a <video> after the video scanner deliberately skipped its fallback contents.
-                refs += htmlReferences(markdown.substring(node.startOffset, node.endOffset), node.startOffset)
+                // Process HTML nodes in source order below. The scanner consumes each complete
+                // node and shares context between nodes because Markdown may split one <picture>
+                // element across several AST nodes.
+                htmlNodes += node
             } else {
                 node.children.asReversed().forEach(stack::addLast)
             }
         }
+        val htmlState = HtmlScanState()
+        htmlNodes.sortedBy { it.startOffset }.forEach { node ->
+            refs += htmlReferences(
+                markdown.substring(node.startOffset, node.endOffset), node.startOffset, htmlState,
+            )
+        }
         return refs.distinctBy { Triple(it.start, it.end, it.reference) }.sortedBy { it.start }
     }
 
-    private fun htmlReferences(source: String, sourceOffset: Int): List<Reference> {
+    private data class HtmlScanState(var pictureDepth: Int = 0)
+
+    private fun htmlReferences(source: String, sourceOffset: Int, state: HtmlScanState): List<Reference> {
         val references = mutableListOf<Reference>()
-        var pictureDepth = 0
         var cursor = 0
         while (cursor < source.length) {
             val open = source.indexOf('<', cursor)
@@ -138,8 +146,8 @@ internal object MarkdownMediaReferences {
                     (source[closingNameEnd].isLetterOrDigit() || source[closingNameEnd] == '-' || source[closingNameEnd] == ':')
                 ) closingNameEnd++
                 if (source.substring(closingNameStart, closingNameEnd).equals("picture", ignoreCase = true) &&
-                    pictureDepth > 0
-                ) pictureDepth--
+                    state.pictureDepth > 0
+                ) state.pictureDepth--
                 cursor = closingEnd + 1
                 continue
             }
@@ -160,7 +168,7 @@ internal object MarkdownMediaReferences {
             if (tagEnd < 0) break
             val tagName = source.substring(tagNameStart, nameStart).lowercase(Locale.ROOT)
             if (tagName == "picture") {
-                if (!source.substring(open, tagEnd + 1).trimEnd().endsWith("/>")) pictureDepth++
+                if (!source.substring(open, tagEnd + 1).trimEnd().endsWith("/>")) state.pictureDepth++
                 cursor = tagEnd + 1
                 continue
             }
@@ -186,7 +194,7 @@ internal object MarkdownMediaReferences {
                 }
                 continue
             }
-            if (tagName == "img" || (tagName == "source" && pictureDepth > 0)) {
+            if (tagName == "img" || (tagName == "source" && state.pictureDepth > 0)) {
                 references += htmlAttributeReferences(source, tagName, nameStart, tagEnd, sourceOffset)
             }
             cursor = tagEnd + 1

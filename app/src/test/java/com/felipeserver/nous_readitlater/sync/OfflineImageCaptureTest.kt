@@ -336,10 +336,7 @@ class OfflineImageCaptureTest {
         """.trimIndent()
 
         assertEquals(
-            listOf(
-                "https://example.com/inside.png",
-                "https://example.com/fallback.png",
-            ),
+            listOf("../inside.png", "../fallback.png"),
             OfflineImagePolicy.references(markdown, "https://example.com/articles/story"),
         )
     }
@@ -348,11 +345,35 @@ class OfflineImageCaptureTest {
         val markdown = """Inline <picture><source srcset="../inline-source.png 1x"><img src="../inline-fallback.png"></picture> text."""
 
         assertEquals(
-            listOf(
-                "https://example.com/inline-source.png",
-                "https://example.com/inline-fallback.png",
-            ),
+            listOf("../inline-source.png", "../inline-fallback.png"),
             OfflineImagePolicy.references(markdown, "https://example.com/articles/story"),
+        )
+    }
+
+    @Test fun pictureSourcesResolveForFetchButRetainRawStorageKeys() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val base = "https://example.com/articles/story"
+        val markdown = """
+            <picture>
+              <source srcset="../inline-source.png 1x">
+              <img src="../inline-fallback.png">
+            </picture>
+        """.trimIndent()
+        val calls = mutableListOf<String>()
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { url, _ ->
+            calls += url
+            SyncLocalImage(url, "image/png", png())
+        }
+
+        assertEquals(OfflineImageReport(2, 2, 2), capture.prepare(article, markdown, baseUrl = base))
+        assertEquals(
+            listOf("https://example.com/inline-source.png", "https://example.com/inline-fallback.png"),
+            calls,
+        )
+        assertEquals(
+            listOf("../inline-source.png", "../inline-fallback.png"),
+            store.localImages(article, markdown, base).map { it.originalRef },
         )
     }
 

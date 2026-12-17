@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-080] [main] **Confiabilidade:** Preserva o contexto picture entre nós HTML da AST e mantém a referência original como chave de armazenamento/sincronização, verificando separadamente a URL absoluta de fetch. CI pendente.
+
 - [folio-capture-079] [main] **Segurança:** Restringe source[srcset] ao contexto picture e rejeita descritores srcset de largura/densidade zero, evitando capturar fontes HTML fora do contexto de imagem. Validação CI pendente.
 
 - [folio-capture-078] [main] **Confiabilidade:** Remove o marcador de retry quando o fetch de preview é cancelado e preserva a decodificação única de entidades HTML em meta/img[src], permitindo nova tentativa no mesmo artigo. Validado no CI 50001048439 (292/292 JVM).
