@@ -220,7 +220,7 @@ class FolioImageExportTest {
                     MediaStore.Images.Media.SIZE -> entry.file.length()
                     else -> null
                 }
-            }.toTypedArray())
+            }.toTypedArray<Any?>())
             return cursor
         }
 
