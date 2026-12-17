@@ -17,8 +17,11 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
+import java.util.PriorityQueue
 
 /** The renderer can register additional links during rendering. Capture the parse-time
  * dictionary separately and synchronize access when a cached tree is shared.
@@ -41,6 +44,7 @@ internal class ReaderAstDiskCache(private val directory: File) {
         const val MAGIC = "FOLIO-AST-1-MP0450-JB079"
         const val MAX_ENTRY = 4 * 1024 * 1024
         const val MAX_TOTAL = 32L * 1024 * 1024
+        const val MAX_ENTRIES = 128
         const val MAX_NODES = 150_000
         const val MAX_DEPTH = 96
         const val MAX_SOURCE = 750_000
@@ -256,12 +260,42 @@ internal class ReaderAstDiskCache(private val directory: File) {
         output.write(bytes)
     }
 
+    private data class CacheFile(
+        val path: java.nio.file.Path,
+        val modifiedAt: Long,
+        val size: Long,
+    )
+
+    private val oldestFirst = compareBy<CacheFile> { it.modifiedAt }
+        .thenBy { it.path.fileName.toString() }
+
+    /** Keep the newest bounded set without materializing/sorting the whole cache directory. */
     private fun prune() {
-        val files = directory.listFiles()?.filter { it.isFile && it.extension == "ast" }
-            ?.sortedByDescending { it.lastModified() }.orEmpty()
+        val newest = PriorityQueue<CacheFile>(MAX_ENTRIES + 1, oldestFirst)
+        Files.newDirectoryStream(directory.toPath(), "*.ast").use { paths ->
+            for (path in paths) {
+                val attributes = try {
+                    Files.readAttributes(path, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+                } catch (_: Exception) {
+                    continue
+                }
+                if (!attributes.isRegularFile) continue
+                val candidate = CacheFile(path, attributes.lastModifiedTime().toMillis(), attributes.size())
+                if (newest.size < MAX_ENTRIES) {
+                    newest.add(candidate)
+                } else if (oldestFirst.compare(candidate, newest.peek()) > 0) {
+                    Files.deleteIfExists(newest.remove().path)
+                    newest.add(candidate)
+                } else {
+                    Files.deleteIfExists(candidate.path)
+                }
+            }
+        }
+
         var used = 0L
-        files.forEach { file ->
-            if (used + file.length() > MAX_TOTAL) file.delete() else used += file.length()
+        newest.sortedWith(oldestFirst.reversed()).forEach { entry ->
+            if (entry.size > MAX_TOTAL - used) Files.deleteIfExists(entry.path)
+            else used += entry.size
         }
     }
 }

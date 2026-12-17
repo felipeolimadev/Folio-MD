@@ -61,6 +61,27 @@ class ReaderAstDiskCacheTest {
         assertTrue(loaded.linksLookedUp)
     }
 
+    @Test fun pruneBoundsEntryCountAndKeepsTheNewestDocuments() {
+        val directory = temp.newFolder()
+        val cache = ReaderAstDiskCache(directory)
+        val baseTime = System.currentTimeMillis() - 120_000L
+        val sources = (0 until 160).map { index ->
+            "# Entry $index\n\nBody [link][ref]\n\n[ref]: https://example.com/$index"
+        }
+
+        sources.forEachIndexed { index, source ->
+            val existing = directory.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name }
+            cache.save(source, parse(source))
+            val created = directory.listFiles().orEmpty().single { it.name !in existing }
+            assertTrue("Expected to set deterministic cache recency", created.setLastModified(baseTime + index * 100L))
+        }
+
+        val files = directory.listFiles().orEmpty().filter { it.extension == "ast" }
+        assertEquals(128, files.size)
+        sources.take(32).forEach { assertNull(cache.load(it)) }
+        sources.drop(32).forEach { assertNotNull(cache.load(it)) }
+    }
+
     @Test fun damagedOrDifferentSourceIsNeverReused() {
         val directory = temp.newFolder()
         val cache = ReaderAstDiskCache(directory)
