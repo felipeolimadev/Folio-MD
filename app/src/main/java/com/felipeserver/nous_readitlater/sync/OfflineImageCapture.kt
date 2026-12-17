@@ -126,7 +126,7 @@ internal object MarkdownMediaReferences {
                 }
                 continue
             }
-            if (tagName == "img" || tagName == "source") {
+            if (tagName == "img" || tagName == "source" || tagName == "video") {
                 references += htmlAttributeReferences(source, tagName, nameStart, tagEnd, sourceOffset)
             }
             cursor = tagEnd + 1
@@ -195,6 +195,8 @@ internal object MarkdownMediaReferences {
             val absoluteStart = sourceOffset + valueStart
             when {
                 attributeName == "src" && tagName == "img" ->
+                    references += Reference(value, absoluteStart, absoluteStart + value.length)
+                attributeName == "poster" && tagName == "video" ->
                     references += Reference(value, absoluteStart, absoluteStart + value.length)
                 attributeName == "srcset" ->
                     references += srcsetReferences(value, absoluteStart)

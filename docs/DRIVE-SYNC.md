@@ -114,3 +114,7 @@ CI 49980300263 SUCCESS (249/249 JVM, zero falhas/erros/skips), no SHA a92f256963
 
 ### P0.4 — fase 16 validada: HTML character references em URLs
 CI 49984100555 SUCCESS (250/250 JVM, zero falhas/erros/skips) valida a decodificação de character references HTML named/numeric antes da policy HTTPS e da construção da URL absoluta de fetch. A referência literal do documento continua sendo a chave de arquivo, recibo e sincronização; reader e receiver usam a raw key e revalidam membership no Markdown atual. O decoder protege ângulos literais antes de usar Html.fromHtml, não faz trim e revalida comprimento, whitespace e scheme após decode. Cobertura inclui query com ampersand, entidades decimal/hex, scheme codificado/rejeitado, srcset, worker e late-media/legacy pack entre duas bibliotecas. Sem dependência ou schema novo. Video poster, SVG, data-src e decoder HTML5 completo continuam fora do escopo.
+
+
+### P0.4 — fase 17 candidata: video poster
+O parser HTML captura exclusivamente video[poster] como referência raster; não trata video[src] nem baixa o arquivo de vídeo. O token raw do atributo é preservado para storage/sync e a renderização substitui somente o valor de poster por URI local quando a cópia existe. A URL usa o mesmo decode de character references, base HTTPS, DNS público, limites de bytes e MIME raster das imagens. Testes de captura, worker, reader e legacy pack/late-media entre duas bibliotecas preparados; CI pendente.

@@ -54,6 +54,7 @@ class OfflineMediaWorkTest {
                 <picture>
                   <source srcset="../media/image.png?width=640&amp;format=webp 1x, ../media/image@2x.png 2x">
                 </picture>
+                <video poster="../media/poster.png" src="https://example.com/movie.mp4"></video>
             """.trimIndent()
             db.articleDao().upsertArticle(article("relative").copy(primaryMarkdown = markdown))
             db.offlineMediaDao().insert(OfflineMediaJob("relative"))
@@ -65,10 +66,14 @@ class OfflineMediaWorkTest {
 
             assertTrue(processor.run("relative", 0))
             assertEquals(
-                listOf("https://example.com/media/image.png?width=640&format=webp", "https://example.com/media/image@2x.png"),
+                listOf(
+                    "https://example.com/media/image.png?width=640&format=webp",
+                    "https://example.com/media/image@2x.png",
+                    "https://example.com/media/poster.png",
+                ),
                 calls,
             )
-            assertEquals(2, db.offlineMediaDao().get("relative")?.eligible)
+            assertEquals(3, db.offlineMediaDao().get("relative")?.eligible)
             assertEquals(0, db.offlineMediaDao().get("relative")?.present)
         } finally { db.close() }
     }

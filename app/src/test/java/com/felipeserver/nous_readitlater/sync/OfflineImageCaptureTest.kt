@@ -253,6 +253,27 @@ class OfflineImageCaptureTest {
         assertEquals(expected, store.localImages(article, markdown, base).map { it.originalRef })
     }
 
+    @Test fun videoPosterIsCapturedButVideoSourceIsNot() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val base = "https://example.com/articles/story"
+        val poster = "../media/poster.png"
+        val markdown = """<video poster="$poster" src="https://example.com/movie.mp4"></video>"""
+        val calls = mutableListOf<String>()
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { url, _ ->
+            calls += url
+            SyncLocalImage(url, "image/png", png())
+        }
+
+        assertEquals(listOf(poster), OfflineImagePolicy.references(markdown, base))
+        assertEquals(OfflineImageReport(1, 1, 1), capture.prepare(article, markdown, baseUrl = base))
+        assertEquals(listOf("https://example.com/media/poster.png"), calls)
+        assertNotNull(store.resolveFile(article, poster))
+        val rendered = store.resolveMarkdown(article, markdown)
+        assertTrue(rendered.contains("poster=" + '"' + "file:"))
+        assertTrue(rendered.contains("src=" + '"' + "https://example.com/movie.mp4"))
+    }
+
     @Test fun ambiguousOrInvalidSrcsetCandidatesAreIgnoredConservatively() {
         val markdown = """
             <img src="../safe.png" srcset="data:image/png;base64,AAAA 1x, ../other.png 2x">

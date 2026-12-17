@@ -120,3 +120,6 @@ P0.4 fase 15 validada: CI 49980300263 SUCCESS 249/249 JVM no SHA a92f256963a8377
 
 
 P0.4 fase 16 validada: CI 49984100555 SUCCESS 250/250 JVM. OfflineImagePolicy decodifica character references HTML na URL de rede usando Html.fromHtml após proteger ângulos literais; raw reference continua sendo a chave local/sync. Comprimento e whitespace são revalidados após decode e a policy HTTPS/443/sem credenciais/DNS público permanece. Testes de named/numeric ampersand, scheme decimal/named rejeitado, query, srcset, raw-key storage, worker, late-media e legacy pack entre duas bibliotecas passaram. Sem dependência ou schema novo. Video poster, SVG, data-src e decoder HTML5 completo não incluídos.
+
+
+P0.4 fase 17 candidata: HTML video[poster] entra no mesmo pipeline de imagem; video[src] permanece excluído para não baixar mídia de vídeo. Substituição de token mantém atributos e raw key; validação de rede/bytes/MIME é compartilhada. Testes parser/capture/worker/reader/duas bibliotecas preparados; CI pendente.
