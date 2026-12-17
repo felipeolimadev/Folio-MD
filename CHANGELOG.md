@@ -3,7 +3,7 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
-- [folio-capture-059] [main] **Offline:** Suporta imagens Markdown reference-style (full/collapsed/shortcut), preservando definições compartilhadas com links e títulos na renderização local. Validação pendente.
+- [folio-capture-059] [main] **Offline:** Suporta imagens Markdown reference-style (full/collapsed/shortcut), preservando definições compartilhadas com links e títulos na renderização local. Validado no CI 49978611076 (247/247 JVM).
 
 - [folio-capture-058] [main] **Compatibilidade:** Preserva a leitura de mídia tardia com URL absoluta HTTPS quando o artigo não possui URL base. Validado no CI 49977493248 (245/245 JVM).
 
