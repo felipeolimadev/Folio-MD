@@ -75,6 +75,22 @@ internal fun clampImageViewerPan(
     return Offset(offset.x.coerceIn(-maxX, maxX), offset.y.coerceIn(-maxY, maxY))
 }
 
+internal fun imageViewerOffsetForGesture(
+    offset: Offset,
+    currentScale: Float,
+    nextScale: Float,
+    centroid: Offset,
+    panChange: Offset,
+    fittedImage: Size,
+    viewport: Size,
+): Offset {
+    val viewportCenter = Offset(viewport.width / 2f, viewport.height / 2f)
+    val focalPoint = centroid - viewportCenter
+    val scaleRatio = nextScale / currentScale.coerceAtLeast(1f)
+    val anchoredOffset = focalPoint + (offset - focalPoint) * scaleRatio
+    return clampImageViewerPan(anchoredOffset + panChange, nextScale, fittedImage, viewport)
+}
+
 @Composable
 internal fun FolioImageViewer(imageUri: String, onDismiss: () -> Unit) {
     val painter = rememberAsyncImagePainter(model = imageUri)
@@ -113,15 +129,18 @@ internal fun FolioImageViewerSurface(
             Size(viewportSize.width.toFloat(), viewportSize.height.toFloat()),
         )
     }
-    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+    val transformState = rememberTransformableState { centroid, zoomChange, panChange, _ ->
         val nextScale = nextImageViewerScale(scale, zoomChange)
-        scale = nextScale
-        offset = clampImageViewerPan(
-            offset + panChange,
-            nextScale,
-            fittedImage,
-            Size(viewportSize.width.toFloat(), viewportSize.height.toFloat()),
+        offset = imageViewerOffsetForGesture(
+            offset = offset,
+            currentScale = scale,
+            nextScale = nextScale,
+            centroid = centroid,
+            panChange = panChange,
+            fittedImage = fittedImage,
+            viewport = Size(viewportSize.width.toFloat(), viewportSize.height.toFloat()),
         )
+        scale = nextScale
     }
     LaunchedEffect(fittedImage, scale) {
         offset = clampImageViewerPan(
@@ -146,13 +165,13 @@ internal fun FolioImageViewerSurface(
             modifier = Modifier
                 .fillMaxSize()
                 .clipToBounds()
+                .transformable(state = transformState)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                     translationX = offset.x
                     translationY = offset.y
-                }
-                .transformable(state = transformState),
+                },
         )
 
         if (loading) {
@@ -178,7 +197,7 @@ internal fun FolioImageViewerSurface(
                 onClick = onDismiss,
                 size = 48.dp,
                 label = "Fechar imagem",
-                surface = Color(0xB30E1210),
+                surface = Color(0xB32B3832),
             ) {
                 androidx.compose.material3.Icon(Icons.Outlined.Close, null, tint = Color.White)
             }
@@ -192,7 +211,7 @@ internal fun FolioImageViewerSurface(
                     onClick = { scale = 1f; offset = Offset.Zero },
                     size = 48.dp,
                     label = "Redefinir zoom",
-                    surface = Color(0xB30E1210),
+                    surface = Color(0xB32B3832),
                 ) {
                     androidx.compose.material3.Icon(Icons.Outlined.ZoomOutMap, null, tint = Color.White)
                 }

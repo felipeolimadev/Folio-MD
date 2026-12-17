@@ -45,6 +45,32 @@ class FolioImageViewerTest {
         assertEquals(Size.Zero, fittedImageViewerSize(Size(120f, 80f), Size.Zero))
     }
 
+    @Test fun pinchZoomKeepsTheFocalPointUnderTheGestureCentroid() {
+        val zoomedAroundRightSide = imageViewerOffsetForGesture(
+            offset = Offset.Zero,
+            currentScale = 1f,
+            nextScale = 2f,
+            centroid = Offset(75f, 50f),
+            panChange = Offset.Zero,
+            fittedImage = Size(100f, 100f),
+            viewport = Size(100f, 100f),
+        )
+        assertEquals(-25f, zoomedAroundRightSide.x, 0.001f)
+        assertEquals(0f, zoomedAroundRightSide.y, 0.001f)
+
+        val zoomedAroundCenter = imageViewerOffsetForGesture(
+            offset = Offset.Zero,
+            currentScale = 1f,
+            nextScale = 2f,
+            centroid = Offset(50f, 50f),
+            panChange = Offset.Zero,
+            fittedImage = Size(100f, 100f),
+            viewport = Size(100f, 100f),
+        )
+        assertEquals(0f, zoomedAroundCenter.x, 0.001f)
+        assertEquals(0f, zoomedAroundCenter.y, 0.001f)
+    }
+
     @Test fun zoomAndPanStayInsideTheImageBounds() {
         assertEquals(6f, nextImageViewerScale(5f, 2f), 0f)
         assertEquals(1f, nextImageViewerScale(2f, 0.1f), 0f)
