@@ -73,9 +73,9 @@ internal class DriveLateMediaReceiver(
      */
     suspend fun auditCompleted(after: String, limit: Int = 4): LateMediaReplayPage {
         require(limit in 1..8)
-        val files = completed.listFiles().orEmpty().filter {
-            it.isFile && it.name.matches(Regex("[0-9a-f]{64}")) && it.name > after
-        }.sortedBy { it.name }.take(limit)
+        val files = BoundedDirectoryPage.after(completed, after, limit) {
+            it.matches(COMPLETED_NAME)
+        }?.files.orEmpty()
         var failures = 0
         for (file in files) {
             active()
@@ -125,9 +125,9 @@ internal class DriveLateMediaReceiver(
 
     suspend fun replay(after: String, limit: Int = 4): LateMediaReplayPage {
         require(limit in 1..8)
-        val files = inbox.listFiles().orEmpty().filter {
-            it.isFile && it.name.matches(Regex("[0-9a-f]{64}")) && it.name > after
-        }.sortedBy { it.name }.take(limit)
+        val files = BoundedDirectoryPage.after(inbox, after, limit) {
+            it.matches(COMPLETED_NAME)
+        }?.files.orEmpty()
         var failures = 0
         var quarantined = 0
         var deferred = 0
@@ -205,6 +205,7 @@ internal class DriveLateMediaReceiver(
     }
 
     companion object {
+        private val COMPLETED_NAME = Regex("[0-9a-f]{64}")
         internal const val MISSING_DELAY = 6L * 60 * 60 * 1000
         internal const val MAX_MISSING_DELAY = 7L * 24 * 60 * 60 * 1000
     }

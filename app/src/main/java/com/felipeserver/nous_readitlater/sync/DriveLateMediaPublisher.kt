@@ -115,8 +115,9 @@ internal class DriveLateMediaPublisher(
         return File(deferred, entry.id + ".retry")
     }
 
-    private fun parkedFiles(): List<File> = deferred.listFiles().orEmpty()
-        .filter { it.isFile && it.name.matches(Regex("[0-9a-f]{64}[.]json")) }
+    private fun parkedFiles(): List<File> = BoundedDirectoryPage.oldest(deferred, MAX_PARKED) {
+        it.matches(PARKED_NAME)
+    }?.files.orEmpty()
 
     /** Reclaim only stages whose exact body is no longer current. */
     suspend fun maintainDeferred() {
@@ -228,6 +229,7 @@ internal class DriveLateMediaPublisher(
     companion object {
         internal const val RETRY_DELAY = 24L * 60 * 60 * 1000
         private const val MAX_PARKED = 8
+        private val PARKED_NAME = Regex("[0-9a-f]{64}[.]json")
         private const val MAX_STAGE = 8 * 1024 * 1024
         private const val PACK_PREFIX = "folio-v2-pack-"
     }
