@@ -44,6 +44,7 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
                 SyncLocalImage(reference, mime, file.readBytes())
             }
             val image = restored ?: readLocalImage(reference, baseUrl) ?: return@forEach
+            if (!isSupportedRaster(image.mimeType, image.bytes)) return@forEach
             found.putIfAbsent(image.originalRef, image)
         }
         previews.fileFor(articleId)?.let { file ->
@@ -55,10 +56,12 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
     }
 
     suspend fun saveRestored(articleId: String, originalRef: String, mimeType: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
+        if (!isSupportedRaster(mimeType, bytes)) return@withContext
         synchronized(writeGate) { writeImage(articleId, originalRef, mimeType, bytes) }
     }
 
     internal suspend fun saveCaptured(articleId: String, image: SyncLocalImage): Boolean = withContext(Dispatchers.IO) {
+        if (!isSupportedRaster(image.mimeType, image.bytes)) return@withContext false
         synchronized(writeGate) {
             if (resolvedFile(articleId, image.originalRef) != null) false
             else if (root.walkTopDown().filter { it.isFile }.sumOf { it.length() } + image.bytes.size > MAX_CAPTURE_STORAGE) false
@@ -128,8 +131,7 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
 
     private fun writeImage(articleId: String, originalRef: String, mimeType: String, bytes: ByteArray) {
         require(articleId.isNotBlank() && originalRef.isNotBlank())
-        require(mimeType.startsWith("image/", ignoreCase = true))
-        require(bytes.isNotEmpty())
+        require(isSupportedRaster(mimeType, bytes))
         val directory = articleDirectory(articleId)
         directory.mkdirs()
         val target = File(directory, referenceKey(originalRef))
@@ -294,6 +296,12 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
                 else -> "image/jpeg"
             }
         return SyncLocalImage(reference, mime, bytes)
+    }
+
+    private fun isSupportedRaster(mimeType: String, bytes: ByteArray): Boolean {
+        if (bytes.size !in 1..MAX_MEDIA_BYTES) return false
+        val detected = OfflineImagePolicy.rasterMime(bytes) ?: return false
+        return detected.equals(mimeType.substringBefore(';').trim(), ignoreCase = true)
     }
 
     private fun resolvedFile(articleId: String, reference: String): File? {
