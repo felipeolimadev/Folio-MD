@@ -11,6 +11,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.CancellationException
 import com.felipeserver.nous_readitlater.processing.KleadProcessor
 import com.felipeserver.nous_readitlater.sync.DriveSyncSession
+import com.felipeserver.nous_readitlater.sync.DriveBindingCoordinator
 import com.felipeserver.nous_readitlater.sync.OfflineMediaScheduler
 import com.felipeserver.nous_readitlater.data.SourceKind
 import kotlinx.coroutines.CoroutineScope
@@ -67,6 +68,14 @@ class ReaderApplication : Application() {
             }
         }
         backgroundScope.launch {
+            try {
+                DriveBindingCoordinator.reconcile(this@ReaderApplication, articleRepository)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Fail closed: no sync scheduling after failed reconciliation.
+                return@launch
+            }
             articleRepository.observeSyncAccount().collectLatest { accountId ->
                 if (accountId == null) return@collectLatest
                 if (DriveSyncSession.read(this@ReaderApplication)?.id == accountId) {

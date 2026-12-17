@@ -88,8 +88,7 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
     }
 
     suspend fun confirmConnection(account: DriveAccount) {
-        repository.beginSync(account.id)
-        DriveSyncSession.activate(app, account)
+        DriveBindingCoordinator.connect(app, repository, account)
         active = account
         candidateId = null
         candidateEmail = null
@@ -125,6 +124,16 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
         }
     }
 
+    LaunchedEffect(repository) {
+        try {
+            active = DriveBindingCoordinator.reconcile(app, repository)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            active = null
+            notice = GoogleAuthDiagnostics.describe("drive", error)
+        }
+    }
     LaunchedEffect(active?.id) {
         val account = active ?: return@LaunchedEffect
         repository.observePendingSyncCount(account.id).collect { pendingCount = it }
@@ -195,8 +204,7 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
                 }
                 FolioSecondaryAction(enabled = !busy && !pendingConsent, onClick = {
                     launchAction {
-                        DriveSyncSession.disconnect(app)
-                        repository.disconnectSync(account.id)
+                        DriveBindingCoordinator.disconnect(app, repository, account.id)
                         active = null
                         pendingCount = 0
                         lastSuccess = 0L

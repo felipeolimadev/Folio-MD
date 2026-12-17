@@ -87,12 +87,14 @@ class ArticleRepository(
     suspend fun beginSync(accountId: String) = withContext(Dispatchers.IO) {
         require(accountId.isNotBlank())
         database.withTransaction {
-            syncPreferences.edit().putString("active_account", accountId).commit()
             dao.allArticles().forEach { article ->
                 val states = syncDao.states(accountId, article.id).associateBy { it.field }
                 val annotationFields = annotationDao.all(article.id).associate { ANNOTATION_PREFIX + it.id to it.syncValue() }
                 val fields = (articleSyncFields(article) + annotationFields).filterKeys { it !in states }
                 if (fields.isNotEmpty()) enqueueSync(accountId, article.id, fields)
+            }
+            check(syncPreferences.edit().putString("active_account", accountId).commit()) {
+                "Não foi possível persistir o vínculo de sincronização."
             }
         }
         // Migrate legacy notes after binding the new account, never to a previous account.
@@ -102,7 +104,11 @@ class ArticleRepository(
     suspend fun disconnectSync(accountId: String) = withContext(Dispatchers.IO) {
         // Serialize account changes with guarded media writes and body merges.
         database.withTransaction {
-            if (currentSyncAccount() == accountId) syncPreferences.edit().remove("active_account").commit()
+            if (currentSyncAccount() == accountId) {
+                check(syncPreferences.edit().remove("active_account").commit()) {
+                    "Não foi possível persistir a desconexão."
+                }
+            }
         }
     }
 

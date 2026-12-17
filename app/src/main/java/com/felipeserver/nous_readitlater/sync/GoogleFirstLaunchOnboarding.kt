@@ -116,8 +116,7 @@ fun GoogleFirstLaunchOnboarding(
                 showOnboarding = false
             },
             onSyncGranted = { account ->
-                repository.beginSync(account.id)
-                DriveSyncSession.activate(app, account)
+                DriveBindingCoordinator.connect(app, repository, account)
             },
         )
     } else {

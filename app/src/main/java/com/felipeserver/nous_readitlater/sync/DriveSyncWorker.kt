@@ -71,9 +71,11 @@ object DriveSyncSession {
     }
 
     fun activate(context: Context, account: DriveAccount): DriveAccount {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_SUBJECT, account.id).putString(KEY_EMAIL, account.email)
-            .putString(statusKey(account.id), "scheduled").remove(errorKey(account.id)).apply()
+            .putString(statusKey(account.id), "scheduled").remove(errorKey(account.id)).commit()) {
+            "Não foi possível persistir a sessão de sincronização."
+        }
         schedule(context, account.id)
         return account
     }
@@ -92,7 +94,9 @@ object DriveSyncSession {
     fun disconnect(context: Context) {
         val activeId = read(context)?.id
         activeId?.let { markRunning(it, false) }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit()) {
+            "Não foi possível persistir a desconexão da sessão."
+        }
         WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK)
         activeId?.let { WorkManager.getInstance(context).cancelUniqueWork(oneShotName(it)) }
     }
