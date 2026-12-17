@@ -136,6 +136,15 @@ class OfflineImageCaptureTest {
             inspectOfflineImages(store, article, markdown, pending = false, baseUrl = base))
     }
 
+    @Test fun syncStoreDoesNotExportUnpersistedRelativeWebAssets() = runBlocking {
+        val store = SyncMediaStore(context)
+        val markdown = "![relative](../images/not-captured.png)"
+
+        assertTrue(store.localImages(
+            UUID.randomUUID().toString(), markdown, "https://example.com/articles/story",
+        ).isEmpty())
+    }
+
     @Test fun addressPolicyRejectsLocalAndSpecialNetworks() {
         for (host in listOf("127.0.0.1", "10.0.0.1", "192.168.1.2", "172.16.1.2",
             "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fc00::1", "fe80::1",

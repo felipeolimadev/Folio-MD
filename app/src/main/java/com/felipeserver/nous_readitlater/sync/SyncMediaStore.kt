@@ -175,10 +175,8 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
         if (reference.startsWith("http://", true) || reference.startsWith("https://", true)) {
             return readCachedRemoteImage(reference)
         }
-        val resolvedRemote = OfflineImagePolicy.resolveUrl(reference, baseUrl)
-        if (resolvedRemote != null) {
-            return readCachedRemoteImage(resolvedRemote)?.copy(originalRef = reference)
-        }
+        // Relative web assets are included only from the bounded, persisted offline capture.
+        // Do not export an arbitrary Coil cache entry for a protocol-relative/private host.
         if (reference.startsWith("data:image/", ignoreCase = true)) {
             val comma = reference.indexOf(',')
             if (comma < 0) return null

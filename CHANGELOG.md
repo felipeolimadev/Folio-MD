@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-057] [main] **Segurança:** Impede exportar cache Coil arbitrário para imagens web relativas; somente capturas persistidas pelo fetcher limitado entram no sync. Validação pendente.
+
 - [folio-capture-056] [main] **Offline:** Resolve imagens Markdown inline relativas com base HTTPS do artigo, preservando a referência original para storage e sync; inclui descritores tardios e revalidação no receptor. Validação pendente.
 
 - [folio-capture-055] [main] **Offline:** Reconhece títulos comuns em imagens Markdown inline sem contaminar a URL; mantém política de rede e limites atuais. Validado no CI 49973948649 (238/238 JVM).
