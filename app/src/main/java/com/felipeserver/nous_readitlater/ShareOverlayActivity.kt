@@ -49,6 +49,7 @@ import com.felipeserver.nous_readitlater.data.SharedInputParser
 import com.felipeserver.nous_readitlater.data.ArticleDatabase
 import com.felipeserver.nous_readitlater.data.CaptureQueueEntry
 import com.felipeserver.nous_readitlater.data.CaptureStage
+import com.felipeserver.nous_readitlater.data.CaptureFailureCode
 import com.felipeserver.nous_readitlater.data.CaptureBatch
 import com.felipeserver.nous_readitlater.data.CaptureQueueScheduler
 import com.nous.designsystem.ui.glass.*
@@ -182,7 +183,14 @@ internal sealed interface CaptureOutcome {
     data class Saved(val articleId: String) : CaptureOutcome
     data object Queued : CaptureOutcome
     data object Failed : CaptureOutcome
+    data class Rejected(val code: CaptureFailureCode) : CaptureOutcome
     data object Cancelled : CaptureOutcome
+}
+
+internal fun captureFailureGuidance(code: CaptureFailureCode): String = when (code) {
+    CaptureFailureCode.EmptyBody -> "Sem conteúdo legível. Abra o site original."
+    CaptureFailureCode.BrowserRequired -> "Abra a página no navegador. Selecione o texto e use Salvar no Folio."
+    CaptureFailureCode.AccessRequired -> "Acesso restrito. Abra o site original no navegador."
 }
 
 /** Called only after enqueue has committed. A timeout acknowledges the durable
@@ -203,7 +211,7 @@ internal suspend fun awaitCaptureOutcome(
     val entry = terminal.single()
     return when (entry?.status) {
         "saved" -> entry.articleId?.let { CaptureOutcome.Saved(it) } ?: CaptureOutcome.Failed
-        "failed" -> CaptureOutcome.Failed
+        "failed" -> CaptureFailureCode.fromStored(entry.failureCode)?.let { CaptureOutcome.Rejected(it) } ?: CaptureOutcome.Failed
         "cancelled" -> CaptureOutcome.Cancelled
         else -> CaptureOutcome.Failed
     }
@@ -334,9 +342,10 @@ internal class ShareCaptureViewModel(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
                 _state.value = ShareCaptureState.Failed(
-                    if (selectedText) "Não foi possível salvar o texto. Tente novamente."
+                    CaptureFailureCode.fromFailure(failure)?.let(::captureFailureGuidance)
+                        ?: if (selectedText) "Não foi possível salvar o texto. Tente novamente."
                     else "Confira sua conexão e tente novamente.",
                     presentation = initialPresentation,
                 )
@@ -351,6 +360,9 @@ internal class ShareCaptureViewModel(
                     sharedText = null
                     ShareCaptureState.Queued(initialPresentation)
                 }
+                is CaptureOutcome.Rejected -> ShareCaptureState.Failed(
+                    captureFailureGuidance(outcome.code), presentation = initialPresentation,
+                )
                 CaptureOutcome.Failed -> ShareCaptureState.Failed(
                     "Não foi possível concluir o salvamento. Tente novamente.",
                     presentation = initialPresentation,
@@ -647,7 +659,7 @@ private fun ShareCaptureSlot(
                     val thumbnail = state.presentation.thumbnail
                     if (thumbnail != null) AsyncImage(model = thumbnail, contentDescription = null,
                         contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    else Icon(if (state.presentation.source == "Texto compartilhado") Icons.Outlined.Description else Icons.Outlined.Link,
+                    else Icon(if (state.presentation.source in setOf("Texto compartilhado", "Texto selecionado")) Icons.Outlined.Description else Icons.Outlined.Link,
                         null, tint = FolioPalette.Olive)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

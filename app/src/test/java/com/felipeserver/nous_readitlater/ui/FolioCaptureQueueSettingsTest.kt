@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.felipeserver.nous_readitlater.*
 import com.felipeserver.nous_readitlater.data.CaptureQueueSummary
+import com.felipeserver.nous_readitlater.data.CaptureFailureCode
 import com.github.takahirom.roborazzi.*
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -54,7 +55,7 @@ class FolioCaptureQueueSettingsTest {
             FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).padding(20.dp).testTag("queue-preview")) {
                     FolioCaptureQueuePanel(2, listOf(
-                        CaptureQueueSummary("failed", "https://example.com/article", "failed", 4),
+                        CaptureQueueSummary("failed", "https://example.com/article", "failed", 4, "browser_required"),
                         CaptureQueueSummary("pending", "Outro artigo", "downloading", 1),
                     ), true, 0, onToggle = {}, onPrevious = {}, onNext = {},
                         onRetry = { retried = it }, onCancel = { cancelled = it }, onAlertsChange = {})
@@ -63,6 +64,7 @@ class FolioCaptureQueueSettingsTest {
         }
         compose.onNodeWithText("Avisos de falha").assertIsDisplayed()
         compose.onNodeWithText("Falha no salvamento").assertIsDisplayed()
+        compose.onNodeWithText(captureFailureGuidance(CaptureFailureCode.BrowserRequired)).assertIsDisplayed()
         compose.onNodeWithText("Baixando artigo").assertIsDisplayed()
         val file = File("build/outputs/roborazzi/previews/capture-queue-$suffix.png").absoluteFile
         requireNotNull(file.parentFile).mkdirs()

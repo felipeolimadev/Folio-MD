@@ -202,3 +202,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-capture-024] [main] **Novidades:** Integra a opção Salvar no Folio ao menu de seleção de texto do Android, com captura literal pela fila persistente e confirmação no card existente. Validação pendente.
 
 - [folio-capture-025] [main] **Melhorias:** Prepara diagnósticos persistentes de captura sem corpo, dependente de navegador ou com restrição de acesso. Armazena somente códigos locais, preservando a fila e o conteúdo existente. Interface e validação pendentes.
+
+- [folio-capture-026] [main] **Melhorias:** Exibe orientações de falha de captura no card, na adição manual e na fila de salvamentos. Usa ícone de texto para seleção literal. Validação visual pendente.

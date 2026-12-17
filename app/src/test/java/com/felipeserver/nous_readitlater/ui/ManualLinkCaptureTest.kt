@@ -61,6 +61,7 @@ class ManualLinkCaptureTest {
         assertEquals("Link salvo na biblioteca", manualCaptureConfirmation(CaptureOutcome.Saved("id")))
         assertEquals("Link na fila. Acompanhe em Ajustes > Salvamentos.", manualCaptureConfirmation(CaptureOutcome.Queued))
         assertNull(manualCaptureConfirmation(CaptureOutcome.Failed))
+        assertNull(manualCaptureConfirmation(CaptureOutcome.Rejected(com.felipeserver.nous_readitlater.data.CaptureFailureCode.AccessRequired)))
         assertNull(manualCaptureConfirmation(CaptureOutcome.Cancelled))
     }
 }
@@ -93,4 +94,23 @@ class ManualLinkBatchPreviewTest {
         requireNotNull(file.parentFile).mkdirs()
         compose.onNodeWithTag("batch-preview").captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
+
+    @Test fun failureLight() = failurePreview(false, "light")
+    @Test fun failureDark() = failurePreview(true, "dark")
+
+    private fun failurePreview(dark: Boolean, suffix: String) {
+        val guidance = captureFailureGuidance(com.felipeserver.nous_readitlater.data.CaptureFailureCode.BrowserRequired)
+        compose.setContent {
+            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+                Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("manual-failure-preview")) {
+                    ManualLinkSheetContent("https://example.com/article", {}, guidance, false, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithText(guidance).assertIsDisplayed()
+        val file = File("build/outputs/roborazzi/previews/manual-link-browser-required-$suffix.png").absoluteFile
+        requireNotNull(file.parentFile).mkdirs()
+        compose.onNodeWithTag("manual-failure-preview").captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
+    }
+
 }

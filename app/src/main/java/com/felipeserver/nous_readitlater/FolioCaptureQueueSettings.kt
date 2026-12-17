@@ -22,6 +22,7 @@ import com.felipeserver.nous_readitlater.data.ArticleDatabase
 import com.felipeserver.nous_readitlater.data.CaptureQueueScheduler
 import com.felipeserver.nous_readitlater.data.CaptureQueueSummary
 import com.felipeserver.nous_readitlater.data.CaptureStage
+import com.felipeserver.nous_readitlater.data.CaptureFailureCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -136,6 +137,12 @@ internal fun FolioCaptureQueuePanel(
                             else -> CaptureStage.fromStatus(item.status)?.label ?: "Processando"
                         }, style = MaterialTheme.typography.bodySmall,
                             color = if (item.status == "failed") FolioPalette.Clay else FolioPalette.Secondary)
+                        if (item.status == "failed") {
+                            CaptureFailureCode.fromStored(item.failureCode)?.let { code ->
+                                Text(captureFailureGuidance(code), style = MaterialTheme.typography.bodySmall,
+                                    color = FolioPalette.Secondary)
+                            }
+                        }
                         if (confirm == item.id) {
                             Text("Descartar esta solicitação? Artigos já salvos não serão apagados.",
                                 style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)

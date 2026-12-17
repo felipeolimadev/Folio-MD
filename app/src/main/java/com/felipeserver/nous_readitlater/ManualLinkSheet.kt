@@ -108,6 +108,7 @@ internal fun ManualLinkSheet(onDismiss: () -> Unit, onAccepted: (String) -> Unit
                         }
                         when (outcome) {
                             is CaptureOutcome.Saved, CaptureOutcome.Queued -> manualCaptureConfirmation(outcome)?.let(onAccepted)
+                            is CaptureOutcome.Rejected -> error = captureFailureGuidance(outcome.code)
                             CaptureOutcome.Failed -> error = "Não foi possível concluir o salvamento. Tente novamente."
                             CaptureOutcome.Cancelled -> {
                                 error = "Salvamento cancelado. Você pode enviar o link novamente."
@@ -214,7 +215,7 @@ internal suspend fun submitManualLink(
 internal fun manualCaptureConfirmation(outcome: CaptureOutcome): String? = when (outcome) {
     is CaptureOutcome.Saved -> "Link salvo na biblioteca"
     CaptureOutcome.Queued -> "Link na fila. Acompanhe em Ajustes > Salvamentos."
-    CaptureOutcome.Failed, CaptureOutcome.Cancelled -> null
+    CaptureOutcome.Failed, CaptureOutcome.Cancelled, is CaptureOutcome.Rejected -> null
 }
 
 @Preview(name = "Manual link · claro", showBackground = true)

@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import com.felipeserver.nous_readitlater.data.CaptureQueueEntry
 import com.felipeserver.nous_readitlater.data.CaptureStage
+import com.felipeserver.nous_readitlater.data.CaptureFailureCode
 
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -260,6 +261,10 @@ class ShareCaptureSheetTest {
         assertEquals(CaptureOutcome.Saved("article"), awaitCaptureOutcome(flowOf(row.copy(status = "saved", articleId = "article"))))
         assertEquals(CaptureOutcome.Failed, awaitCaptureOutcome(flowOf(row.copy(status = "saved"))))
         assertEquals(CaptureOutcome.Failed, awaitCaptureOutcome(flowOf(row.copy(status = "failed"))))
+        assertEquals(CaptureOutcome.Rejected(CaptureFailureCode.BrowserRequired),
+            awaitCaptureOutcome(flowOf(row.copy(status = "failed", failureCode = "browser_required"))))
+        assertEquals(CaptureOutcome.Failed,
+            awaitCaptureOutcome(flowOf(row.copy(status = "failed", failureCode = "unknown"))))
         assertEquals(CaptureOutcome.Failed, awaitCaptureOutcome(flowOf(null)))
         assertEquals(CaptureOutcome.Cancelled, awaitCaptureOutcome(flowOf(row.copy(status = "cancelled"))))
         assertEquals(CaptureOutcome.Queued, awaitCaptureOutcome(flowOf(row), waitMillis = 0))
@@ -446,6 +451,15 @@ class ShareCaptureSheetTest {
         compose.onNodeWithText("Tentar novamente").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, retries) }
         capture("error")
+        val guidance = captureFailureGuidance(CaptureFailureCode.BrowserRequired)
+        compose.runOnIdle { state.value = ShareCaptureState.Failed(guidance, presentation = metadata) }
+        compose.onNodeWithText(guidance, useUnmergedTree = true).assertIsDisplayed()
+        capture("browser-required")
+        compose.runOnIdle { state.value = ShareCaptureState.Saving(
+            CapturePresentation("Trecho de artigo selecionado", "Texto selecionado"), CaptureStage.Persisting) }
+        compose.onNodeWithText("Texto selecionado", useUnmergedTree = true).assertIsDisplayed()
+        capture("selected-text")
+        compose.runOnIdle { state.value = ShareCaptureState.Failed(guidance, presentation = metadata) }
         compose.onNodeWithText("Fechar").performClick()
         compose.runOnIdle { assertEquals(1, closes) }
         compose.runOnIdle { state.value = ShareCaptureState.Failed("Conteúdo inválido.", canRetry = false) }
@@ -502,6 +516,19 @@ class ShareCaptureSheetTest {
             drainMain()
             assertTrue(!(model.state.value as ShareCaptureState.Failed).canRetry)
         }
+    }
+
+
+    @Test fun typedFailureShowsGuidanceAndRemainsRetryable() {
+        val model = ShareCaptureViewModel(
+            captureContent = { error("must use queue") },
+            queuedCapture = { _, _, _, _ -> CaptureOutcome.Rejected(CaptureFailureCode.BrowserRequired) },
+        )
+        model.start("https://example.com/dynamic", null)
+        drainMain()
+        val state = model.state.value as ShareCaptureState.Failed
+        assertEquals(captureFailureGuidance(CaptureFailureCode.BrowserRequired), state.message)
+        assertTrue(state.canRetry)
     }
 
 }
