@@ -18,7 +18,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-data class GoogleSignIn(val email: String, val subject: String, val idToken: String)
+data class GoogleSignIn(val email: String, val subject: String)
 sealed interface DriveAuthorizationResult {
     data class Granted(val accessToken: String) : DriveAuthorizationResult
     data class RequiresUserConsent(val pendingIntent: IntentSender) : DriveAuthorizationResult
@@ -28,6 +28,7 @@ sealed interface DriveAuthorizationResult {
 object DriveAuthorization {
     const val APP_DATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
     private val appDataScope = Scope(APP_DATA_SCOPE)
+    private val idTokenVerifier = GoogleIdTokenVerifier.default
 
     suspend fun signIn(activity: Activity, webClientId: String): GoogleSignIn {
         val clientId = webClientId.trim()
@@ -41,8 +42,8 @@ object DriveAuthorization {
             "Unexpected Google credential type"
         }
         val google = GoogleIdTokenCredential.createFrom(credential.data)
-        val identity = GoogleIdTokenClaims.parse(google.idToken, google.id, clientId)
-        return GoogleSignIn(identity.email, identity.subject, google.idToken)
+        val identity = idTokenVerifier.verify(google.idToken, google.id, clientId)
+        return GoogleSignIn(identity.email, identity.subject)
     }
 
     /** Requests appDataFolder access. Resolve RequiresUserConsent.pendingIntent in the foreground UI. */

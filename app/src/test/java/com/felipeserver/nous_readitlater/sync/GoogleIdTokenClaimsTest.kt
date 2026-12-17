@@ -14,11 +14,11 @@ class GoogleIdTokenClaimsTest {
         audience: String = clientId,
         subject: String = "google-subject-123",
         email: String = "reader@example.test",
-        verified: Boolean = true,
-        issuedAt: Long = now - 60,
-        expiresAt: Long = now + 3600,
-        notBefore: Long? = null,
-        authorizedParty: String? = null,
+        verified: Any? = true,
+        issuedAt: Any = now - 60,
+        expiresAt: Any = now + 3600,
+        notBefore: Any? = null,
+        authorizedParty: Any? = null,
         signature: String = "signature",
     ): String {
         val header = JSONObject().put("alg", "RS256").put("typ", "JWT")
@@ -38,7 +38,7 @@ class GoogleIdTokenClaimsTest {
     }
 
     @Test fun acceptsConsistentGoogleClaimsAndReturnsOnlySubjectAndEmail() {
-        val identity = GoogleIdTokenClaims.parse(token(), "Reader@example.test", clientId, now)
+        val identity = GoogleIdTokenClaims.parseVerified(token(), "Reader@example.test", clientId, now)
         assertEquals("google-subject-123", identity.subject)
         assertEquals("reader@example.test", identity.email)
     }
@@ -62,6 +62,14 @@ class GoogleIdTokenClaimsTest {
         assertFails(token(subject = ""))
     }
 
+    @Test fun rejectsWrongJsonTypesForSecuritySensitiveClaims() {
+        assertFails(token(verified = "true"))
+        assertFails(token(issuedAt = (now - 60).toString()))
+        assertFails(token(expiresAt = (now + 3600).toString()))
+        assertFails(token(notBefore = (now - 60).toString()))
+        assertFails(token(authorizedParty = 123))
+    }
+
     @Test fun rejectsMalformedStructurePayloadAndOversizedToken() {
         assertFails("only.two")
         assertFails("header.@@@@.signature")
@@ -69,15 +77,15 @@ class GoogleIdTokenClaimsTest {
         assertFails("x".repeat(16 * 1024 + 1))
     }
 
-    @Test fun doesNotClaimToVerifyJwtSignature() {
-        // Parsing validates claims only; the opaque signature is intentionally not verified here.
-        val identity = GoogleIdTokenClaims.parse(token(signature = "not-verified"), "reader@example.test", clientId, now)
+    @Test fun claimsParserAloneDoesNotVerifyJwtSignature() {
+        // Production sign-in calls GoogleIdTokenVerifier before this claims-only parser.
+        val identity = GoogleIdTokenClaims.parseVerified(token(signature = "not-verified"), "reader@example.test", clientId, now)
         assertEquals("google-subject-123", identity.subject)
     }
 
     private fun assertFails(value: String) {
         assertTrue(runCatching {
-            GoogleIdTokenClaims.parse(value, "reader@example.test", clientId, now)
+            GoogleIdTokenClaims.parseVerified(value, "reader@example.test", clientId, now)
         }.exceptionOrNull() is IllegalArgumentException)
     }
 }
