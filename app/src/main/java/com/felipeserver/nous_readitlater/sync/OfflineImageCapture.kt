@@ -96,7 +96,7 @@ internal object MarkdownMediaReferences {
                 cursor = if (commentEnd < 0) source.length else commentEnd + 3
                 continue
             }
-            val nameStart = open + 1
+            var nameStart = open + 1
             if (nameStart >= source.length) break
             if (source[nameStart] == '!' || source[nameStart] == '?' || source[nameStart] == '/') {
                 val declarationEnd = findHtmlTagEnd(source, open)
