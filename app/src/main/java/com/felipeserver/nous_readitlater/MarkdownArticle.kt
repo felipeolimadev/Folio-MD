@@ -452,15 +452,21 @@ internal class SafeArticleUriHandler(
 ) : UriHandler {
     override fun openUri(uri: String) {
         val parsed = Uri.parse(uri)
+        val isHttp = parsed.scheme.equals("http", true) || parsed.scheme.equals("https", true)
+        if (isHttp && parsed.host.equals(ReaderInternalLinks.INTERNAL_HOST, ignoreCase = true) &&
+            parsed.query.isNullOrBlank() && parsed.fragment?.isNotBlank() == true &&
+            (parsed.path.isNullOrEmpty() || parsed.path == "/")
+        ) {
+            openInternalAnchor(parsed.fragment.orEmpty())
+            return
+        }
         if (parsed.scheme.isNullOrBlank() && parsed.authority.isNullOrBlank() &&
             parsed.query.isNullOrBlank() && parsed.path.isNullOrEmpty()
         ) {
             parsed.fragment?.takeIf(String::isNotBlank)?.let(openInternalAnchor)
             return
         }
-        if ((parsed.scheme.equals("http", true) || parsed.scheme.equals("https", true)) &&
-            !parsed.host.isNullOrBlank()
-        ) {
+        if (isHttp && !parsed.host.isNullOrBlank()) {
             openHttpUrl(uri)
         }
     }

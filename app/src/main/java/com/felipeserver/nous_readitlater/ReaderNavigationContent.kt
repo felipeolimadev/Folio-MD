@@ -52,7 +52,10 @@ private val numberedSection = Regex("""(?i)^(?:part|chapter|section|parte|capít
 private val fragmentLink = Regex("""\[([^]\n]+)]\((?:https?://[^\s)#]+)?#[^\s)]+\)""")
 private val explicitHeadingAnchor = Regex("""\{#([^}\s]+)}""")
 private val htmlAnchorAttribute = Regex("""(?i)\b(?:id|name)\s*=\s*(['\"])(.*?)\1""")
-private val footnoteReferenceLink = Regex("""\[[^]]+]\(#nota-(\d+)\)""", RegexOption.IGNORE_CASE)
+private val footnoteReferenceLink = Regex(
+    """\[[^]]+]\(https://folio\.invalid/#nota-(\d+)\)""",
+    RegexOption.IGNORE_CASE,
+)
 private val whitespace = Regex("""\s+""")
 
 /** Build once from the exact parsed document used by the LazyColumn. Block numbers

@@ -80,7 +80,9 @@ internal suspend fun prepareReaderDocument(
 ): ReaderDocument {
     // Keep regex cleanup, filesystem probes and the native/JetBrains parser off the UI thread.
     val cleaned = withContext(Dispatchers.Default) { cleanedSource(markdown, title, author) }
-    val expanded = withContext(Dispatchers.Default) { ReaderFootnotes.expand(cleaned) }
+    val expanded = withContext(Dispatchers.Default) {
+        ReaderInternalLinks.promoteFragmentLinks(ReaderFootnotes.expand(cleaned))
+    }
     val source = withContext(Dispatchers.IO) {
         articleId?.let { SyncMediaStore(context.applicationContext).resolveMarkdown(it, expanded) } ?: expanded
     }
@@ -99,7 +101,9 @@ internal fun rememberReaderDocument(
     if (LocalInspectionMode.current) {
         // Compose MP is previewable without AndroidView. Show the real parser in previews.
         return remember(markdown, title, author) {
-            val source = ReaderFootnotes.expand(cleanedSource(markdown, title, author))
+            val source = ReaderInternalLinks.promoteFragmentLinks(
+                ReaderFootnotes.expand(cleanedSource(markdown, title, author)),
+            )
             documentFrom(source, parseMarkdown(source))
         }
     }

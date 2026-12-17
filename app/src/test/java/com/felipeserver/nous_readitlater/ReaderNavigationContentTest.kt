@@ -47,14 +47,16 @@ class ReaderNavigationContentTest {
     }
 
     @Test fun footnoteTargetAndBacklinksResolveToTheirOriginalBlocks() {
-        val expanded = ReaderFootnotes.expand(
-            """
-                # Article
+        val expanded = ReaderInternalLinks.promoteFragmentLinks(
+            ReaderFootnotes.expand(
+                """
+                    # Article
 
-                Body[^note] and another [^note].
+                    Body[^note] and another [^note].
 
-                [^note]: Footnote detail.
-            """.trimIndent(),
+                    [^note]: Footnote detail.
+                """.trimIndent(),
+            ),
         )
         val navigation = navigation(expanded)
         val sourceItem = navigation.itemForAnchor("folio-footnote-ref-1-1")

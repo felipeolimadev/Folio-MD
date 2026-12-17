@@ -182,7 +182,8 @@ class FolioImageViewerTest {
 
             Details content.
         """.trimIndent()
-        val parsed = parseMarkdown(markdown) as com.mikepenz.markdown.model.State.Success
+        val rendered = ReaderInternalLinks.promoteFragmentLinks(markdown)
+        val parsed = parseMarkdown(rendered) as com.mikepenz.markdown.model.State.Success
         val navigation = readerNavigationContent(parsed)
         val document = ReaderDocument(parsed, null, navigation)
         lateinit var readerState: LazyListState
@@ -191,7 +192,7 @@ class FolioImageViewerTest {
             FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
                 readerState = rememberLazyListState()
                 MarkdownArticle(
-                    markdown = markdown,
+                    markdown = rendered,
                     renderer = MarkdownRenderer.MIKEPENZ,
                     modifier = Modifier.fillMaxSize(),
                     document = document,
@@ -220,7 +221,7 @@ class FolioImageViewerTest {
 
             [^source]: Footnote explanation.
         """.trimIndent()
-        val rendered = ReaderFootnotes.expand(markdown)
+        val rendered = ReaderInternalLinks.promoteFragmentLinks(ReaderFootnotes.expand(markdown))
         val parsed = parseMarkdown(rendered) as com.mikepenz.markdown.model.State.Success
         val navigation = readerNavigationContent(parsed)
         val document = ReaderDocument(parsed, null, navigation)
@@ -262,12 +263,13 @@ class FolioImageViewerTest {
         )
 
         handler.openUri("#section-one")
+        handler.openUri("https://folio.invalid/#section-two")
         handler.openUri("https://example.com/article")
         handler.openUri("javascript:alert(1)")
         handler.openUri("?query=value#not-an-anchor")
         handler.openUri("//cdn.example.com/image.png#fragment")
 
-        assertEquals(listOf("section-one"), internal)
+        assertEquals(listOf("section-one", "section-two"), internal)
         assertEquals(listOf("https://example.com/article"), external)
     }
 
