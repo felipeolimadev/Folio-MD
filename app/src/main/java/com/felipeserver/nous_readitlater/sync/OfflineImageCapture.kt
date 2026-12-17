@@ -76,10 +76,12 @@ internal object MarkdownMediaReferences {
                         definition.titleSuffix,
                     )
                 }
+            } else if (node.type.toString().contains("HTML", ignoreCase = true)) {
+                // The scanner consumes the complete HTML source range, including nested tags.
+                // Do not walk parser children separately: doing so would re-enter <source> inside
+                // a <video> after the video scanner deliberately skipped its fallback contents.
+                refs += htmlReferences(markdown.substring(node.startOffset, node.endOffset), node.startOffset)
             } else {
-                if (node.type.toString().contains("HTML", ignoreCase = true)) {
-                    refs += htmlReferences(markdown.substring(node.startOffset, node.endOffset), node.startOffset)
-                }
                 node.children.asReversed().forEach(stack::addLast)
             }
         }
