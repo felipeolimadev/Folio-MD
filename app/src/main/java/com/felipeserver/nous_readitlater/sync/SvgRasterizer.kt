@@ -70,12 +70,27 @@ internal object SvgRasterizer {
                 SVG.registerExternalFileResolver(SVGExternalFileResolver())
                 val svg = SVG.getFromString(source)
                 val ratio = documentAspectRatio(svg) ?: return@synchronized null
+                if (svg.documentViewBox == null) {
+                    val intrinsicWidth = svg.documentWidth
+                    val intrinsicHeight = svg.documentHeight
+                    if (!intrinsicWidth.isFinite() || !intrinsicHeight.isFinite() ||
+                        intrinsicWidth <= 0f || intrinsicHeight <= 0f
+                    ) return@synchronized null
+                    // Without a viewBox AndroidSVG renders in intrinsic user units. Add the
+                    // equivalent viewBox before changing the output viewport so the drawing
+                    // scales instead of remaining in the top-left at its original pixel size.
+                    svg.setDocumentViewBox(0f, 0f, intrinsicWidth, intrinsicHeight)
+                }
                 for (longestSide in intArrayOf(MAX_DIMENSION, 1024, 768)) {
                     val width = if (ratio >= 1f) longestSide else (longestSide * ratio).roundToInt().coerceAtLeast(1)
                     val height = if (ratio >= 1f) (longestSide / ratio).roundToInt().coerceAtLeast(1) else longestSide
                     if (width > MAX_DIMENSION || height > MAX_DIMENSION ||
                         width.toLong() * height > MAX_PIXELS
                     ) continue
+                    // AndroidSVG treats root width/height as the actual viewport, even when
+                    // the supplied Canvas is larger. Normalize them to the bounded bitmap.
+                    svg.setDocumentWidth(width.toFloat())
+                    svg.setDocumentHeight(height.toFloat())
                     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     try {
                         svg.renderToCanvas(Canvas(bitmap))
@@ -106,11 +121,14 @@ internal object SvgRasterizer {
 
     private fun documentAspectRatio(svg: SVG): Float? {
         val ratio = svg.documentAspectRatio
-        if (ratio.isFinite() && ratio in 0.02f..50f) return ratio
+        // A declared viewport ratio is authoritative. Never hide an extreme width/height ratio
+        // by falling back to a more convenient viewBox ratio.
+        if (ratio.isFinite() && ratio > 0f) return ratio.takeIf { it in 0.02f..50f }
         val viewBox = svg.documentViewBox ?: return null
         val width = viewBox.width()
         val height = viewBox.height()
-        return (width / height).takeIf { width > 0f && height > 0f && it.isFinite() && it in 0.02f..50f }
+        if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return null
+        return (width / height).takeIf { it in 0.02f..50f }
     }
 
     private fun preflight(source: String): Boolean {
