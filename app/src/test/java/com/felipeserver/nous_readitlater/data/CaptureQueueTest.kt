@@ -2,6 +2,7 @@ package com.felipeserver.nous_readitlater.data
 
 import android.app.Application
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.felipeserver.nous_readitlater.processing.ArticleProcessor
@@ -151,7 +152,7 @@ class CaptureQueueTest {
                 sqlite.version = 5
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_5_6, ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11).build()
+                .addMigrations(ArticleDatabase.MIGRATION_5_6, ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11, ArticleDatabase.MIGRATION_11_12).build()
             assertEquals("Existing article", db.articleDao().getArticle(id)?.primaryMarkdown)
             val item = CaptureQueue(db.captureQueueDao()).enqueue("New capture")
             assertEquals("pending", db.captureQueueDao().get(item)?.status)
@@ -206,7 +207,7 @@ class CaptureQueueTest {
                 sqlite.version = 6
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11).build()
+                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11, ArticleDatabase.MIGRATION_11_12).build()
             val dao = db.captureQueueDao()
             val migrated = requireNotNull(db.articleDao().getArticle(articleId))
             assertEquals(original.primaryMarkdown, migrated.primaryMarkdown)
@@ -261,7 +262,7 @@ class CaptureQueueTest {
                 sqlite.version = 6
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11).build()
+                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11, ArticleDatabase.MIGRATION_11_12).build()
             assertEquals(before, db.captureQueueDao().get(id))
             assertEquals(listOf(id), db.captureQueueDao().recoverableIds(20))
             assertTrue(db.offlineMediaDao().pending("", 20).isEmpty())
@@ -462,7 +463,7 @@ class CaptureQueueTest {
                 sqlite.version = 8
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11).build()
+                .addMigrations(ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11, ArticleDatabase.MIGRATION_11_12).build()
             assertEquals(before, db.captureQueueDao().get(id))
             assertFalse(requireNotNull(db.captureQueueDao().get(id)).selectedText)
             assertEquals("Existing article", db.articleDao().getArticle(article)?.primaryMarkdown)
@@ -518,7 +519,7 @@ class CaptureQueueTest {
                 sqlite.version = 9
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11).build()
+                .addMigrations(ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11, ArticleDatabase.MIGRATION_11_12).build()
             val row = requireNotNull(db.captureQueueDao().get(id))
             assertEquals(before, row)
             assertTrue(row.selectedText)
@@ -650,6 +651,134 @@ class CaptureQueueTest {
             assertEquals("Reprocessed body", dao.getResult(id, "klead")?.markdown)
             assertEquals(.75f, dao.getArticle(id)!!.readProgress, 0f)
         } finally { db.close(); store.delete(snapshot) }
+    }
+
+    @Test fun articleContentRevisionTracksUpsertsButIgnoresReadingState() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val id = UUID.randomUUID().toString()
+        val article = ArticleEntity(id, "https://example.com/content-revision", "Original title",
+            null, null, "link", null, "Original body", null, 42L)
+        try {
+            val dao = db.articleDao()
+            dao.upsertArticle(article)
+            assertEquals(0L, dao.getArticle(id)?.contentRevision)
+
+            val read = article.copy(isRead = true, readProgress = .5f)
+            dao.upsertArticle(read)
+            assertEquals(0L, dao.getArticle(id)?.contentRevision)
+
+            dao.upsertArticle(read.copy(title = "Temporary title"))
+            assertEquals(1L, dao.getArticle(id)?.contentRevision)
+            dao.upsertArticle(read)
+            assertEquals(2L, dao.getArticle(id)?.contentRevision)
+            assertEquals(read.copy(contentRevision = 2L), dao.getArticle(id))
+        } finally { db.close() }
+    }
+
+    @Test fun reprocessRejectsAbaContentChangeEvenWhenOriginalValuesAreRestored() = runBlocking(Dispatchers.IO) {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val store = HtmlSnapshotStore(java.io.File(context.filesDir, "capture-snapshots"))
+        val id = UUID.randomUUID().toString()
+        val snapshot = store.write(id, "<p>Original HTML</p>")
+        try {
+            val dao = db.articleDao()
+            val article = ArticleEntity(id, "https://example.com/aba", "Original title",
+                null, null, "link", snapshot, "Original body", "other", 42L)
+            dao.upsertArticle(article)
+            val initialRevision = requireNotNull(dao.getArticle(id)).contentRevision
+            val processor = object : ArticleProcessor {
+                override val id = ProcessorId.KLEAD
+                override val version = "test"
+                override suspend fun process(html: String, sourceUrl: String): ProcessingOutput {
+                    dao.selectPrimary(id, "other", "Temporary body")
+                    dao.selectPrimary(id, "other", "Original body")
+                    return ProcessingOutput("Stale reprocessed body", title = "Stale title")
+                }
+            }
+            val repo = repository(db, processors = listOf(processor))
+
+            val failure = runCatching { repo.reprocess(id, ProcessorId.KLEAD) }.exceptionOrNull()
+
+            assertTrue(failure is IllegalStateException)
+            assertEquals(article, dao.getArticle(id)?.copy(contentRevision = article.contentRevision))
+            assertEquals(initialRevision + 2L, dao.getArticle(id)?.contentRevision)
+            assertNull(dao.getResult(id, "klead"))
+        } finally { db.close(); store.delete(snapshot) }
+    }
+
+    @Test fun reprocessRejectsAbaVariantChangeEvenWhenOriginalValuesAreRestored() = runBlocking(Dispatchers.IO) {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val store = HtmlSnapshotStore(java.io.File(context.filesDir, "capture-snapshots"))
+        val id = UUID.randomUUID().toString()
+        val snapshot = store.write(id, "<p>Original HTML</p>")
+        val previous = ProcessingResultEntity(
+            id, "klead", "v1", "Original variant", "Original title", null, null, "", null, 42L,
+        )
+        try {
+            val dao = db.articleDao()
+            dao.upsertArticle(ArticleEntity(id, "https://example.com/variant-aba", "Original article",
+                null, null, "link", snapshot, "Original body", null, 42L))
+            dao.upsertResult(previous)
+            val processor = object : ArticleProcessor {
+                override val id = ProcessorId.KLEAD
+                override val version = "test"
+                override suspend fun process(html: String, sourceUrl: String): ProcessingOutput {
+                    dao.upsertResult(previous.copy(markdown = "Temporary variant", updatedAt = 43L))
+                    dao.upsertResult(previous)
+                    return ProcessingOutput("Stale reprocessed body", title = "Stale title")
+                }
+            }
+            val repo = repository(db, processors = listOf(processor))
+
+            val failure = runCatching { repo.reprocess(id, ProcessorId.KLEAD) }.exceptionOrNull()
+
+            assertTrue(failure is IllegalStateException)
+            assertEquals(previous, dao.getResult(id, "klead")?.copy(mutationRevision = 0L))
+            assertEquals(2L, dao.getResult(id, "klead")?.mutationRevision)
+            assertEquals("Original article", dao.getArticle(id)?.title)
+        } finally { db.close(); store.delete(snapshot) }
+    }
+
+    @Test fun migrationFromV11AddsContentRevisionWithoutChangingArticles() = runBlocking(Dispatchers.IO) {
+        val name = "content-revision-migration-" + UUID.randomUUID() + ".db"
+        var db = Room.databaseBuilder(context, ArticleDatabase::class.java, name).build()
+        val id = UUID.randomUUID().toString()
+        val snapshot = UUID.randomUUID().toString() + ".html.gz"
+        val article = ArticleEntity(id, "https://example.com/migration", "Preserved title",
+            "Author", "Excerpt", "link", snapshot, "Preserved body", "klead", 42L)
+        val result = ProcessingResultEntity(
+            id, "klead", "v1", "Preserved result", "Preserved result title", "Author", "Excerpt", "[]", null, 42L,
+        )
+        try {
+            db.articleDao().upsertArticle(article)
+            db.articleDao().upsertResult(result)
+            db.close()
+
+            val raw = SQLiteDatabase.openDatabase(
+                context.getDatabasePath(name).absolutePath, null, SQLiteDatabase.OPEN_READWRITE,
+            )
+            try {
+                raw.execSQL("ALTER TABLE articles DROP COLUMN contentRevision")
+                raw.execSQL("ALTER TABLE processing_results DROP COLUMN mutationRevision")
+                raw.execSQL("PRAGMA user_version = 11")
+            } finally {
+                raw.close()
+            }
+
+            db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
+                .addMigrations(ArticleDatabase.MIGRATION_11_12)
+                .build()
+            val migrated = requireNotNull(db.articleDao().getArticle(id))
+            assertEquals(article, migrated)
+            assertEquals(result, db.articleDao().getResult(id, "klead"))
+            db.articleDao().selectPrimary(id, "klead", "Updated body")
+            assertEquals(1L, db.articleDao().getArticle(id)?.contentRevision)
+            db.articleDao().upsertResult(result.copy(markdown = "Updated result", updatedAt = 43L))
+            assertEquals(1L, db.articleDao().getResult(id, "klead")?.mutationRevision)
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
     }
 
     @Test fun reprocessAfterConcurrentDeletionDoesNotRecreateArticleOrVariant() = runBlocking(Dispatchers.IO) {

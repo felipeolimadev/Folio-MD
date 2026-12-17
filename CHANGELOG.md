@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-084] [main] **Confiabilidade:** Adiciona revisões monotônicas locais ao artigo e a cada variante processada para rejeitar mutações ABA durante reprocessamento; migração Room 11→12 preserva dados existentes. CI pendente.
+
 - [folio-capture-083] [main] **Segurança:** Gera nonce OIDC aleatório por tentativa de login, envia ao Credential Manager e exige correspondência exata no ID Token após verificar RS256, bloqueando replay entre tentativas. Validado no CI 50007322492 (316/316 JVM, zero falhas/erros/skips).
 
 - [folio-capture-082] [main] **Segurança:** Verifica a assinatura RS256 do Google ID Token antes dos claims; usa JWKS HTTPS fixo, cache em memória limitado por Cache-Control/Age, refresh de kid desconhecido e transporte sem redirects/credenciais. ID Token não é persistido. Validado no CI 50004914864 (310/310), 50005219395 (313/313) e full CI 50007322492 (316/316 JVM).

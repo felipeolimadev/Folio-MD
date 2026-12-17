@@ -5,6 +5,7 @@ import com.felipeserver.nous_readitlater.sync.OfflineMediaJob
 import com.felipeserver.nous_readitlater.sync.OfflineMediaDao
 import com.felipeserver.nous_readitlater.sync.LateMediaOutboxEntry
 import com.felipeserver.nous_readitlater.sync.LateMediaOutboxDao
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -16,6 +17,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -38,6 +40,7 @@ data class ArticleEntity(
     val isRead: Boolean = false,
     val readProgress: Float = 0f,
     val lastOpenedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val contentRevision: Long = 0L,
 )
 
 @Entity(
@@ -64,6 +67,7 @@ data class ProcessingResultEntity(
     val warnings: String,
     val lastError: String?,
     val updatedAt: Long,
+    @ColumnInfo(defaultValue = "0") val mutationRevision: Long = 0L,
 )
 
 @Entity(
@@ -143,16 +147,101 @@ interface ArticleDao {
     @Query("SELECT * FROM processing_results WHERE articleId = :articleId AND processorId = :processorId LIMIT 1")
     suspend fun getResult(articleId: String, processorId: String): ProcessingResultEntity?
 
-    @Upsert
-    suspend fun upsertArticle(article: ArticleEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertArticle(article: ArticleEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertResult(result: ProcessingResultEntity)
+    @Query("""
+        UPDATE articles SET
+            contentRevision = contentRevision + CASE WHEN
+                url IS NOT :url OR title IS NOT :title OR author IS NOT :author OR
+                excerpt IS NOT :excerpt OR sourceKind IS NOT :sourceKind OR createdAt IS NOT :createdAt OR
+                snapshotFile IS NOT :snapshotFile OR primaryMarkdown IS NOT :primaryMarkdown OR
+                primaryProcessor IS NOT :primaryProcessor OR error IS NOT :error
+            THEN 1 ELSE 0 END,
+            url = :url, title = :title, author = :author, excerpt = :excerpt,
+            sourceKind = :sourceKind, snapshotFile = :snapshotFile,
+            primaryMarkdown = :primaryMarkdown, primaryProcessor = :primaryProcessor,
+            createdAt = :createdAt, error = :error, archivedAt = :archivedAt,
+            isRead = :isRead, readProgress = :readProgress, lastOpenedAt = :lastOpenedAt
+        WHERE id = :id
+    """)
+    suspend fun updateArticle(
+        id: String, url: String?, title: String, author: String?, excerpt: String?,
+        sourceKind: String, snapshotFile: String?, primaryMarkdown: String, primaryProcessor: String?,
+        createdAt: Long, error: String?, archivedAt: Long?, isRead: Boolean,
+        readProgress: Float, lastOpenedAt: Long?,
+    ): Int
 
-    @Query("UPDATE articles SET primaryMarkdown = :markdown, primaryProcessor = :processorId, error = NULL WHERE id = :articleId")
+    @Transaction
+    suspend fun upsertArticle(article: ArticleEntity) {
+        val updated = updateArticle(
+            article.id, article.url, article.title, article.author, article.excerpt,
+            article.sourceKind, article.snapshotFile, article.primaryMarkdown, article.primaryProcessor,
+            article.createdAt, article.error, article.archivedAt, article.isRead,
+            article.readProgress, article.lastOpenedAt,
+        )
+        if (updated == 0) {
+            check(insertArticle(article.copy(contentRevision = 0L)) != -1L) {
+                "Não foi possível inserir o artigo."
+            }
+        }
+    }
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertResult(result: ProcessingResultEntity): Long
+
+    @Query("""
+        UPDATE processing_results SET
+            mutationRevision = mutationRevision + CASE WHEN
+                processorVersion IS NOT :processorVersion OR markdown IS NOT :markdown OR
+                title IS NOT :title OR author IS NOT :author OR excerpt IS NOT :excerpt OR
+                warnings IS NOT :warnings OR lastError IS NOT :lastError OR updatedAt IS NOT :updatedAt
+            THEN 1 ELSE 0 END,
+            processorVersion = :processorVersion, markdown = :markdown, title = :title,
+            author = :author, excerpt = :excerpt, warnings = :warnings,
+            lastError = :lastError, updatedAt = :updatedAt
+        WHERE articleId = :articleId AND processorId = :processorId
+    """)
+    suspend fun updateResult(
+        articleId: String, processorId: String, processorVersion: String, markdown: String?,
+        title: String?, author: String?, excerpt: String?, warnings: String, lastError: String?,
+        updatedAt: Long,
+    ): Int
+
+    @Transaction
+    suspend fun upsertResult(result: ProcessingResultEntity) {
+        val updated = updateResult(
+            result.articleId, result.processorId, result.processorVersion, result.markdown,
+            result.title, result.author, result.excerpt, result.warnings, result.lastError, result.updatedAt,
+        )
+        if (updated == 0) {
+            check(insertResult(result.copy(mutationRevision = 0L)) != -1L) {
+                "Não foi possível inserir o resultado do processador."
+            }
+        }
+    }
+
+    @Query("""
+        UPDATE articles SET
+            contentRevision = contentRevision + CASE WHEN
+                primaryMarkdown IS NOT :markdown OR primaryProcessor IS NOT :processorId OR error IS NOT NULL
+            THEN 1 ELSE 0 END,
+            primaryMarkdown = :markdown, primaryProcessor = :processorId, error = NULL
+        WHERE id = :articleId
+    """)
     suspend fun selectPrimary(articleId: String, processorId: String, markdown: String)
 
-    @Query("UPDATE articles SET title = CASE WHEN :title IS NULL OR :title = '' THEN title ELSE :title END, author = COALESCE(:author, author), excerpt = COALESCE(:excerpt, excerpt), error = :error WHERE id = :articleId")
+    @Query("""
+        UPDATE articles SET
+            contentRevision = contentRevision + CASE WHEN
+                title IS NOT (CASE WHEN :title IS NULL OR :title = '' THEN title ELSE :title END) OR
+                author IS NOT COALESCE(:author, author) OR
+                excerpt IS NOT COALESCE(:excerpt, excerpt) OR error IS NOT :error
+            THEN 1 ELSE 0 END,
+            title = CASE WHEN :title IS NULL OR :title = '' THEN title ELSE :title END,
+            author = COALESCE(:author, author), excerpt = COALESCE(:excerpt, excerpt), error = :error
+        WHERE id = :articleId
+    """)
     suspend fun updateMetadata(articleId: String, title: String?, author: String?, excerpt: String?, error: String?)
 
     @Query("UPDATE articles SET archivedAt = :archivedAt WHERE id = :articleId")
@@ -227,7 +316,7 @@ interface SyncDao {
     suspend fun putState(state: SyncFieldStateEntity)
 }
 
-@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class], version = 11, exportSchema = false)
+@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class], version = 12, exportSchema = false)
 abstract class ArticleDatabase : RoomDatabase() {
     abstract fun articleDao(): ArticleDao
     abstract fun syncDao(): SyncDao
@@ -388,6 +477,13 @@ abstract class ArticleDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE articles ADD COLUMN contentRevision INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE processing_results ADD COLUMN mutationRevision INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile private var instance: ArticleDatabase? = null
 
         fun get(context: Context): ArticleDatabase = instance ?: synchronized(this) {
@@ -395,7 +491,7 @@ abstract class ArticleDatabase : RoomDatabase() {
                 context.applicationContext,
                 ArticleDatabase::class.java,
                 "nous-articles.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).build().also { instance = it }
         }
     }
 }

@@ -603,7 +603,8 @@ class ArticleRepository(
         val processor = processors.firstOrNull { it.id == processorId }
             ?: throw IllegalArgumentException("Processador não disponível.")
 
-        // Compare content and the target variant, not reading progress/archive.
+        // Compare article contentRevision and target-result mutationRevision, not reading progress/archive.
+        // Monotonic revisions reject ABA edits that restore identical values while extraction is running.
         // Invoke only inside the same transaction as the prospective write.
         suspend fun stillCurrent(): Boolean {
             val current = dao.getArticle(articleId) ?: return false

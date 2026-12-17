@@ -126,7 +126,7 @@ class DriveLateMediaOutboxTest {
                 it.version = 7
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11).build()
+                .addMigrations(ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11, ArticleDatabase.MIGRATION_11_12).build()
             assertEquals(article, db.articleDao().getArticle(id))
             assertEquals(job, db.offlineMediaDao().get(id))
             val entry = lateMediaEntry("a", id, 1, "op", SyncLocalImage(reference, "image/png", png()))
