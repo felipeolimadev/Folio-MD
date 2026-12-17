@@ -324,6 +324,49 @@ class OfflineImageCaptureTest {
         assertEquals(expected, store.localImages(article, markdown, base).map { it.originalRef })
     }
 
+    @Test fun htmlSourceSrcsetIsCapturedOnlyInsidePicture() {
+        val markdown = """
+            <source srcset="../outside.png 1x">
+            <audio><source srcset="../audio.png 1x"></audio>
+            <picture>
+              <source srcset="../inside.png 1x">
+              <img src="../fallback.png">
+            </picture>
+            <source srcset="../after.png 2x">
+        """.trimIndent()
+
+        assertEquals(
+            listOf(
+                "https://example.com/inside.png",
+                "https://example.com/fallback.png",
+            ),
+            OfflineImagePolicy.references(markdown, "https://example.com/articles/story"),
+        )
+    }
+
+    @Test fun inlinePictureKeepsSourceContextAcrossItsHtmlNode() {
+        val markdown = """Inline <picture><source srcset="../inline-source.png 1x"><img src="../inline-fallback.png"></picture> text."""
+
+        assertEquals(
+            listOf(
+                "https://example.com/inline-source.png",
+                "https://example.com/inline-fallback.png",
+            ),
+            OfflineImagePolicy.references(markdown, "https://example.com/articles/story"),
+        )
+    }
+
+    @Test fun htmlSrcsetRejectsZeroWidthAndDensityDescriptors() {
+        val markdown = """
+            <img srcset="../zero-density.png 0x, ../valid-density.png 2x">
+            <img srcset="../zero-width.png 0w, ../valid-width.png 320w">
+        """.trimIndent()
+
+        assertTrue(
+            OfflineImagePolicy.references(markdown, "https://example.com/articles/story").isEmpty(),
+        )
+    }
+
     @Test fun videoPosterIsCapturedButVideoSourceIsNot() = runBlocking {
         val article = UUID.randomUUID().toString()
         val base = "https://example.com/articles/story"

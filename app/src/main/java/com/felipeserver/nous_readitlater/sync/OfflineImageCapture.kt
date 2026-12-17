@@ -116,6 +116,7 @@ internal object MarkdownMediaReferences {
 
     private fun htmlReferences(source: String, sourceOffset: Int): List<Reference> {
         val references = mutableListOf<Reference>()
+        var pictureDepth = 0
         var cursor = 0
         while (cursor < source.length) {
             val open = source.indexOf('<', cursor)
@@ -127,7 +128,22 @@ internal object MarkdownMediaReferences {
             }
             var nameStart = open + 1
             if (nameStart >= source.length) break
-            if (source[nameStart] == '!' || source[nameStart] == '?' || source[nameStart] == '/') {
+            if (source[nameStart] == '/') {
+                val closingEnd = findHtmlTagEnd(source, open)
+                if (closingEnd < 0) break
+                var closingNameStart = nameStart + 1
+                while (closingNameStart < closingEnd && source[closingNameStart].isWhitespace()) closingNameStart++
+                var closingNameEnd = closingNameStart
+                while (closingNameEnd < closingEnd &&
+                    (source[closingNameEnd].isLetterOrDigit() || source[closingNameEnd] == '-' || source[closingNameEnd] == ':')
+                ) closingNameEnd++
+                if (source.substring(closingNameStart, closingNameEnd).equals("picture", ignoreCase = true) &&
+                    pictureDepth > 0
+                ) pictureDepth--
+                cursor = closingEnd + 1
+                continue
+            }
+            if (source[nameStart] == '!' || source[nameStart] == '?') {
                 val declarationEnd = findHtmlTagEnd(source, open)
                 cursor = if (declarationEnd < 0) source.length else declarationEnd + 1
                 continue
@@ -143,6 +159,11 @@ internal object MarkdownMediaReferences {
             val tagEnd = findHtmlTagEnd(source, open)
             if (tagEnd < 0) break
             val tagName = source.substring(tagNameStart, nameStart).lowercase(Locale.ROOT)
+            if (tagName == "picture") {
+                if (!source.substring(open, tagEnd + 1).trimEnd().endsWith("/>")) pictureDepth++
+                cursor = tagEnd + 1
+                continue
+            }
             if (tagName in ignoredHtmlTags) {
                 val selfClosing = source.substring(open, tagEnd + 1).trimEnd().endsWith("/>")
                 if (selfClosing) {
@@ -165,7 +186,7 @@ internal object MarkdownMediaReferences {
                 }
                 continue
             }
-            if (tagName == "img" || tagName == "source") {
+            if (tagName == "img" || (tagName == "source" && pictureDepth > 0)) {
                 references += htmlAttributeReferences(source, tagName, nameStart, tagEnd, sourceOffset)
             }
             cursor = tagEnd + 1
@@ -328,7 +349,7 @@ internal object MarkdownMediaReferences {
             val urlEnd = if (separator < 0) content.length else separator
             val url = content.substring(0, urlEnd)
             val descriptor = if (separator < 0) "" else content.substring(separator).trim()
-            if (url.isBlank() || (descriptor.isNotEmpty() && !srcsetDescriptor.matches(descriptor)) ||
+            if (url.isBlank() || (descriptor.isNotEmpty() && !isValidSrcsetDescriptor(descriptor)) ||
                 (candidates.size > 1 && descriptor.isEmpty())
             ) return emptyList()
             val start = valueOffset + candidateOffset + leading
@@ -338,6 +359,15 @@ internal object MarkdownMediaReferences {
             candidateOffset += candidate.length + 1
         }
         return references
+    }
+
+    private fun isValidSrcsetDescriptor(value: String): Boolean {
+        if (!srcsetDescriptor.matches(value)) return false
+        return if (value.endsWith('w')) {
+            value.dropLast(1).toLongOrNull()?.let { it > 0L } == true
+        } else {
+            value.dropLast(1).toDoubleOrNull()?.let { it > 0.0 && it.isFinite() } == true
+        }
     }
 
     private data class ContainerLine(val content: String, val quoteDepth: Int)

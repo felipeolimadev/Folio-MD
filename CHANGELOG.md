@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-079] [main] **Segurança:** Restringe source[srcset] ao contexto picture e rejeita descritores srcset de largura/densidade zero, evitando capturar fontes HTML fora do contexto de imagem. Validação CI pendente.
+
 - [folio-capture-078] [main] **Confiabilidade:** Remove o marcador de retry quando o fetch de preview é cancelado e preserva a decodificação única de entidades HTML em meta/img[src], permitindo nova tentativa no mesmo artigo. Validado no CI 50001048439 (292/292 JVM).
 
 - [folio-capture-077] [main] **Segurança:** Protege o download de previews OG com o fetcher HTTPS/DNS público limitado, valida MIME/bytes, reencoda capas em JPEG de até 512 px/512 KiB e mantém COVER_REF raster-only no Drive V2. Validado no CI 50000370324 (291/291 JVM).
