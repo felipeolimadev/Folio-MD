@@ -39,9 +39,17 @@ internal data class ReaderDocumentIndex(
         val safe = fraction.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f
         if (safe == 0f || blocks.isEmpty()) return 0
         if (safe == 1f) return itemCount - 1
+
+        // Block end offsets are emitted in document order. Find the first end > offset
+        // with lower-bound search so scroll-to-progress remains logarithmic for long articles.
         val offset = (safe * sourceLength).roundToInt()
-        val block = blocks.indexOfFirst { it.end > offset }
-        return if (block < 0) blocks.size else block + 1
+        var low = 0
+        var high = blocks.size
+        while (low < high) {
+            val middle = low + (high - low) / 2
+            if (blocks[middle].end > offset) high = middle else low = middle + 1
+        }
+        return if (low == blocks.size) blocks.size else low + 1
     }
 }
 
