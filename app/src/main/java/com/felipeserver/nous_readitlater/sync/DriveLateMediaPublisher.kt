@@ -26,6 +26,7 @@ internal class DriveLateMediaPublisher(
     private val pending = File(directory, "pending.json")
     private val receipts = File(directory, "receipts")
     private val deferred = File(directory, "deferred")
+    private val retryCleanupCursor = File(directory, "retry-cleanup.cursor")
     private class RemoteMismatch : Exception("Remote media checksum mismatch")
 
     private data class Stage(
@@ -130,6 +131,58 @@ internal class DriveLateMediaPublisher(
                 if (retry.exists()) check(retry.delete())
             }
         }
+        maintainOrphanRetryMarkers()
+    }
+
+    /**
+     * Retry markers are retained while their payload is parked or pending.
+     * Once an orphaned marker's backoff expires, reclaim it in bounded pages.
+     * A corrupt pending stage disables pruning for this pass.
+     */
+    private suspend fun maintainOrphanRetryMarkers() {
+        active()
+        val pendingId = if (pending.isFile) {
+            val stage = try {
+                readStage()
+            } catch (_: Exception) {
+                return
+            } ?: return
+            stage.entry.id
+        } else null
+
+        val cursor = if (retryCleanupCursor.isFile) {
+            runCatching {
+                retryCleanupCursor.inputStream().use { DriveV2Codec.readBounded(it, 128) }
+                    .decodeToString().takeIf { it.matches(RETRY_NAME) }
+            }.getOrNull().orEmpty()
+        } else ""
+        val page = BoundedDirectoryPage.after(deferred, cursor, MAX_RETRY_MARKERS_PER_SWEEP) {
+            it.matches(RETRY_NAME)
+        } ?: return
+
+        for (file in page.files) {
+            active()
+            val entryId = file.name.removeSuffix(".retry")
+            if (entryId == pendingId || File(deferred, "$entryId.json").isFile) continue
+            val retryValue = try {
+                file.inputStream().use { DriveV2Codec.readBounded(it, 64) }.decodeToString().trim()
+            } catch (_: Exception) {
+                continue
+            }
+            val retryAt = retryValue.toLongOrNull()
+            val clock = now()
+            // Match publish(): an expired, malformed or implausibly-future marker
+            // no longer represents an active backoff and may be reclaimed.
+            if (retryAt == null || retryAt <= clock || retryAt > clock + RETRY_DELAY) file.delete()
+        }
+
+        if (page.hasMore && page.files.isNotEmpty()) {
+            runCatching {
+                DriveV2Codec.atomicWrite(retryCleanupCursor, page.files.last().name.encodeToByteArray())
+            }
+        } else if (retryCleanupCursor.exists()) {
+            retryCleanupCursor.delete()
+        }
     }
 
     private fun parkActive(entry: LateMediaOutboxEntry) {
@@ -229,6 +282,8 @@ internal class DriveLateMediaPublisher(
     companion object {
         internal const val RETRY_DELAY = 24L * 60 * 60 * 1000
         private const val MAX_PARKED = 8
+        private const val MAX_RETRY_MARKERS_PER_SWEEP = 32
+        private val RETRY_NAME = Regex("[0-9a-f]{64}[.]retry")
         private val PARKED_NAME = Regex("[0-9a-f]{64}[.]json")
         private const val MAX_STAGE = 8 * 1024 * 1024
         private const val PACK_PREFIX = "folio-v2-pack-"

@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-048] [main] **Recuperação:** Recolhe retry markers órfãos de mídia após o backoff em lotes limitados, preservando marcadores associados a stages ativos e pendentes. Validação pendente.
+
 - [folio-capture-046] [main] **Validação:** Enumeração de snapshots órfãos com memória limitada aprovada no CI 49964442734 (226/226 JVM).
 - [folio-capture-047] [main] **Desempenho:** Limita páginas de inbox/recibos e stages de mídia tardia a top-K em memória, preservando cursores e retenção. Validação pendente.
 

@@ -12,6 +12,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
@@ -146,6 +149,74 @@ class DriveLateMediaPublisherTest {
         assertEquals(1, drive.objects.size)
         val dir = java.io.File(temporary.root, DriveV2Codec.hash("account-a".encodeToByteArray()))
         assertTrue(java.io.File(dir, "deferred").listFiles().orEmpty().isEmpty())
+    }
+
+
+    private fun markerId(index: Int) = index.toString(16).padStart(64, '0')
+
+    @Test fun expiredOrphanRetryMarkersAreRemovedInBoundedResumablePages() = runBlocking {
+        val clock = 100_000L
+        fun publisher() = DriveLateMediaPublisher(temporary.root, "account-a", MemoryDrive(), {}, { true }, { null }, now = { clock })
+        val accountDirectory = File(temporary.root, DriveV2Codec.hash("account-a".encodeToByteArray()))
+        val deferred = File(accountDirectory, "deferred").apply { mkdirs() }
+        val names = (0 until 40).map { markerId(it) + ".retry" }
+        names.asReversed().forEach { File(deferred, it).writeText((clock - 1).toString()) }
+
+        publisher().maintainDeferred()
+        assertEquals(8, names.count { File(deferred, it).exists() })
+        val cursor = File(accountDirectory, "retry-cleanup.cursor")
+        assertTrue(cursor.isFile)
+        assertEquals(names[31], cursor.readText())
+
+        publisher().maintainDeferred()
+        assertTrue(names.none { File(deferred, it).exists() })
+        assertFalse(cursor.exists())
+    }
+
+    @Test fun futureAndLiveRetryMarkersArePreservedIncludingActivePendingStage() = runBlocking {
+        val clock = 100_000L
+        val drive = MemoryDrive()
+        val image = image()
+        val entry = lateMediaEntry("account-a", "article", 1L, "body", image)
+        drive.missingCreateId = "reserved-2"
+        val publisher = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { true }, { image }, now = { clock })
+        assertEquals(LateMediaPublishResult.Deferred, publisher.publish(entry))
+
+        val accountDirectory = File(temporary.root, DriveV2Codec.hash("account-a".encodeToByteArray()))
+        val deferred = File(accountDirectory, "deferred")
+        val liveMarker = File(deferred, entry.id + ".retry")
+        val futureMarker = File(deferred, markerId(200) + ".retry")
+        futureMarker.writeText((clock + DriveLateMediaPublisher.RETRY_DELAY).toString())
+        val implausibleMarker = File(deferred, markerId(201) + ".retry")
+        implausibleMarker.writeText((clock + DriveLateMediaPublisher.RETRY_DELAY * 2).toString())
+        val malformedMarker = File(deferred, markerId(202) + ".retry")
+        malformedMarker.writeText("not-a-timestamp")
+        publisher.maintainDeferred()
+        assertTrue(liveMarker.isFile)
+        assertTrue(futureMarker.isFile)
+        assertFalse(implausibleMarker.exists())
+        assertFalse(malformedMarker.exists())
+
+        Files.move(
+            File(deferred, entry.id + ".json").toPath(),
+            File(accountDirectory, "pending.json").toPath(),
+            StandardCopyOption.ATOMIC_MOVE,
+        )
+        publisher.maintainDeferred()
+        assertTrue(liveMarker.isFile)
+        assertTrue(futureMarker.isFile)
+    }
+
+    @Test fun unreadablePendingStageDisablesOrphanMarkerPruning() = runBlocking {
+        val clock = 100_000L
+        val publisher = DriveLateMediaPublisher(temporary.root, "account-a", MemoryDrive(), {}, { true }, { null }, now = { clock })
+        val accountDirectory = File(temporary.root, DriveV2Codec.hash("account-a".encodeToByteArray()))
+        val deferred = File(accountDirectory, "deferred").apply { mkdirs() }
+        File(accountDirectory, "pending.json").writeText("corrupt stage")
+        val marker = File(deferred, markerId(1) + ".retry").apply { writeText((clock - 1).toString()) }
+
+        publisher.maintainDeferred()
+        assertTrue(marker.isFile)
     }
 
 }
