@@ -16,6 +16,8 @@ class TestSelection(unittest.TestCase):
         expected = {
             PACKAGE + ".ReaderSpeechTimelineTest",
             PACKAGE + ".ReaderSpeechMediaSessionTest",
+            PACKAGE + ".ui.ReaderNavigationAccessibilityTest",
+            PACKAGE + ".ui.ReaderToolbarAccessibilityTest",
             PACKAGE + ".ReaderToolsTest",
             PACKAGE + ".ReaderPositionTest",
             PACKAGE + ".ui.FolioActionBarTest",
@@ -24,6 +26,25 @@ class TestSelection(unittest.TestCase):
         }
         self.assertEqual(set(select([SRC + "ReaderSpeechTimeline.kt"])), expected)
         self.assertEqual(set(select([SRC + "ReaderSpeechPlaybackService.kt"])), expected)
+
+    def test_reader_accessibility_components_select_focus_regressions(self):
+        expected = {PACKAGE + "." + name for name in GROUPS["reader"]}
+        self.assertEqual(set(select([SRC + "ui/components/ReaderNavigation.kt"])), expected)
+        self.assertEqual(set(select([SRC + "ui/components/ReaderToolbar.kt"])), expected)
+
+    def test_accessibility_test_files_are_selected_exactly(self):
+        with patch("select_jvm_tests.Path.is_file", return_value=True):
+            selected = select([
+                TEST + "ui/ReaderNavigationAccessibilityTest.kt",
+                TEST + "ui/ReaderToolbarAccessibilityTest.kt",
+            ])
+        self.assertEqual(
+            set(selected),
+            {
+                PACKAGE + ".ui.ReaderNavigationAccessibilityTest",
+                PACKAGE + ".ui.ReaderToolbarAccessibilityTest",
+            },
+        )
 
     def test_speech_test_files_are_selected_exactly(self):
         with patch("select_jvm_tests.Path.is_file", return_value=True):

@@ -20,6 +20,7 @@ import com.felipeserver.nous_readitlater.FolioTheme
 import com.felipeserver.nous_readitlater.ui.components.ReaderToolbarAction
 import com.felipeserver.nous_readitlater.ui.components.ReaderToolbarActionGroup
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,7 +65,12 @@ class ReaderToolbarAccessibilityTest {
         compose.onNodeWithContentDescription("Ações da biblioteca").assertExists()
         val add = compose.onNodeWithContentDescription("Adicionar artigo")
         add.assertIsDisplayed().assertHasClickAction().assertIsEnabled()
-        add.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        var focusRequestAccepted = false
+        add.performSemanticsAction(SemanticsActions.RequestFocus) { action ->
+            focusRequestAccepted = action()
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { assertTrue(focusRequestAccepted) }
         add.assertIsFocused()
         add.performKeyInput { pressKey(Key.Enter) }
         compose.runOnIdle { assertEquals(1, clicks.value) }

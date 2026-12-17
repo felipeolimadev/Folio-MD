@@ -83,7 +83,12 @@ class ReaderNavigationAccessibilityTest {
             .assertIsDisplayed().assertHasClickAction().assertIsNotSelected()
         val search = compose.onNodeWithContentDescription("Buscar no artigo")
         search.assertIsDisplayed().assertHasClickAction()
-        search.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        var focusRequestAccepted = false
+        search.performSemanticsAction(SemanticsActions.RequestFocus) { action ->
+            focusRequestAccepted = action()
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { assertTrue(focusRequestAccepted) }
         search.assertIsFocused()
         search.performKeyInput { pressKey(Key.Enter) }
         compose.runOnIdle { assertTrue(opened) }

@@ -8,7 +8,8 @@ SRC = "app/src/main/java/" + PACKAGE.replace(".", "/") + "/"
 TEST = "app/src/test/java/" + PACKAGE.replace(".", "/") + "/"
 GROUPS = {
     "reader": ("ReaderToolsTest", "ReaderPositionTest", "ReaderSpeechTimelineTest",
-               "ReaderSpeechMediaSessionTest", "ui.FolioActionBarTest",
+               "ReaderSpeechMediaSessionTest", "ui.ReaderNavigationAccessibilityTest",
+               "ui.ReaderToolbarAccessibilityTest", "ui.FolioActionBarTest",
                "ui.FolioMarkdownSelectionTest", "ui.FolioReaderDestinationPreviewTest"),
     "performance": ("ui.FolioPerformanceLabTest", "ui.FolioPerformancePickerTest"),
     "cache": ("ReaderAstDiskCacheTest", "ReaderMarkdownCacheTest", "ReaderToolsTest"),
