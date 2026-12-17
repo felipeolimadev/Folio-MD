@@ -172,11 +172,47 @@ class FolioImageViewerTest {
         compose.onNodeWithTag("markdown-renderer-mikepenz").assertExists()
     }
 
-    @Test fun internalFragmentLinksNavigateAndFootnoteBacklinksReturnToTheirSource() {
+    @Test fun internalFragmentLinkNavigatesToHeading() {
         val markdown = """
             # Article
 
-            [Go to details](#details) and note[^source].
+            [Go to details](#details)
+
+            ## Details
+
+            Details content.
+        """.trimIndent()
+        val parsed = parseMarkdown(markdown) as com.mikepenz.markdown.model.State.Success
+        val navigation = readerNavigationContent(parsed)
+        val document = ReaderDocument(parsed, null, navigation)
+        lateinit var readerState: LazyListState
+
+        compose.setContent {
+            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+                readerState = rememberLazyListState()
+                MarkdownArticle(
+                    markdown = markdown,
+                    renderer = MarkdownRenderer.MIKEPENZ,
+                    modifier = Modifier.fillMaxSize(),
+                    document = document,
+                    managedDocument = true,
+                    lazyListState = readerState,
+                )
+            }
+        }
+
+        val detailsItem = navigation.itemForAnchor("details")!!
+        compose.onNodeWithText("Go to details", substring = true).assertExists()
+        compose.onNodeWithText("Go to details", substring = true).performTouchInput { click() }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(detailsItem, readerState.firstVisibleItemIndex) }
+    }
+
+    @Test fun footnoteBacklinkReturnsToOriginalReferenceBlock() {
+        val markdown = """
+            # Article
+
+            [^source]
 
             ## Details
 
@@ -204,18 +240,15 @@ class FolioImageViewerTest {
             }
         }
 
-        val detailsItem = navigation.itemForAnchor("details")!!
-        compose.onNode(hasText("Go to details", substring = true) and hasClickAction()).performClick()
-        compose.waitForIdle()
-        compose.runOnIdle { assertEquals(detailsItem, readerState.firstVisibleItemIndex) }
-
+        val sourceItem = navigation.itemForAnchor("folio-footnote-ref-1-1")!!
         val footnoteItem = navigation.itemForAnchor("nota-1")!!
-        compose.onNode(hasText("1", substring = true) and hasClickAction()).performClick()
+        compose.onNodeWithText("1", substring = true).assertExists()
+        compose.onNodeWithText("1", substring = true).performTouchInput { click() }
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(footnoteItem, readerState.firstVisibleItemIndex) }
 
-        val sourceItem = navigation.itemForAnchor("folio-footnote-ref-1-1")!!
-        compose.onNode(hasText("↩ Voltar", substring = true) and hasClickAction()).performClick()
+        compose.onNodeWithText("↩ Voltar", substring = true).assertExists()
+        compose.onNodeWithText("↩ Voltar", substring = true).performTouchInput { click() }
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(sourceItem, readerState.firstVisibleItemIndex) }
     }
