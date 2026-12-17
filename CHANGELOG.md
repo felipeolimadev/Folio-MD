@@ -3,9 +3,9 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
-- [folio-capture-083] [main] **Segurança:** Gera nonce OIDC aleatório por tentativa de login, envia ao Credential Manager e exige correspondência exata no ID Token após verificar RS256, bloqueando replay entre tentativas. Validação pendente.
+- [folio-capture-083] [main] **Segurança:** Gera nonce OIDC aleatório por tentativa de login, envia ao Credential Manager e exige correspondência exata no ID Token após verificar RS256, bloqueando replay entre tentativas. Validado no CI 50007322492 (316/316 JVM, zero falhas/erros/skips).
 
-- [folio-capture-082] [main] **Segurança:** Verifica a assinatura RS256 do Google ID Token antes dos claims; usa JWKS HTTPS fixo, cache em memória limitado por Cache-Control/Age, refresh de kid desconhecido e transporte sem redirects/credenciais. ID Token não é persistido. Validado no CI 50004914864 (310/310) e 50005219395 (313/313 JVM).
+- [folio-capture-082] [main] **Segurança:** Verifica a assinatura RS256 do Google ID Token antes dos claims; usa JWKS HTTPS fixo, cache em memória limitado por Cache-Control/Age, refresh de kid desconhecido e transporte sem redirects/credenciais. ID Token não é persistido. Validado no CI 50004914864 (310/310), 50005219395 (313/313) e full CI 50007322492 (316/316 JVM).
 
 - [folio-capture-081] [main] **Validação:** Fase26 picture/srcset aprovada na suíte JVM completa 50004914864 (310/310, zero falhas/erros/skips); preservação de raw keys e resolução HTTPS verificadas. Validação física ainda pendente.
 
