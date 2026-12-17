@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-055] [main] **Offline:** Reconhece títulos comuns em imagens Markdown inline sem contaminar a URL; mantém política de rede e limites atuais. Validação pendente.
+
 - [folio-capture-053] [main] **Segurança:** Valida o formato do OAuth Web client ID antes da distribuição, sem revelar o segredo; configuração ausente permanece offline-only. Validado no CI 49972290384 (237/237 JVM + 7 testes Python).
 - [folio-capture-054] [main] **Validação:** Adiciona verificação manual opt-in do segredo OAuth via Bitwarden no pipeline JVM, sem APK; segredo recuperado e formato confirmado no CI 49972715933, com 20/20 testes sync.
 - [folio-capture-052] [main] **Validação:** Quarentena limitada de stages de mídia corrompidos aprovada no CI 49967360259 (235/235 JVM).

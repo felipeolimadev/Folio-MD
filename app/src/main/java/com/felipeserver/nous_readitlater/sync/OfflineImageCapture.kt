@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
 internal object MarkdownMediaReferences {
     data class Reference(val reference: String, val start: Int, val end: Int)
 
-    private val inlineImage = Regex("!\\[([^]]*)]\\((<[^>]+>|(?:\\\\.|[^)])+)\\)")
+    private val inlineImage = Regex("""!\[([^]]*)]\((<[^>]+>|(?:\\.|[^)\s])+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\)""")
 
     fun inline(markdown: String): List<Reference> {
         if (markdown.length > OfflineImagePolicy.MAX_SOURCE) return emptyList()

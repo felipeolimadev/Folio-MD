@@ -50,6 +50,26 @@ class OfflineImageCaptureTest {
         assertFalse(OfflineImagePolicy.eligibleUrl("https://example.com:8443/image"))
     }
 
+    @Test fun discoverySupportsCommonInlineImageTitleDelimiters() {
+        val markdown = """
+            ![double](https://example.com/double.png "Double quoted title")
+            ![single](https://example.com/single.png 'Single quoted title')
+            ![parenthesized](https://example.com/paren.png (Parenthesized title))
+            ![angle](<https://example.com/angle.png> "Angle destination title")
+            ![unquoted](https://example.com/not-supported.png unquoted title)
+        """.trimIndent()
+
+        assertEquals(
+            listOf(
+                "https://example.com/double.png",
+                "https://example.com/single.png",
+                "https://example.com/paren.png",
+                "https://example.com/angle.png",
+            ),
+            OfflineImagePolicy.references(markdown),
+        )
+    }
+
     @Test fun addressPolicyRejectsLocalAndSpecialNetworks() {
         for (host in listOf("127.0.0.1", "10.0.0.1", "192.168.1.2", "172.16.1.2",
             "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fc00::1", "fe80::1",
