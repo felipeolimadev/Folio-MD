@@ -206,7 +206,7 @@ interface SyncDao {
     suspend fun putState(state: SyncFieldStateEntity)
 }
 
-@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class], version = 9, exportSchema = false)
+@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class], version = 10, exportSchema = false)
 abstract class ArticleDatabase : RoomDatabase() {
     abstract fun articleDao(): ArticleDao
     abstract fun syncDao(): SyncDao
@@ -354,6 +354,12 @@ abstract class ArticleDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE capture_queue ADD COLUMN failureCode TEXT")
+            }
+        }
+
         @Volatile private var instance: ArticleDatabase? = null
 
         fun get(context: Context): ArticleDatabase = instance ?: synchronized(this) {
@@ -361,7 +367,7 @@ abstract class ArticleDatabase : RoomDatabase() {
                 context.applicationContext,
                 ArticleDatabase::class.java,
                 "nous-articles.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10).build().also { instance = it }
         }
     }
 }

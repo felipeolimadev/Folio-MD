@@ -151,7 +151,7 @@ class CaptureQueueTest {
                 sqlite.version = 5
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_5_6, ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9).build()
+                .addMigrations(ArticleDatabase.MIGRATION_5_6, ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10).build()
             assertEquals("Existing article", db.articleDao().getArticle(id)?.primaryMarkdown)
             val item = CaptureQueue(db.captureQueueDao()).enqueue("New capture")
             assertEquals("pending", db.captureQueueDao().get(item)?.status)
@@ -206,7 +206,7 @@ class CaptureQueueTest {
                 sqlite.version = 6
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9).build()
+                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10).build()
             val dao = db.captureQueueDao()
             val migrated = requireNotNull(db.articleDao().getArticle(articleId))
             assertEquals(original.primaryMarkdown, migrated.primaryMarkdown)
@@ -261,7 +261,7 @@ class CaptureQueueTest {
                 sqlite.version = 6
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9).build()
+                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10).build()
             assertEquals(before, db.captureQueueDao().get(id))
             assertEquals(listOf(id), db.captureQueueDao().recoverableIds(20))
             assertTrue(db.offlineMediaDao().pending("", 20).isEmpty())
@@ -386,6 +386,8 @@ class CaptureQueueTest {
             val result = requireNotNull(repo.captureQueued(id, retryTransient = true))
             assertEquals("failed", result.status)
             assertEquals(url, result.payload)
+            assertEquals("browser_required", result.failureCode)
+            assertEquals("browser_required", db.captureQueueDao().observeOutstanding(5, 0).first().single().failureCode)
             assertNull(result.articleId)
             assertTrue(db.articleDao().allArticles().isEmpty())
         } finally { db.close() }
@@ -460,13 +462,67 @@ class CaptureQueueTest {
                 sqlite.version = 8
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_8_9).build()
+                .addMigrations(ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10).build()
             assertEquals(before, db.captureQueueDao().get(id))
             assertFalse(requireNotNull(db.captureQueueDao().get(id)).selectedText)
             assertEquals("Existing article", db.articleDao().getArticle(article)?.primaryMarkdown)
             val scheduled = mutableListOf<Boolean>()
             CaptureQueueDispatcher(db.captureQueueDao()) { _, network -> scheduled += network }.repair()
             assertEquals(listOf(true), scheduled)
+        } finally { db.close(); context.deleteDatabase(name) }
+    }
+
+
+    @Test fun diagnosticSurvivesReopenAndClearsOnRetryOrCancel() = runBlocking(Dispatchers.IO) {
+        val name = "capture-diagnostic-${UUID.randomUUID()}.db"
+        var db = Room.databaseBuilder(context, ArticleDatabase::class.java, name).build()
+        try {
+            val id = CaptureQueue(db.captureQueueDao()).enqueue("https://example.com/private")
+            val repo = repository(db, object : HtmlFetcher {
+                override suspend fun fetch(url: String): FetchedHtml = throw CaptureHttpException(403)
+            })
+            assertEquals("access_required", repo.captureQueued(id, retryTransient = true)?.failureCode)
+            db.close()
+            db = Room.databaseBuilder(context, ArticleDatabase::class.java, name).build()
+            val dao = db.captureQueueDao()
+            assertEquals("access_required", dao.get(id)?.failureCode)
+            assertEquals(1, dao.retry(id))
+            assertNull(dao.get(id)?.failureCode)
+            assertEquals(1, dao.begin(id, "new"))
+            assertEquals(0, dao.fail(id, "stale", "browser_required"))
+            assertNull(dao.get(id)?.failureCode)
+            assertEquals(1, dao.fail(id, "new", "empty_body"))
+            assertEquals(1, dao.cancel(id))
+            assertNull(dao.get(id)?.failureCode)
+            assertNull(dao.get(id)?.payload)
+            assertNull(CaptureFailureCode.fromStored("unknown"))
+            assertNull(CaptureFailureCode.fromFailure(IOException("private diagnostic")))
+        } finally { db.close(); context.deleteDatabase(name) }
+    }
+
+    @Test fun migrationFromV9PreservesSelectedTextAndHistoricalFailures() = runBlocking(Dispatchers.IO) {
+        val name = "queue-v9-${UUID.randomUUID()}.db"
+        var db = Room.databaseBuilder(context, ArticleDatabase::class.java, name).build()
+        try {
+            val id = CaptureQueue(db.captureQueueDao()).enqueue("Selected https://example.com/ref", selectedText = true)
+            db.captureQueueDao().begin(id, "attempt")
+            db.captureQueueDao().fail(id, "attempt")
+            val before = db.captureQueueDao().get(id)
+            db.close()
+            context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { sqlite ->
+                sqlite.execSQL("CREATE TABLE capture_queue_old (id TEXT NOT NULL PRIMARY KEY, payload TEXT, status TEXT NOT NULL, createdAt INTEGER NOT NULL, attempts INTEGER NOT NULL, lease TEXT, articleId TEXT, selectedText INTEGER NOT NULL DEFAULT 0)")
+                sqlite.execSQL("INSERT INTO capture_queue_old SELECT id, payload, status, createdAt, attempts, lease, articleId, selectedText FROM capture_queue")
+                sqlite.execSQL("DROP TABLE capture_queue")
+                sqlite.execSQL("ALTER TABLE capture_queue_old RENAME TO capture_queue")
+                sqlite.execSQL("CREATE INDEX index_capture_queue_status_createdAt ON capture_queue(status, createdAt)")
+                sqlite.version = 9
+            }
+            db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
+                .addMigrations(ArticleDatabase.MIGRATION_9_10).build()
+            val row = requireNotNull(db.captureQueueDao().get(id))
+            assertEquals(before, row)
+            assertTrue(row.selectedText)
+            assertNull(row.failureCode)
         } finally { db.close(); context.deleteDatabase(name) }
     }
 

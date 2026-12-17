@@ -402,7 +402,7 @@ class ArticleRepository(
                 if (retryTransient && CaptureQueueRetry.shouldRetry(failure, entry.attempts + 1)) {
                     captureQueueDao.interrupt(id, lease.token)
                 } else {
-                    captureQueueDao.fail(id, lease.token)
+                    captureQueueDao.fail(id, lease.token, CaptureFailureCode.fromFailure(failure)?.storedValue)
                 }
             }
             captureQueueDao.get(id)
