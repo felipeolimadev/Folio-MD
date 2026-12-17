@@ -12,7 +12,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.felipeserver.nous_readitlater.*
-import com.nous.designsystem.ui.glass.GlassSheet
 import com.github.takahirom.roborazzi.*
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -30,19 +29,78 @@ import java.io.File
 class ReaderAppearancePreviewTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun typographySheetRendersAndAppliesPresetsInLightAndDark() {
-        exerciseSheet(false, "light")
-        exerciseSheet(true, "dark")
-    }
+    @Test
+    fun typographySheetRendersAndAppliesPresetsInLightAndDark() {
+        var darkTheme by mutableStateOf(false)
+        var useSerif by mutableStateOf(true)
+        var fontSize by mutableIntStateOf(17)
+        var lineSpacing by mutableStateOf(ReaderLineSpacing.Comfortable)
+        var theme by mutableStateOf(ReaderThemeChoice.System)
 
-    @Test fun sepiaReaderContentAdaptsToLightAndDarkSystemThemes() {
-        exerciseSepiaContent(false, "light")
-        exerciseSepiaContent(true, "dark")
-    }
-
-    private fun exerciseSepiaContent(dark: Boolean, suffix: String) {
         compose.setContent {
-            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = darkTheme, reduceTransparency = true, reduceMotion = true) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(FolioPalette.Canvas)
+                        .testTag("reader-appearance-preview"),
+                ) {
+                    ReaderTypographySheetContent(
+                        useSerif = useSerif,
+                        fontSizeSp = fontSize,
+                        lineSpacing = lineSpacing,
+                        readerTheme = theme,
+                        onTypographyChange = { serif, size, spacing ->
+                            useSerif = serif
+                            fontSize = size
+                            lineSpacing = spacing
+                        },
+                        onReaderThemeChange = { theme = it },
+                    )
+                }
+            }
+        }
+
+        assertTypographySheetNodes()
+        capture("reader-appearance-light")
+        applyCompactAndSepiaPreset(
+            useSerif = { useSerif },
+            fontSize = { fontSize },
+            lineSpacing = { lineSpacing },
+            theme = { theme },
+        )
+        capture("reader-appearance-sepia-light")
+        resetTypography(
+            useSerif = { useSerif },
+            fontSize = { fontSize },
+            lineSpacing = { lineSpacing },
+            theme = { theme },
+        )
+
+        compose.runOnIdle { darkTheme = true }
+        compose.waitForIdle()
+        assertTypographySheetNodes()
+        capture("reader-appearance-dark")
+        applyCompactAndSepiaPreset(
+            useSerif = { useSerif },
+            fontSize = { fontSize },
+            lineSpacing = { lineSpacing },
+            theme = { theme },
+        )
+        capture("reader-appearance-sepia-dark")
+        resetTypography(
+            useSerif = { useSerif },
+            fontSize = { fontSize },
+            lineSpacing = { lineSpacing },
+            theme = { theme },
+        )
+    }
+
+    @Test
+    fun sepiaReaderContentAdaptsToLightAndDarkSystemThemes() {
+        var darkTheme by mutableStateOf(false)
+
+        compose.setContent {
+            FolioTheme(darkTheme = darkTheme, reduceTransparency = true, reduceMotion = true) {
                 ReaderContentTheme(ReaderThemeChoice.Sepia) {
                     Box(
                         Modifier.fillMaxSize()
@@ -75,66 +133,66 @@ class ReaderAppearancePreviewTest {
             }
         }
 
-        compose.onNodeWithTag("reader-sepia-preview").assertExists()
-        compose.onNodeWithText("Tokens alinhados").assertExists()
-        capture("reader-sepia-content-$suffix")
+        assertSepiaPreview()
+        capture("reader-sepia-content-light")
+        compose.runOnIdle { darkTheme = true }
+        compose.waitForIdle()
+        assertSepiaPreview()
+        capture("reader-sepia-content-dark")
     }
 
-    private fun exerciseSheet(dark: Boolean, suffix: String) {
-        var useSerif by mutableStateOf(true)
-        var fontSize by mutableIntStateOf(17)
-        var lineSpacing by mutableStateOf(ReaderLineSpacing.Comfortable)
-        var theme by mutableStateOf(ReaderThemeChoice.System)
+    private fun assertTypographySheetNodes() {
+        compose.onNodeWithTag("reader-typography-sheet", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("reader-preset-editorial", useUnmergedTree = true)
+            .assertExists()
+            .assertIsSelected()
+        compose.onNodeWithTag("reader-preset-compact", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("reader-theme-sepia", useUnmergedTree = true).assertExists()
+    }
 
-        compose.setContent {
-            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
-                Box(
-                    Modifier.fillMaxSize()
-                        .background(FolioPalette.Canvas)
-                        .testTag("reader-appearance-preview"),
-                ) {
-                    GlassSheet(onDismiss = {}) {
-                        ReaderTypographySheetContent(
-                            useSerif = useSerif,
-                            fontSizeSp = fontSize,
-                            lineSpacing = lineSpacing,
-                            readerTheme = theme,
-                            onTypographyChange = { serif, size, spacing ->
-                                useSerif = serif
-                                fontSize = size
-                                lineSpacing = spacing
-                            },
-                            onReaderThemeChange = { theme = it },
-                        )
-                    }
-                }
-            }
-        }
-
-        compose.onNodeWithTag("reader-preset-editorial").assertExists().assertIsSelected()
-        compose.onNodeWithTag("reader-preset-compact").assertExists()
-        compose.onNodeWithTag("reader-theme-sepia").assertExists()
-        capture("reader-appearance-$suffix")
-
-        compose.onNodeWithTag("reader-preset-compact").performScrollTo().performClick().assertIsSelected()
+    private fun applyCompactAndSepiaPreset(
+        useSerif: () -> Boolean,
+        fontSize: () -> Int,
+        lineSpacing: () -> ReaderLineSpacing,
+        theme: () -> ReaderThemeChoice,
+    ) {
+        compose.onNodeWithTag("reader-preset-compact", useUnmergedTree = true)
+            .performScrollTo()
+            .performClick()
+            .assertIsSelected()
         compose.runOnIdle {
-            assertEquals(false, useSerif)
-            assertEquals(16, fontSize)
-            assertEquals(ReaderLineSpacing.Compact, lineSpacing)
+            assertEquals(false, useSerif())
+            assertEquals(16, fontSize())
+            assertEquals(ReaderLineSpacing.Compact, lineSpacing())
         }
+        compose.onNodeWithTag("reader-theme-sepia", useUnmergedTree = true)
+            .performScrollTo()
+            .performClick()
+            .assertIsSelected()
+        compose.runOnIdle { assertEquals(ReaderThemeChoice.Sepia, theme()) }
+    }
 
-        compose.onNodeWithTag("reader-theme-sepia").performScrollTo().performClick().assertIsSelected()
-        compose.runOnIdle { assertEquals(ReaderThemeChoice.Sepia, theme) }
-        capture("reader-appearance-sepia-$suffix")
-
-        compose.onNodeWithText("Redefinir").performScrollTo().performClick()
+    private fun resetTypography(
+        useSerif: () -> Boolean,
+        fontSize: () -> Int,
+        lineSpacing: () -> ReaderLineSpacing,
+        theme: () -> ReaderThemeChoice,
+    ) {
+        compose.onNodeWithText("Redefinir", useUnmergedTree = true)
+            .performScrollTo()
+            .performClick()
         compose.runOnIdle {
-            assertEquals(ReaderThemeChoice.System, theme)
-            assertEquals(true, useSerif)
-            assertEquals(17, fontSize)
-            assertEquals(ReaderLineSpacing.Comfortable, lineSpacing)
+            assertEquals(ReaderThemeChoice.System, theme())
+            assertEquals(true, useSerif())
+            assertEquals(17, fontSize())
+            assertEquals(ReaderLineSpacing.Comfortable, lineSpacing())
         }
-        compose.onNodeWithTag("reader-preset-editorial").assertIsSelected()
+        compose.onNodeWithTag("reader-preset-editorial", useUnmergedTree = true).assertIsSelected()
+    }
+
+    private fun assertSepiaPreview() {
+        compose.onNodeWithTag("reader-sepia-preview").assertExists()
+        compose.onNodeWithText("Tokens alinhados").assertExists()
     }
 
     private fun capture(name: String) {
