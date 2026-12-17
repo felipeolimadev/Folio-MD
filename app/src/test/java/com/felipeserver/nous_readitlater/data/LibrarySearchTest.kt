@@ -3,8 +3,11 @@ package com.felipeserver.nous_readitlater.data
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
+import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,6 +73,18 @@ class LibrarySearchTest {
         val initial = search.search("quantum")
         assertEquals(setOf(LibrarySearchKind.NOTE, LibrarySearchKind.HIGHLIGHT), initial.map { it.kind }.toSet())
         assertTrue(initial.all { it.articleId == "annotations" && it.articleTitle == "Physics" })
+        val noteBody = database.openHelper.readableDatabase.query(
+            "SELECT f.body FROM library_search_fts f JOIN library_search_meta m ON m.rowid = f.rowid WHERE m.annotationId = 'note-1'",
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getString(0) }
+        assertTrue("Annotation note text was not indexed: $noteBody", noteBody.contains("spin"))
+        val compiledAndQuery = requireNotNull(LibrarySearchQuery.compile("quantum spin"))
+        val rawMatchCount = database.openHelper.readableDatabase.query(
+            SimpleSQLiteQuery(
+                "SELECT COUNT(*) FROM library_search_fts WHERE library_search_fts MATCH ?",
+                arrayOf(compiledAndQuery),
+            ),
+        ).use { cursor -> cursor.moveToFirst(); cursor.getInt(0) }
+        assertEquals("FTS4 AND expression did not match indexed annotation text: $compiledAndQuery / $noteBody", 1, rawMatchCount)
         assertEquals("note-1", search.search("quantum spin").single().annotationId)
         val blankIndexCount = database.openHelper.readableDatabase.query(
             "SELECT COUNT(*) FROM library_search_meta WHERE annotationId = 'blank-1'",
@@ -171,9 +186,10 @@ class LibrarySearchTest {
                 isRead, readProgress, lastOpenedAt, contentRevision, isFavorite
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """.trimIndent()
-        database.runInTransaction {
-            val db = database.openHelper.writableDatabase
-            repeat(5_000) { index ->
+        withContext(Dispatchers.IO) {
+            database.runInTransaction {
+                val db = database.openHelper.writableDatabase
+                repeat(5_000) { index ->
                 db.execSQL(
                     sql,
                     arrayOf<Any?>(
@@ -183,6 +199,7 @@ class LibrarySearchTest {
                         "test", index.toLong(), null, null, 0, 0f, null, 0L, 0,
                     ),
                 )
+                }
             }
         }
 
