@@ -1,5 +1,8 @@
 package com.felipeserver.nous_readitlater
 
+import android.app.Activity
+import android.content.ClipData
+import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -10,8 +13,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ZoomOutMap
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +42,11 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,6 +55,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.nous.designsystem.ui.glass.GlassCircle
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlin.math.min
 
 internal const val FOLIO_IMAGE_VIEWER_MAX_ZOOM = 6f
@@ -93,8 +106,85 @@ internal fun imageViewerOffsetForGesture(
 
 @Composable
 internal fun FolioImageViewer(imageUri: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val exporter = remember(context) { FolioImageExport(context) }
+    val scope = rememberCoroutineScope()
+    var exporting by remember(imageUri) { mutableStateOf(false) }
+    var statusMessage by remember(imageUri) { mutableStateOf<String?>(null) }
     val painter = rememberAsyncImagePainter(model = imageUri)
     val painterState by painter.state.collectAsState()
+
+    val onShare = {
+        if (!exporting) {
+            exporting = true
+            statusMessage = null
+            scope.launch {
+                val shared = try {
+                    exporter.prepareShare(imageUri)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+                if (shared != null) {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = shared.mimeType
+                        putExtra(Intent.EXTRA_STREAM, shared.uri)
+                        clipData = ClipData.newUri(context.contentResolver, "Imagem do Folio", shared.uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    try {
+                        val chooser = Intent.createChooser(send, "Compartilhar imagem")
+                        if (context !is Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(chooser)
+                        statusMessage = "Compartilhamento aberto"
+                    } catch (_: Exception) {
+                        statusMessage = "Não foi possível compartilhar a imagem"
+                    }
+                } else if (imageUri.startsWith("https://", ignoreCase = true) ||
+                    imageUri.startsWith("http://", ignoreCase = true)
+                ) {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, imageUri)
+                    }
+                    try {
+                        val chooser = Intent.createChooser(send, "Compartilhar link da imagem")
+                        if (context !is Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(chooser)
+                        statusMessage = "Link da imagem compartilhado"
+                    } catch (_: Exception) {
+                        statusMessage = "Não foi possível compartilhar o link"
+                    }
+                } else {
+                    statusMessage = "Imagem indisponível para compartilhamento"
+                }
+                exporting = false
+            }
+        }
+    }
+    val onSave = {
+        if (!exporting) {
+            exporting = true
+            statusMessage = null
+            scope.launch {
+                val saved = try {
+                    exporter.saveToGallery(imageUri)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+                statusMessage = if (saved != null) {
+                    "Imagem salva em Fotos/Folio"
+                } else {
+                    "Imagem não disponível para salvar"
+                }
+                exporting = false
+            }
+        }
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -108,6 +198,11 @@ internal fun FolioImageViewer(imageUri: String, onDismiss: () -> Unit) {
             loading = painterState is AsyncImagePainter.State.Empty || painterState is AsyncImagePainter.State.Loading,
             failed = painterState is AsyncImagePainter.State.Error,
             onDismiss = onDismiss,
+            onShare = onShare,
+            onSave = onSave,
+            exporting = exporting,
+            statusMessage = statusMessage,
+            showActions = painterState is AsyncImagePainter.State.Success,
         )
     }
 }
@@ -118,6 +213,11 @@ internal fun FolioImageViewerSurface(
     loading: Boolean,
     failed: Boolean,
     onDismiss: () -> Unit,
+    onShare: (() -> Unit)? = null,
+    onSave: (() -> Unit)? = null,
+    exporting: Boolean = false,
+    statusMessage: String? = null,
+    showActions: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     var scale by remember(painter) { mutableFloatStateOf(1f) }
@@ -202,24 +302,58 @@ internal fun FolioImageViewerSurface(
                 androidx.compose.material3.Icon(Icons.Outlined.Close, null, tint = Color.White)
             }
         }
-        if (scale > 1.01f) {
+        if (showActions || scale > 1.01f) {
             Row(
                 modifier = Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                GlassCircle(
-                    onClick = { scale = 1f; offset = Offset.Zero },
-                    size = 48.dp,
-                    label = "Redefinir zoom",
-                    surface = Color(0xB32B3832),
-                ) {
-                    androidx.compose.material3.Icon(Icons.Outlined.ZoomOutMap, null, tint = Color.White)
+                if (exporting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    if (showActions) {
+                        onShare?.let { share ->
+                            GlassCircle(
+                                onClick = share,
+                                size = 48.dp,
+                                label = "Compartilhar imagem",
+                                surface = Color(0xB32B3832),
+                            ) {
+                                androidx.compose.material3.Icon(Icons.Outlined.Share, null, tint = Color.White)
+                            }
+                        }
+                        onSave?.let { save ->
+                            GlassCircle(
+                                onClick = save,
+                                size = 48.dp,
+                                label = "Salvar imagem",
+                                surface = Color(0xB32B3832),
+                            ) {
+                                androidx.compose.material3.Icon(Icons.Outlined.Save, null, tint = Color.White)
+                            }
+                        }
+                    }
+                    if (scale > 1.01f) {
+                        GlassCircle(
+                            onClick = { scale = 1f; offset = Offset.Zero },
+                            size = 48.dp,
+                            label = "Redefinir zoom",
+                            surface = Color(0xB32B3832),
+                        ) {
+                            androidx.compose.material3.Icon(Icons.Outlined.ZoomOutMap, null, tint = Color.White)
+                        }
+                    }
                 }
             }
         }
         Text(
-            text = if (scale > 1.01f) "${(scale * 100).toInt()}% · Arraste para explorar" else "Pinça para ampliar · Arraste para explorar",
-            modifier = Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(horizontal = 20.dp, vertical = 18.dp),
+            text = statusMessage ?: if (scale > 1.01f) "${(scale * 100).toInt()}% · Arraste para explorar" else "Pinça para ampliar · Arraste para explorar",
+            modifier = Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(horizontal = 20.dp, vertical = 18.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
             color = Color.White.copy(alpha = 0.78f),
             style = MaterialTheme.typography.labelMedium,
         )
@@ -236,6 +370,8 @@ private fun FolioImageViewerPreview() {
             loading = false,
             failed = false,
             onDismiss = {},
+            onShare = {},
+            onSave = {},
         )
     }
 }

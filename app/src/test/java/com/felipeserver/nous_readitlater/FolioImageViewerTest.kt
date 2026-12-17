@@ -95,6 +95,8 @@ class FolioImageViewerTest {
 
     @Test fun viewerSurfaceKeepsAccessibleCloseActionAndProducesPreview() {
         var dismissed = false
+        var shared = false
+        var saved = false
         val bitmap = Bitmap.createBitmap(1200, 800, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(android.graphics.Color.rgb(31, 48, 46))
@@ -110,19 +112,29 @@ class FolioImageViewerTest {
                     loading = false,
                     failed = false,
                     onDismiss = { dismissed = true },
+                    onShare = { shared = true },
+                    onSave = { saved = true },
                 )
             }
         }
         compose.onNodeWithTag("folio-image-viewer").assertExists()
         compose.onNodeWithContentDescription("Fechar imagem").assertHasClickAction()
+        compose.onNodeWithContentDescription("Compartilhar imagem").assertHasClickAction()
+        compose.onNodeWithContentDescription("Salvar imagem").assertHasClickAction()
         val file = File("build/outputs/roborazzi/previews/folio-image-viewer.png").absoluteFile
         file.parentFile.mkdirs()
         compose.onNodeWithTag("folio-image-viewer").captureRoboImage(
             file,
             RoborazziOptions(taskType = RoborazziTaskType.Record),
         )
+        compose.onNodeWithContentDescription("Compartilhar imagem").performClick()
+        compose.onNodeWithContentDescription("Salvar imagem").performClick()
         compose.onNodeWithContentDescription("Fechar imagem").performClick()
-        compose.runOnIdle { assertTrue(dismissed) }
+        compose.runOnIdle {
+            assertTrue(shared)
+            assertTrue(saved)
+            assertTrue(dismissed)
+        }
     }
     @Test fun tappingMarkdownImageOpensViewerAndCloseKeepsReaderScrollState() {
         val markdown = "# Article\n\n![Photo](file:///does-not-exist.png)\n\nA paragraph after the image."
@@ -179,6 +191,8 @@ class FolioImageViewerTest {
         }
         compose.onNodeWithTag("folio-image-viewer-error").assertDoesNotExist()
         compose.onNodeWithTag("folio-image-viewer").assertExists()
+        compose.onNodeWithContentDescription("Compartilhar imagem").assertExists()
+        compose.onNodeWithContentDescription("Salvar imagem").assertExists()
         val preview = File("build/outputs/roborazzi/previews/folio-image-viewer-offline.png").absoluteFile
         preview.parentFile.mkdirs()
         compose.onNodeWithTag("folio-image-viewer").captureRoboImage(

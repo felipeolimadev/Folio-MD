@@ -34,6 +34,28 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
     private val previews = ArticlePreviewStore(File(storageDir, "article-previews"))
     private val imageLoader: ImageLoader by lazy { SingletonImageLoader.get(appContext) }
 
+    internal suspend fun readImageForExport(reference: String): SyncLocalImage? = withContext(Dispatchers.IO) {
+        if (reference.isBlank() || reference.length > MAX_MEDIA_BYTES * 2) return@withContext null
+        val uri = runCatching { Uri.parse(reference) }.getOrNull() ?: return@withContext null
+        when (uri.scheme?.lowercase()) {
+            "file" -> {
+                val file = uri.path?.let(::File) ?: return@withContext null
+                if (Files.isSymbolicLink(file.toPath()) ||
+                    file.parentFile?.let { Files.isSymbolicLink(it.toPath()) } == true
+                ) return@withContext null
+            }
+            "content", "data" -> Unit
+            // Remote exports are disk-cache-only; no new network request is made here.
+            "https" -> if (runCatching { OfflineImagePolicy.resolveUrl(reference) }.getOrNull() == null) {
+                return@withContext null
+            }
+            else -> return@withContext null
+        }
+        val image = readLocalImage(reference, baseUrl = null) ?: return@withContext null
+        val mimeType = OfflineImagePolicy.rasterMime(image.bytes) ?: return@withContext null
+        SyncLocalImage(reference, mimeType, image.bytes)
+    }
+
     suspend fun localImages(
         articleId: String, markdown: String, baseUrl: String? = null,
     ): List<SyncLocalImage> = withContext(Dispatchers.IO) {
