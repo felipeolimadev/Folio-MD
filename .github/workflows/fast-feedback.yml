@@ -27,12 +27,20 @@ on:
         type: choice
         options: [full, reader, performance, cache, sync]
         default: full
+      oauth_config:
+        description: 'Validar configuração OAuth do Folio via Bitwarden (sem APK)'
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       scope:
         description: 'Suíte JVM requerida pela distribuição'
         type: string
         default: full
+      oauth_config:
+        description: 'Validar configuração OAuth do Folio via Bitwarden (sem APK)'
+        type: boolean
+        default: false
     secrets:
       BWS_ACCESS_TOKEN:
         required: true
@@ -89,6 +97,26 @@ jobs:
           secrets: |
             9300ad15-148f-474f-8c30-b51c00d62616 > NOUS_PACKAGES_USER
             4807a9ae-8fec-4657-a718-b51c00d67c13 > NOUS_PACKAGES_TOKEN
+      - name: Retrieve Folio OAuth Web client ID from Bitwarden
+        if: inputs.oauth_config == true && vars.NOUS_GOOGLE_WEB_CLIENT_ID_UUID != ''
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          secrets: |
+            ${{ vars.NOUS_GOOGLE_WEB_CLIENT_ID_UUID }} > NOUS_GOOGLE_WEB_CLIENT_ID
+      - name: Configure optional OAuth fallback
+        if: inputs.oauth_config == true && vars.NOUS_GOOGLE_WEB_CLIENT_ID_UUID == ''
+        env:
+          WEB_CLIENT_ID: ${{ vars.NOUS_GOOGLE_WEB_CLIENT_ID || secrets.NOUS_GOOGLE_WEB_CLIENT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$WEB_CLIENT_ID" ]]; then
+            printf 'NOUS_GOOGLE_WEB_CLIENT_ID=%s\n' "$WEB_CLIENT_ID" >> "$GITHUB_ENV"
+          fi
+      - name: Validate OAuth Web client ID format (value withheld)
+        if: inputs.oauth_config == true
+        run: python3 tools/validate_google_oauth_client_id.py
       - name: Verify pinned NOUS publication online
         run: python3 tools/verify_artefact_package.py --verify-pinned
       - name: Select JVM validation scope
