@@ -2,7 +2,6 @@ package com.felipeserver.nous_readitlater.ui
 
 import android.app.Application
 import java.io.File
-import androidx.compose.ui.semantics.Role
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -166,13 +165,11 @@ class LibraryLabelsSheetTest {
         }
         capture("library-label-manager-light", "library-label-manager-sheet")
 
-        compose.onNodeWithTag("library-manager-collection-collection-2")
-            .onChildren().filterToOne(hasRole(Role.Checkbox)).performClick()
+        compose.onNodeWithTag("library-manager-collection-collection-2").performClick()
         compose.runOnIdle { assertEquals(setOf("collection-1", "collection-2"), assignedCollections) }
 
         compose.onNodeWithTag("library-manager-tags").performClick()
-        compose.onNodeWithTag("library-manager-tag-tag-1")
-            .onChildren().filterToOne(hasRole(Role.Checkbox)).performClick()
+        compose.onNodeWithTag("library-manager-tag-tag-1").performClick()
         compose.runOnIdle { assertEquals(setOf("tag-1"), assignedTags) }
 
         compose.onNodeWithText("Nova tag").performTextInput("Leitura posterior")
