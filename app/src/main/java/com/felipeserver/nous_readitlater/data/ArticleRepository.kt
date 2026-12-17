@@ -234,8 +234,8 @@ class ArticleRepository(
     internal suspend fun readCurrentLateMedia(entry: LateMediaOutboxEntry): SyncLocalImage? =
         withContext(Dispatchers.IO) {
             if (!isCurrentLateMedia(entry)) return@withContext null
-            val articleUrl = dao.getArticle(entry.articleId)?.url ?: return@withContext null
-            val image = syncMediaStore.readCapturedImage(entry.articleId, entry.reference, articleUrl)
+            val article = dao.getArticle(entry.articleId) ?: return@withContext null
+            val image = syncMediaStore.readCapturedImage(entry.articleId, entry.reference, article.url)
                 ?: return@withContext null
             image.takeIf {
                 lateMediaEntry(entry.accountId, entry.articleId, entry.bodyRevision, entry.bodyOperationId, it) == entry

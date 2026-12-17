@@ -124,6 +124,28 @@ class DriveSyncLateMediaIntegrationTest {
         } finally { a.close(); b.close() }
     }
 
+    @Test fun absoluteLateMediaRemainsReadableWhenArticleHasNoBaseUrl() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val id = UUID.randomUUID().toString()
+        val ref = "https://example.com/${UUID.randomUUID()}.png"
+        val markdown = "![Image]($ref)"
+        val media = SyncMediaStore(context, temporary.newFolder("absolute-no-base"))
+        val repo = ArticleRepository(context, db.articleDao(), emptyList(), database = db,
+            syncPreferences = context.getSharedPreferences("$id-no-base", Context.MODE_PRIVATE),
+            syncMediaStore = media)
+        try {
+            db.articleDao().upsertArticle(ArticleEntity(id, null, "Saved",
+                null, null, "link", null, markdown, null, 1L))
+            repo.beginSync(account)
+            val change = repo.readPendingSync(account).single()
+            val image = SyncLocalImage(ref, "image/png", png())
+            assertTrue(media.saveCaptured(id, image))
+            val entry = lateMediaEntry(account, id, change.revision, change.operationId, image)
+
+            assertArrayEquals(image.bytes, repo.readCurrentLateMedia(entry)?.bytes)
+        } finally { db.close() }
+    }
+
     @Test fun legacyPackUploadsAndRestoresRelativeImageUsingSavedArticleUrl() = runBlocking {
         val a = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val b = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
