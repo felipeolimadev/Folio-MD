@@ -34,4 +34,19 @@ class ReaderMarkdownCacheTest {
         assertNotNull(ReaderMarkdownCache.peek("Article 0"))
         assertNull(ReaderMarkdownCache.peek("Article 1"))
     }
+
+    @Test fun memoryPressureClearRejectsStoresFromAnOlderParseGeneration() = runBlocking {
+        val markdown = "# Article\n\nParsed before memory pressure."
+        val parsed = ReaderMarkdownCache.getOrParse(markdown) as State.Success
+        val memory = ReaderMarkdownMemoryCache()
+        val parseGeneration = memory.generation()
+
+        memory.clear()
+        assertFalse(memory.store(markdown, parsed, parseGeneration))
+
+        assertNull(memory.peek(markdown))
+        val currentGeneration = memory.generation()
+        assertTrue(memory.store(markdown, parsed, currentGeneration))
+        assertSame(parsed, memory.peek(markdown))
+    }
 }
