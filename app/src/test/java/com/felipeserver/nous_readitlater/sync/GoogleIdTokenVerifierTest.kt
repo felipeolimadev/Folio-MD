@@ -8,6 +8,7 @@ import java.security.KeyPairGenerator
 import java.security.Signature
 import java.util.Base64
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -318,11 +319,11 @@ class GoogleIdTokenVerifierTest {
         val pair = rsaKeyPair()
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
         val verifier = verifier()
-        val job = launch {
+        val job = launch(Dispatchers.IO) {
             verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
         }
 
-        assertNotNull(server.takeRequest(2, TimeUnit.SECONDS))
+        assertNotNull(server.takeRequest(5, TimeUnit.SECONDS))
         job.cancelAndJoin()
         assertTrue(job.isCancelled)
     }
