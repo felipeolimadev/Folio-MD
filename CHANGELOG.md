@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-064] [main] **Validação:** Decodificação de character references HTML em URLs offline aprovada no CI 49984100555 (250/250 JVM), incluindo preservação da chave raw e sincronização entre bibliotecas.
+
 - [folio-capture-063] [main] **Offline:** Decodifica character references HTML na URL de fetch, mantendo a referência original como chave local e de sincronização. Validação pendente.
 
 - [folio-capture-061] [main] **Validação:** Captura HTML img/src e srcset, incluindo source em picture, validada com 249/249 testes JVM; parser ignora código e preserva descritores/atributos.
