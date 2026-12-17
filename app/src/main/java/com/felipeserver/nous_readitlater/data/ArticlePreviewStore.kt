@@ -3,6 +3,8 @@ package com.felipeserver.nous_readitlater.data
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.File
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import com.felipeserver.nous_readitlater.sync.OfflineImageFetcher
 import com.felipeserver.nous_readitlater.sync.OfflineImagePolicy
 import com.felipeserver.nous_readitlater.sync.SyncLocalImage
@@ -30,7 +32,13 @@ internal class ArticlePreviewStore(
         if (checkedFile.exists() && System.currentTimeMillis() - checkedFile.lastModified() < RETRY_AFTER_MS) return null
         checkedFile.writeText(System.currentTimeMillis().toString())
         val imageUrl = findImageUrl(html, baseUrl) ?: return null
-        val image = fetchImage(imageUrl, MAX_SOURCE_BYTES) ?: return null
+        val image = try {
+            fetchImage(imageUrl, MAX_SOURCE_BYTES)
+        } catch (cancelled: CancellationException) {
+            // Cancellation is not a failed preview attempt; let the next foreground request retry.
+            checkedFile.delete()
+            throw cancelled
+        } ?: return null
         if (image.originalRef != imageUrl || image.bytes.size !in 1..MAX_SOURCE_BYTES) return null
         val mime = OfflineImagePolicy.rasterMime(image.bytes) ?: return null
         if (mime != image.mimeType) return null
@@ -70,15 +78,15 @@ internal class ArticlePreviewStore(
         val metaTags = META_TAG.findAll(html).map { it.value }.toList()
         val socialImage = metaTags.firstNotNullOfOrNull { tag ->
             val attrs = ATTRIBUTE.findAll(tag).associate { match ->
-                match.groupValues[1].lowercase() to match.groupValues[3]
+                match.groupValues[1].lowercase(Locale.ROOT) to match.groupValues[3]
             }
             val key = attrs["property"] ?: attrs["name"]
             if (key.equals("og:image", true) || key.equals("twitter:image", true)) attrs["content"] else null
         }
         val raw = socialImage ?: IMAGE_TAG.find(html)?.groupValues?.getOrNull(2) ?: return null
+        // Keep the HTML attribute raw: resolveUrl owns the single entity-decoding step.
         return OfflineImagePolicy.resolveUrl(raw.trim(), baseUrl)
     }
-
 
     private fun calculateSampleSize(width: Int, height: Int): Int {
         var sample = 1

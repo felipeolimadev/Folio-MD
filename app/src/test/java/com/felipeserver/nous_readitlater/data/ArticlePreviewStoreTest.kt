@@ -15,6 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
@@ -76,6 +77,22 @@ class ArticlePreviewStoreTest {
         )
     }
 
+    @Test fun imgSrcAttributeEntitiesAreDecodedExactlyOnce() = runBlocking {
+        val expectedNetworkUrl = "https://example.com/cover.png?x=1&amp;y=2"
+        val store = ArticlePreviewStore(temporary.newFolder("img-entity-decode")) { url, _ ->
+            assertEquals(expectedNetworkUrl, url)
+            SyncLocalImage(url, "image/png", png(8, 8))
+        }
+
+        assertNotNull(
+            store.save(
+                UUID.randomUUID().toString(),
+                """<img src="https://example.com/cover.png?x=1&amp;amp;y=2">""",
+                "https://example.com/story",
+            ),
+        )
+    }
+
     @Test fun rejectsHttpAlternatePortAndCredentialedImageUrlsBeforeFetching() = runBlocking {
         val invalid = listOf(
             "http://example.com/cover.png",
@@ -119,15 +136,32 @@ class ArticlePreviewStoreTest {
         assertNull(malformed.save(UUID.randomUUID().toString(), html(url), "https://example.com/story"))
     }
 
-    @Test fun cancellationFromSafeFetcherPropagates() = runBlocking {
-        val store = ArticlePreviewStore(temporary.newFolder("cancelled")) { _, _ ->
+    @Test fun cancellationFromSafeFetcherPropagatesAndClearsRetryMarker() = runBlocking {
+        val directory = temporary.newFolder("cancelled")
+        val articleId = UUID.randomUUID().toString()
+        val store = ArticlePreviewStore(directory) { _, _ ->
             throw CancellationException("preview cancelled")
         }
         try {
-            store.save(UUID.randomUUID().toString(), html("https://example.com/cover.png"), "https://example.com/story")
+            store.save(articleId, html("https://example.com/cover.png"), "https://example.com/story")
             fail("Expected cancellation to propagate")
         } catch (cancelled: CancellationException) {
             assertEquals("preview cancelled", cancelled.message)
         }
+        assertFalse(File(directory, "$articleId.checked").exists())
+
+        var retryCalls = 0
+        val retry = ArticlePreviewStore(directory) { url, _ ->
+            retryCalls++
+            SyncLocalImage(url, "image/png", png(8, 8))
+        }
+        assertNotNull(
+            retry.save(
+                articleId,
+                html("https://example.com/cover.png"),
+                "https://example.com/story",
+            ),
+        )
+        assertEquals(1, retryCalls)
     }
 }
