@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-039] [main] **Testes:** Acrescenta cenários de recuperação após upload parcial e download interrompido, recriando o engine com journal e estado persistidos. Validação pendente.
+
 - [folio-capture-038] [main] **Testes:** Acrescenta regressões integradas de sincronização entre dois dispositivos, convergência de campos independentes, tombstone contra edição offline de revisão superior e isolamento de outboxes por conta. Validação pendente.
 
 - [folio-capture-037] [main] **Correções:** Corrige a referência de LaunchedEffect no fluxo de primeiro acesso Google, bloqueada pela compilação Kotlin. Validação pendente.

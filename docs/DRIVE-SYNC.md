@@ -71,3 +71,10 @@ Auditoria de configuração: Gradle aceita propriedade/variável NOUS_GOOGLE_WEB
 
 ### P0.6 — fase 4 em validação
 Nova regressão usa duas instâncias Room independentes e um Drive appData compartilhado. Casos: merge de campos diferentes feitos offline em ambas as bibliotecas; tombstone de baixa revisão prevalece sobre edição offline com clock 901, sem ressurreição; troca de conta preserva outboxes separados. Testes preparados, CI pendente.
+
+
+### P0.6 — fase 4 validada
+CI 49959729483 SUCCESS: 207 testes, 0 falhas/erros/ignorados. A integração usa dois Room independentes e um Drive appData compartilhado; comprova merge de campos independentes editados offline, tombstone de revisão 2 contra edição local de revisão 901 e troca de conta preservando filas separadas.
+
+### P0.6 — fase 5 em validação
+Regressão de recuperação: upload publica pack e falha antes do descriptor segment; o novo engine reabre o mesmo journal, verifica bytes pelo ID reservado, publica o descriptor e só então confirma o outbox. Outra regressão interrompe o download de um segment antes do apply/cursor; o novo engine rebaixa a mesma página e aplica o artigo uma única vez. CI pendente.
