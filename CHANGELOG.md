@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-095] [main] **Anotações:** Adiciona cor semântica persistida e sincronizada aos destaques, com migração Room 15→16 e compatibilidade com payloads antigos; alterações de cor preservam citação e comentário associado.
+
 - [folio-capture-094] [main] **Biblioteca:** Expõe ReadingFilter para a sheet modular e alinha seleção visual de chips e edição de rótulos aos contratos GlassChip/GlassTextField do Design System. Validação pendente.
 
 - [folio-capture-093] [main] **Biblioteca:** Adiciona gestão global e por artigo de coleções/tags, filtros combináveis e acesso contextual na lista. Validação pendente.

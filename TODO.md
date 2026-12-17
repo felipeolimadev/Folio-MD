@@ -46,7 +46,7 @@ O backlog canônico é [#200](https://github.com/felipeolimadev/Hub-by-NOUS/issu
 
 ## Capacidades já implementadas
 - Leitor virtualizado Compose MP, cache AST em memória/disco, restauração de posição; índice, busca interna, tempo estimado, TTS e controles contextuais implementados. Presets Editorial/Compacto/Relaxado e tema de leitura Sistema/Sépia persistido adicionados; alinhamento dos tokens semânticos e validação CI em andamento.
-- Destaques inline, notas Room/Sync V2, seleção contextual, remoção, biblioteca de anotações e swipe com confirmação implementados.
+- Destaques inline e notas Room/Sync V2 implementados; P1-08 fase 1 adiciona cor semântica persistida/sincronizada por destaque (Room 16), preservando citação e comentário. Paleta configurável, tags/filtros e merge independente por subcampo seguem em fases posteriores. Seleção contextual, remoção, biblioteca de anotações e swipe com confirmação também implementados.
 - Busca global: infraestrutura local FTS4 para artigos/notas/destaques, migração 14→15, triggers de manutenção, snippets e ranking title-weighted em validação; tela global e navegação até a ocorrência ainda pendentes.
 - Organização da biblioteca (P1-01 fase 3): UI de gestão global e por artigo de coleções/tags, filtros combináveis por estado + coleções + tags (OR dentro de cada família, AND entre famílias), acesso por ação no ArticleRow e empty state; CI 50030254207 identificou incompatibilidades de assinatura/visibilidade entre sheets e Design System; correções reconciliadas em #410 aguardam nova validação. Smart collections e critérios restantes continuam no backlog oficial.
 
