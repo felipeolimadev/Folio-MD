@@ -21,7 +21,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
-@Entity(tableName = "articles")
+@Entity(tableName = "articles", indices = [Index(value = ["sourceKind", "url", "createdAt"]), Index("snapshotFile")])
 data class ArticleEntity(
     @PrimaryKey val id: String,
     val url: String?,
@@ -104,8 +104,8 @@ interface ArticleDao {
     suspend fun allArticles(): List<ArticleEntity>
 
     /** Exact URL reuse; preserve query strings and fragments rather than merging different pages. */
-    @Query("SELECT * FROM articles WHERE sourceKind = 'link' AND url = :url AND length(trim(primaryMarkdown)) > 0 ORDER BY createdAt DESC LIMIT 1")
-    suspend fun findCapturedLink(url: String): ArticleEntity?
+    @Query("SELECT id FROM articles WHERE sourceKind = 'link' AND url = :url AND length(trim(primaryMarkdown)) > 0 ORDER BY createdAt DESC LIMIT 1")
+    suspend fun findExactCapturedLinkId(url: String): String?
 
     // Only the origin is case-insensitive; path/query/fragment compare exactly.
     // Project ID only to avoid materializing other articles in the fallback scan.
@@ -226,7 +226,7 @@ interface SyncDao {
     suspend fun putState(state: SyncFieldStateEntity)
 }
 
-@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class], version = 10, exportSchema = false)
+@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class], version = 11, exportSchema = false)
 abstract class ArticleDatabase : RoomDatabase() {
     abstract fun articleDao(): ArticleDao
     abstract fun syncDao(): SyncDao
@@ -380,6 +380,13 @@ abstract class ArticleDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_articles_sourceKind_url_createdAt ON articles(sourceKind, url, createdAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_articles_snapshotFile ON articles(snapshotFile)")
+            }
+        }
+
         @Volatile private var instance: ArticleDatabase? = null
 
         fun get(context: Context): ArticleDatabase = instance ?: synchronized(this) {
@@ -387,7 +394,7 @@ abstract class ArticleDatabase : RoomDatabase() {
                 context.applicationContext,
                 ArticleDatabase::class.java,
                 "nous-articles.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build().also { instance = it }
         }
     }
 }

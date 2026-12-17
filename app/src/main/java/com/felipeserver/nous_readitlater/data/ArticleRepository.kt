@@ -446,7 +446,7 @@ class ArticleRepository(
     }
 
     private suspend fun findCapturedLinkId(url: String): String? {
-        dao.findCapturedLink(url)?.let { return it.id }
+        dao.findExactCapturedLinkId(url)?.let { return it }
         val identity = CaptureUrlIdentity.fromValidated(url)
         return dao.findEquivalentCapturedLinkId(identity.origin, identity.alternateOrigin, identity.suffix)
     }

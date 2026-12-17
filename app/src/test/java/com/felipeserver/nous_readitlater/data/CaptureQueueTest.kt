@@ -151,7 +151,7 @@ class CaptureQueueTest {
                 sqlite.version = 5
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_5_6, ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10).build()
+                .addMigrations(ArticleDatabase.MIGRATION_5_6, ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11).build()
             assertEquals("Existing article", db.articleDao().getArticle(id)?.primaryMarkdown)
             val item = CaptureQueue(db.captureQueueDao()).enqueue("New capture")
             assertEquals("pending", db.captureQueueDao().get(item)?.status)
@@ -206,7 +206,7 @@ class CaptureQueueTest {
                 sqlite.version = 6
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10).build()
+                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11).build()
             val dao = db.captureQueueDao()
             val migrated = requireNotNull(db.articleDao().getArticle(articleId))
             assertEquals(original.primaryMarkdown, migrated.primaryMarkdown)
@@ -261,7 +261,7 @@ class CaptureQueueTest {
                 sqlite.version = 6
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10).build()
+                .addMigrations(ArticleDatabase.MIGRATION_6_7, ArticleDatabase.MIGRATION_7_8, ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11).build()
             assertEquals(before, db.captureQueueDao().get(id))
             assertEquals(listOf(id), db.captureQueueDao().recoverableIds(20))
             assertTrue(db.offlineMediaDao().pending("", 20).isEmpty())
@@ -462,7 +462,7 @@ class CaptureQueueTest {
                 sqlite.version = 8
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10).build()
+                .addMigrations(ArticleDatabase.MIGRATION_8_9, ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11).build()
             assertEquals(before, db.captureQueueDao().get(id))
             assertFalse(requireNotNull(db.captureQueueDao().get(id)).selectedText)
             assertEquals("Existing article", db.articleDao().getArticle(article)?.primaryMarkdown)
@@ -518,7 +518,7 @@ class CaptureQueueTest {
                 sqlite.version = 9
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_9_10).build()
+                .addMigrations(ArticleDatabase.MIGRATION_9_10, ArticleDatabase.MIGRATION_10_11).build()
             val row = requireNotNull(db.captureQueueDao().get(id))
             assertEquals(before, row)
             assertTrue(row.selectedText)

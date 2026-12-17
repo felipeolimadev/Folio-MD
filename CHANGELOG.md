@@ -210,3 +210,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-capture-028] [main] **Correções:** Limita a leitura de snapshots HTML comprimidos, trata arquivos ausentes ou corrompidos como indisponíveis e prepara limpeza periódica conservadora de arquivos órfãos, preservando capturas referenciadas. Validação pendente.
 
 - [folio-capture-029] [main] **Correções:** Distribui inspeções de snapshots órfãos em rodadas limitadas, avançando mesmo quando arquivos anteriores não podem ser removidos. Acrescenta regressões de preservação de referências, notas e progresso. Validação pendente.
+
+- [folio-capture-030] [main] **Desempenho:** Adiciona índices não exclusivos para busca exata de links e verificação de referências de snapshots, sem alterar dados ou mesclar duplicatas antigas. Migração aditiva Room e regressão com biblioteca sintética preparadas. Validação pendente.
