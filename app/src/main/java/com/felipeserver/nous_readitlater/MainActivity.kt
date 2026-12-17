@@ -232,11 +232,14 @@ import com.felipeserver.nous_readitlater.ui.components.ReaderToolbarAction
 import com.felipeserver.nous_readitlater.ui.components.ReaderToolbarActionGroup
 import coil3.compose.AsyncImage
 import com.felipeserver.nous_readitlater.data.ArticleDetails
+import com.felipeserver.nous_readitlater.data.FolioCollectionEntity
+import com.felipeserver.nous_readitlater.data.FolioTagEntity
 import com.felipeserver.nous_readitlater.data.ArticleRepository
 import com.felipeserver.nous_readitlater.data.ProcessorId
 import com.felipeserver.nous_readitlater.data.SavedArticle
 import com.felipeserver.nous_readitlater.data.SharedInputParser
 import com.felipeserver.nous_readitlater.data.SourceKind
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
@@ -508,6 +511,7 @@ class MainActivity : ComponentActivity() {
 }
 private data class PendingShare(val id: String, val text: String)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReaderApp(
     repository: ArticleRepository,
@@ -543,6 +547,12 @@ private fun ReaderApp(
     var showManualLinkSheet by rememberSaveable { mutableStateOf(false) }
     var openNotesFor by remember { mutableStateOf<String?>(null) }
     var selectedFilter by rememberSaveable { mutableStateOf(ReadingFilter.All) }
+    var selectedCollectionIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    var selectedTagIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    var showLibraryFilterSheet by rememberSaveable { mutableStateOf(false) }
+    var showLibraryLabelManagerSheet by rememberSaveable { mutableStateOf(false) }
+    var labelManagerArticleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var labelManagerError by remember { mutableStateOf<String?>(null) }
     var articleSort by rememberSaveable { mutableStateOf(ArticleSort.Newest) }
     var searchFilter by rememberSaveable { mutableStateOf(SearchFilter.All) }
     var selectedArticleId by rememberSaveable { mutableStateOf(activeReader) }
@@ -562,6 +572,26 @@ private fun ReaderApp(
     var processingProcessor by remember { mutableStateOf<String?>(null) }
     var processingError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val launchLabelAction: (suspend () -> Unit) -> Unit = { action ->
+        scope.launch {
+            try {
+                action()
+                labelManagerError = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IllegalArgumentException) {
+                labelManagerError = "Escolha um nome válido e que ainda não esteja em uso."
+            } catch (_: Exception) {
+                labelManagerError = "Não foi possível salvar as alterações. Tente novamente."
+            }
+        }
+    }
+    val openLabelManager: (String?) -> Unit = { articleId ->
+        showLibraryFilterSheet = false
+        labelManagerArticleId = articleId
+        labelManagerError = null
+        showLibraryLabelManagerSheet = true
+    }
     val application = LocalContext.current.applicationContext as? ReaderApplication
     val syncStatus by remember(application) {
         application?.let { com.felipeserver.nous_readitlater.sync.DriveSyncSession.observeSyncStatus(it) }
@@ -607,6 +637,60 @@ private fun ReaderApp(
 
     val loadedArticles by repository.observeArticles().collectAsState(initial = null as List<SavedArticle>?)
     val savedArticles = loadedArticles.orEmpty()
+    val loadedCollections by remember(repository) { repository.observeCollections() }
+        .collectAsState(initial = null as List<FolioCollectionEntity>?)
+    val loadedTags by remember(repository) { repository.observeTags() }
+        .collectAsState(initial = null as List<FolioTagEntity>?)
+    val collections = loadedCollections.orEmpty()
+    val tags = loadedTags.orEmpty()
+    LaunchedEffect(loadedCollections) {
+        val available = loadedCollections ?: return@LaunchedEffect
+        selectedCollectionIds = selectedCollectionIds.intersect(available.mapTo(mutableSetOf()) { it.id })
+    }
+    LaunchedEffect(loadedTags) {
+        val available = loadedTags ?: return@LaunchedEffect
+        selectedTagIds = selectedTagIds.intersect(available.mapTo(mutableSetOf()) { it.id })
+    }
+    val activeCollectionFilterIds = if (loadedCollections == null) emptySet() else selectedCollectionIds
+    val activeTagFilterIds = if (loadedTags == null) emptySet() else selectedTagIds
+    val selectedCollections = remember(collections, activeCollectionFilterIds) {
+        collections.filter { it.id in activeCollectionFilterIds }
+    }
+    val selectedTags = remember(tags, activeTagFilterIds) {
+        tags.filter { it.id in activeTagFilterIds }
+    }
+    val collectionMembershipFlow = remember(repository, selectedCollections) {
+        val flows = selectedCollections.map { repository.observeCollectionArticles(it.id) }
+        if (flows.isEmpty()) flowOf<Map<String, Set<String>>>(emptyMap())
+        else combine(flows) { articleLists: Array<List<SavedArticle>> ->
+            selectedCollections.mapIndexed { index, collection ->
+                collection.id to articleLists[index].mapTo(linkedSetOf()) { it.id }
+            }.toMap()
+        }
+    }
+    val tagMembershipFlow = remember(repository, selectedTags) {
+        val flows = selectedTags.map { repository.observeTagArticles(it.id) }
+        if (flows.isEmpty()) flowOf<Map<String, Set<String>>>(emptyMap())
+        else combine(flows) { articleLists: Array<List<SavedArticle>> ->
+            selectedTags.mapIndexed { index, tag ->
+                tag.id to articleLists[index].mapTo(linkedSetOf()) { it.id }
+            }.toMap()
+        }
+    }
+    val collectionArticleIds by collectionMembershipFlow.collectAsState(initial = emptyMap())
+    val tagArticleIds by tagMembershipFlow.collectAsState(initial = emptyMap())
+    val assignedCollectionFlow = remember(repository, labelManagerArticleId) {
+        labelManagerArticleId?.let(repository::observeArticleCollections)
+            ?: flowOf(emptyList<FolioCollectionEntity>())
+    }
+    val assignedTagFlow = remember(repository, labelManagerArticleId) {
+        labelManagerArticleId?.let(repository::observeArticleTags)
+            ?: flowOf(emptyList<FolioTagEntity>())
+    }
+    val assignedCollections by assignedCollectionFlow.collectAsState(initial = emptyList())
+    val assignedTags by assignedTagFlow.collectAsState(initial = emptyList())
+    val assignedCollectionIds = remember(assignedCollections) { assignedCollections.mapTo(mutableSetOf()) { it.id } }
+    val assignedTagIds = remember(assignedTags) { assignedTags.mapTo(mutableSetOf()) { it.id } }
     LaunchedEffect(loadedArticles, screen, selectedArticleId) {
         if (screen == ReaderScreen.Article && loadedArticles != null && selectedArticleId != null && savedArticles.none { it.id == selectedArticleId } && selectedArticleId == activeReader) {
             screen = ReaderScreen.Library
@@ -1112,13 +1196,7 @@ private fun ReaderApp(
                     if (destination == ReaderScreen.Article && article == null) {
                         EmptyState("Baixando artigos", "Os artigos iniciais aparecerão aqui quando forem carregados.", Modifier.padding(top = topInset))
                     } else when (destination) {
-                ReaderScreen.Library -> if (activeArticles.isEmpty()) {
-                    EmptyState(
-                        "Nenhum artigo disponível",
-                        "Adicione ou compartilhe um link para salvar seu primeiro artigo.",
-                        Modifier.padding(start = 20.dp, top = topInset + 76.dp, end = 20.dp),
-                    )
-                } else LibraryScreen(
+                ReaderScreen.Library -> LibraryScreen(
                     listState = libraryListState,
                     articles = activeArticles,
                     repository = repository,
@@ -1126,10 +1204,15 @@ private fun ReaderApp(
                     onPreviewReady = { previewRefresh++ },
                     filter = selectedFilter,
                     sort = articleSort,
-                    onFilter = { selectedFilter = it },
                     onSort = { articleSort = it },
                     query = query,
                     onQueryChange = { query = it },
+                    selectedCollectionIds = activeCollectionFilterIds,
+                    selectedTagIds = activeTagFilterIds,
+                    collectionArticleIds = collectionArticleIds,
+                    tagArticleIds = tagArticleIds,
+                    onOpenFilters = { showLibraryFilterSheet = true },
+                    onManageLabels = openLabelManager,
                     onOpenArticle = onOpenArticle,
                     onArchiveArticle = archiveArticle,
                     onDeleteArticle = deleteArticle,
@@ -1338,6 +1421,96 @@ private fun ReaderApp(
                 showManualLinkSheet = false
                 scope.launch { snackbarHostState.showSnackbar(message) }
             })
+        }
+        if (showLibraryFilterSheet && captureFeedback == null) {
+            ModalBottomSheet(
+                onDismissRequest = { showLibraryFilterSheet = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                containerColor = FolioPalette.Surface,
+                contentColor = FolioPalette.Ink,
+                tonalElevation = 0.dp,
+                scrimColor = Color.Black.copy(alpha = .38f),
+                dragHandle = {
+                    Box(
+                        Modifier.padding(vertical = 10.dp)
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(CircleShape)
+                            .background(FolioPalette.Border),
+                    )
+                },
+            ) {
+                LibraryFilterSheetContent(
+                    articles = activeArticles,
+                    filter = selectedFilter,
+                    collections = collections,
+                    tags = tags,
+                    selectedCollectionIds = selectedCollectionIds,
+                    selectedTagIds = selectedTagIds,
+                    onFilterChange = { selectedFilter = it },
+                    onCollectionToggle = { id, checked ->
+                        selectedCollectionIds = if (checked) selectedCollectionIds + id else selectedCollectionIds - id
+                    },
+                    onTagToggle = { id, checked ->
+                        selectedTagIds = if (checked) selectedTagIds + id else selectedTagIds - id
+                    },
+                    onClear = {
+                        selectedFilter = ReadingFilter.All
+                        selectedCollectionIds = emptySet()
+                        selectedTagIds = emptySet()
+                    },
+                    onManage = { openLabelManager(null) },
+                )
+            }
+        }
+        if (showLibraryLabelManagerSheet && captureFeedback == null) {
+            ModalBottomSheet(
+                onDismissRequest = {
+                    showLibraryLabelManagerSheet = false
+                    labelManagerArticleId = null
+                    labelManagerError = null
+                },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                containerColor = FolioPalette.Surface,
+                contentColor = FolioPalette.Ink,
+                tonalElevation = 0.dp,
+                scrimColor = Color.Black.copy(alpha = .38f),
+                dragHandle = {
+                    Box(
+                        Modifier.padding(vertical = 10.dp)
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(CircleShape)
+                            .background(FolioPalette.Border),
+                    )
+                },
+            ) {
+                LibraryLabelManagerSheetContent(
+                    articleId = labelManagerArticleId,
+                    collections = collections,
+                    tags = tags,
+                    assignedCollectionIds = assignedCollectionIds,
+                    assignedTagIds = assignedTagIds,
+                    errorMessage = labelManagerError,
+                    onClearError = { labelManagerError = null },
+                    onToggleCollection = { id, included ->
+                        labelManagerArticleId?.let { articleId ->
+                            launchLabelAction { repository.setArticleCollection(articleId, id, included) }
+                        }
+                    },
+                    onToggleTag = { id, included ->
+                        labelManagerArticleId?.let { articleId ->
+                            launchLabelAction { repository.setArticleTag(articleId, id, included) }
+                        }
+                    },
+                    onCreateCollection = { name -> launchLabelAction { repository.createCollection(name) } },
+                    onRenameCollection = { id, name -> launchLabelAction { repository.renameCollection(id, name) } },
+                    onDeleteCollection = { id -> launchLabelAction { repository.deleteCollection(id) } },
+                    onCreateTag = { name -> launchLabelAction { repository.createTag(name) } },
+                    onRenameTag = { id, name -> launchLabelAction { repository.renameTag(id, name) } },
+                    onDeleteTag = { id -> launchLabelAction { repository.deleteTag(id) } },
+                )
+            }
         }
         showMessage?.takeIf { captureFeedback == null }?.let { message ->
             GlassDialog(onDismiss = { showMessage = null }, title = null,
@@ -1638,21 +1811,35 @@ private fun LibraryScreen(
     onQueryChange: (String) -> Unit,
     filter: ReadingFilter,
     sort: ArticleSort,
-    onFilter: (ReadingFilter) -> Unit,
     onSort: (ArticleSort) -> Unit,
+    selectedCollectionIds: Set<String> = emptySet(),
+    selectedTagIds: Set<String> = emptySet(),
+    collectionArticleIds: Map<String, Set<String>> = emptyMap(),
+    tagArticleIds: Map<String, Set<String>> = emptyMap(),
+    onOpenFilters: () -> Unit = {},
+    onManageLabels: (String?) -> Unit = {},
     onOpenArticle: (Article) -> Unit,
     onArchiveArticle: (Article) -> Unit,
     onDeleteArticle: (Article) -> Unit,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
-    val filtered = remember(articles, filter, sort, query) {
+    val filtered = remember(
+        articles, filter, sort, query, selectedCollectionIds, selectedTagIds,
+        collectionArticleIds, tagArticleIds,
+    ) {
         val matching = when (filter) {
             ReadingFilter.All -> articles
             ReadingFilter.Unread -> articles.filterNot { it.complete }
             ReadingFilter.Completed -> articles.filter { it.complete }
         }
+        val organized = matching.filter { item ->
+            matchesOrganizationFilters(
+                item.id, selectedCollectionIds, selectedTagIds,
+                collectionArticleIds, tagArticleIds,
+            )
+        }
         val terms = query.trim().split(Regex("\\s+")).filter(String::isNotBlank)
-        val searched = matching.filter { item ->
+        val searched = organized.filter { item ->
             val fields = "${item.title} ${item.source} ${item.detail}"
             terms.all { fields.contains(it, ignoreCase = true) }
         }
@@ -1675,8 +1862,6 @@ private fun LibraryScreen(
             val unreadCount = articles.count { !it.complete }
             val readCount = articles.count { it.complete }
             val chipCounts = listOf(totalCount, unreadCount, readCount)
-            var filterMenuExpanded by remember { mutableStateOf(false) }
-            var filterAnchor by remember { mutableStateOf(Rect.Zero) }
             var sortAnchor by remember { mutableStateOf(Rect.Zero) }
             Row(
                 modifier = Modifier
@@ -1687,10 +1872,14 @@ private fun LibraryScreen(
             ) {
                 Box(modifier = Modifier.weight(1f)) {
                     val selectedIndex = ReadingFilter.entries.indexOf(filter).coerceAtLeast(0)
+                    val organizationFilterCount = selectedCollectionIds.size + selectedTagIds.size
                     GlassPill(
-                        onClick = { filterMenuExpanded = true },
-                        modifier = Modifier.onGloballyPositioned { filterAnchor = it.boundsInWindow() },
-                        height = 40.dp, horizontalPadding = 12.dp, shape = FolioFilterShape, label = "Filtrar artigos. Filtro atual: ${filter.label}, ${chipCounts[selectedIndex]} artigos", surface = clear.glass,
+                        onClick = onOpenFilters,
+                        height = 40.dp,
+                        horizontalPadding = 12.dp,
+                        shape = FolioFilterShape,
+                        label = "Abrir filtros. Estado: ${filter.label}; ${selectedCollectionIds.size} coleções e ${selectedTagIds.size} tags selecionadas.",
+                        surface = clear.glass,
                     ) {
                         Row(
                             modifier = Modifier,
@@ -1698,7 +1887,8 @@ private fun LibraryScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = "${filter.label} · ${chipCounts[selectedIndex]}",
+                                text = "${filter.label} · ${chipCounts[selectedIndex]}" +
+                                    if (organizationFilterCount > 0) " · +$organizationFilterCount" else "",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                                 color = FolioPalette.Ink,
                                 maxLines = 1,
@@ -1711,10 +1901,6 @@ private fun LibraryScreen(
                             )
                         }
                     }
-                    if (filterMenuExpanded && filterAnchor != Rect.Zero) GlassMenu(filterAnchor, { filterMenuExpanded = false },
-                        ReadingFilter.entries.mapIndexed { index, option ->
-                            GlassMenuItem("${option.label} · ${chipCounts[index]}", if (filter == option) Icons.Outlined.Check else null, selected = filter == option) { onFilter(option); filterMenuExpanded = false }
-                        })
                 }
                 Box(Modifier.onGloballyPositioned { sortAnchor = it.boundsInWindow() }) {
                     GlassPill(
@@ -1773,12 +1959,21 @@ private fun LibraryScreen(
                 }
             }
         }
-        if (visibleArticles.isEmpty()) {
+        if (articles.isEmpty()) {
+            item(key = "empty") {
+                EmptyState("Biblioteca vazia", "Adicione ou compartilhe um link para salvar seu primeiro artigo.")
+            }
+            item(key = "empty_manage_labels") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    GlassTextAction("Gerenciar coleções e tags", { onManageLabels(null) }, accent = FolioPalette.Olive)
+                }
+            }
+        } else if (visibleArticles.isEmpty()) {
             item(key = "empty") { EmptyState("Nenhum artigo neste filtro", "Experimente outra seleção para continuar explorando.") }
         } else if (sort == ArticleSort.Title) {
             item(key = "title_spacer") { Spacer(Modifier.height(14.dp)) }
             items(visibleArticles, key = { it.id }) { item ->
-                ArticleRow(item, onClick = { onOpenArticle(item) }, modifier = Modifier.animateItem(), repository = repository, onPreviewReady = onPreviewReady, onArchive = { onArchiveArticle(item) }, onDelete = { onDeleteArticle(item) })
+                ArticleRow(item, onClick = { onOpenArticle(item) }, modifier = Modifier.animateItem(), repository = repository, onPreviewReady = onPreviewReady, onArchive = { onArchiveArticle(item) }, onDelete = { onDeleteArticle(item) }, onManageLabels = { onManageLabels(item.id) })
             }
         } else {
             val monthGroups = visibleArticles.groupBy { it.savedDate().withDayOfMonth(1) }
@@ -1808,7 +2003,7 @@ private fun LibraryScreen(
                     }
                 }
                 items(monthArticles, key = { it.id }) { item ->
-                    ArticleRow(item, onClick = { onOpenArticle(item) }, modifier = Modifier.animateItem(), repository = repository, onPreviewReady = onPreviewReady, onArchive = { onArchiveArticle(item) }, onDelete = { onDeleteArticle(item) })
+                    ArticleRow(item, onClick = { onOpenArticle(item) }, modifier = Modifier.animateItem(), repository = repository, onPreviewReady = onPreviewReady, onArchive = { onArchiveArticle(item) }, onDelete = { onDeleteArticle(item) }, onManageLabels = { onManageLabels(item.id) })
                 }
             }
         }
@@ -2738,6 +2933,7 @@ private fun ArticleRow(
     onArchive: (() -> Unit)? = null,
     onRestore: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    onManageLabels: (() -> Unit)? = null,
 ) {
     LaunchedEffect(article.id, article.thumbnailFile) {
         if (article.thumbnailFile == null && article.saved?.sourceKind == SourceKind.LINK) {
@@ -2751,6 +2947,9 @@ private fun ArticleRow(
         onArchive?.let { action -> add(CustomAccessibilityAction("Arquivar artigo") { action(); true }) }
         onRestore?.let { action -> add(CustomAccessibilityAction("Restaurar artigo") { action(); true }) }
         onDelete?.let { action -> add(CustomAccessibilityAction("Excluir artigo") { action(); true }) }
+        onManageLabels?.let { action ->
+            add(CustomAccessibilityAction("Organizar coleções e tags") { action(); true })
+        }
     }
     if (canSwipe) {
         val dismissState = rememberSwipeToDismissBoxState()
@@ -2805,19 +3004,32 @@ private fun ArticleRow(
                 }
             },
             content = {
-                ArticleRowContent(article, onClick, Modifier.fillMaxWidth())
+                ArticleRowContent(
+                    article, onClick, Modifier.fillMaxWidth(),
+                    onLongClick = onManageLabels, onManageLabels = onManageLabels,
+                )
             },
         )
     } else {
-        ArticleRowContent(article, onClick, modifier)
+        ArticleRowContent(
+            article, onClick, modifier,
+            onLongClick = onManageLabels, onManageLabels = onManageLabels,
+        )
     }
 }
 
 @Composable
-private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ArticleRowContent(
+    article: Article,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    onManageLabels: (() -> Unit)? = null,
+) {
     GlassCard(
         modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
-            .semantics { contentDescription = "Abrir artigo ${article.title}" }.pressable(onClick),
+            .semantics { contentDescription = "Abrir artigo ${article.title}" }
+            .pressable(onClick = onClick, onLongClick = onLongClick),
         shape = FolioCardShape,
         wash = FolioPalette.Surface, blur = 0.dp, styleOverride = GlassStyle.Lite.copy(tint = 1f, highlight = 0.25f, edgeStrength = 0f, contour = LocalFolioContour.current),
     ) {
@@ -2923,6 +3135,16 @@ private fun ArticleRowContent(article: Article, onClick: () -> Unit, modifier: M
                         color = FolioPalette.Tertiary,
                         maxLines = 1,
                     )
+                    if (onManageLabels != null) {
+                        IconButton(onClick = onManageLabels, modifier = Modifier.size(48.dp)) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreHoriz,
+                                contentDescription = "Organizar coleções e tags",
+                                tint = FolioPalette.Secondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -3184,8 +3406,9 @@ private fun MainActivityPreview() {
                 onQueryChange = {},
                 filter = ReadingFilter.All,
                 sort = ArticleSort.Newest,
-                onFilter = {},
                 onSort = {},
+                onOpenFilters = {},
+                onManageLabels = {},
                 onOpenArticle = {},
                 onArchiveArticle = {},
                 onDeleteArticle = {},

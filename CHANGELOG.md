@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-093] [main] **Biblioteca:** Adiciona gestão global e por artigo de coleções/tags, filtros combináveis e acesso contextual na lista. Validação pendente.
+
 - [folio-capture-092] [main] **Testes:** Tipagem explícita do fixture de busca de biblioteca grande para compatibilidade com o compilador Kotlin 2.2. CI pendente.
 
 - [folio-reader-text-004] [main] **Leitor:** Adiciona pesquisa de definição e handoff de tradução ao dock de seleção, com envio explícito apenas do trecho, limites de tamanho e preservação do original. Validado no CI 50027100192 (4/4 JVM; previews claro/escuro).
