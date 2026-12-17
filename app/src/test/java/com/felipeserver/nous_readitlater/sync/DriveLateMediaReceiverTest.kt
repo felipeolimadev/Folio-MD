@@ -15,8 +15,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.util.Base64
 import java.util.UUID
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
@@ -273,6 +277,64 @@ class DriveLateMediaReceiverTest {
         receiver.record(wire.ref)
         assertEquals(0, receiver.replay("").failures)
         assertEquals(0, requests)
+    }
+
+
+    @Test fun completedReceiptsCompressOnlyWhenSmallerAndRemainAuditable() = runBlocking {
+        val wire = wire("a", image())
+        var present = true
+        var descriptorRequests = 0
+        val receiver = DriveLateMediaReceiver(temporary.root, "a", get = {
+            descriptorRequests++
+            assertEquals(wire.ref.id, it)
+            wire.descriptorBytes
+        }, active = {}, classify = {
+            if (present) LateMediaDisposition.Present else LateMediaDisposition.Stale
+        }, restore = { _, _ -> error("must not restore a present image") })
+
+        receiver.record(wire.ref)
+        assertEquals(0, receiver.replay("").failures)
+        val directory = java.io.File(temporary.root, DriveV2Codec.hash("a".encodeToByteArray()))
+        val receipt = java.io.File(java.io.File(directory, "completed"),
+            DriveV2Codec.hash(wire.ref.id.encodeToByteArray()))
+        val stored = receipt.readBytes()
+        val expected = org.json.JSONObject().put("id", wire.ref.id).put("name", wire.ref.name)
+            .put("descriptor", Base64.getEncoder().encodeToString(wire.descriptorBytes))
+            .put("terminal", false).toString().encodeToByteArray()
+        val compressedSize = ByteArrayOutputStream().use { output ->
+            GZIPOutputStream(output).use { it.write(expected) }
+            output.size()
+        }
+        val compressed = stored.size >= 2 && stored[0] == 0x1f.toByte() && stored[1] == 0x8b.toByte()
+        assertEquals(compressedSize < expected.size, compressed)
+        val expanded = if (compressed) GZIPInputStream(ByteArrayInputStream(stored)).use { it.readBytes() } else stored
+        assertEquals(expected.decodeToString(), expanded.decodeToString())
+
+        present = false
+        assertEquals(0, receiver.auditCompleted("").failures)
+        assertEquals(0L, receipt.length())
+        assertEquals(1, descriptorRequests)
+    }
+
+    @Test fun compressedReceiptExpansionIsBoundedAndTheReceiptIsPreservedOnFailure() = runBlocking {
+        val wire = wire("a", image())
+        val directory = java.io.File(temporary.root, DriveV2Codec.hash("a".encodeToByteArray()))
+        val receipt = java.io.File(java.io.File(directory, "completed"),
+            DriveV2Codec.hash(wire.ref.id.encodeToByteArray()))
+        val oversized = org.json.JSONObject().put("id", wire.ref.id).put("name", wire.ref.name)
+            .put("padding", "x".repeat(256 * 1024)).toString().encodeToByteArray()
+        val compressed = ByteArrayOutputStream().use { output ->
+            GZIPOutputStream(output).use { it.write(oversized) }
+            output.toByteArray()
+        }
+        DriveV2Codec.atomicWrite(receipt, compressed)
+        val receiver = DriveLateMediaReceiver(temporary.root, "a", get = { error("must not fetch") },
+            active = {}, classify = { error("must not classify") }, restore = { _, _ -> error("must not restore") })
+
+        val result = receiver.auditCompleted("")
+        assertEquals(1, result.failures)
+        assertTrue(receipt.isFile)
+        assertTrue(receipt.length() > 0)
     }
 
 }

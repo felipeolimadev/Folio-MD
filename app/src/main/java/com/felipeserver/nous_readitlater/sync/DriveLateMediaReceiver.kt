@@ -1,9 +1,13 @@
 package com.felipeserver.nous_readitlater.sync
 
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.Base64
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.Base64
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import org.json.JSONObject
 
 internal enum class LateMediaDisposition { Waiting, Stale, Ready, Present }
@@ -41,11 +45,29 @@ internal class DriveLateMediaReceiver(
             JSONObject().put("id", ref.id).put("name", ref.name).toString().encodeToByteArray())
     }
 
-    private fun readRef(file: File): JSONObject =
-        JSONObject(file.inputStream().use { DriveV2Codec.readBounded(it, 128 * 1024) }.decodeToString())
+    private fun readRef(file: File): JSONObject {
+        val stored = file.inputStream().use { DriveV2Codec.readBounded(it, MAX_RECEIPT_BYTES) }
+        val expanded = if (stored.size >= 2 && stored[0] == GZIP_MAGIC_1 && stored[1] == GZIP_MAGIC_2) {
+            GZIPInputStream(ByteArrayInputStream(stored)).use {
+                DriveV2Codec.readBounded(it, MAX_RECEIPT_BYTES)
+            }
+        } else stored
+        return JSONObject(expanded.decodeToString())
+    }
 
     private fun cachedDescriptor(ref: JSONObject): ByteArray? =
         if (ref.has("descriptor")) Base64.getDecoder().decode(ref.getString("descriptor")) else null
+
+    private fun writeRef(file: File, ref: JSONObject) {
+        val raw = ref.toString().encodeToByteArray()
+        check(raw.size <= MAX_RECEIPT_BYTES) { "Late-media receipt exceeds the supported size." }
+        val compressed = ByteArrayOutputStream().use { output ->
+            GZIPOutputStream(output).use { it.write(raw) }
+            output.toByteArray()
+        }
+        // Preserve small receipts as plain JSON; compress only when it saves space.
+        DriveV2Codec.atomicWrite(file, if (compressed.size < raw.size) compressed else raw)
+    }
 
     private fun finish(file: File, ref: JSONObject, bytes: ByteArray, stale: Boolean = false) {
         // Store the original verified wire bytes. A later audit needs no Drive
@@ -59,7 +81,7 @@ internal class DriveLateMediaReceiver(
         } else {
             ref.put("descriptor", Base64.getEncoder().encodeToString(bytes))
             ref.put("terminal", false)
-            DriveV2Codec.atomicWrite(file, ref.toString().encodeToByteArray())
+            writeRef(file, ref)
         }
         completed.mkdirs()
         Files.move(file.toPath(), File(completed, file.name).toPath(),
@@ -189,7 +211,7 @@ internal class DriveLateMediaReceiver(
                     val delay = (MISSING_DELAY * (1L shl (attempts - 1))).coerceAtMost(MAX_MISSING_DELAY)
                     ref.put("missingAttempts", attempts).put("retryAfter", now() + delay)
                     try {
-                        DriveV2Codec.atomicWrite(file, ref.toString().encodeToByteArray())
+                        writeRef(file, ref)
                         deferred++
                     } catch (_: java.io.IOException) { failures++ }
                 } else {
@@ -206,6 +228,9 @@ internal class DriveLateMediaReceiver(
 
     companion object {
         private val COMPLETED_NAME = Regex("[0-9a-f]{64}")
+        private const val GZIP_MAGIC_1: Byte = 0x1f
+        private val GZIP_MAGIC_2: Byte = 0x8b.toByte()
+        private const val MAX_RECEIPT_BYTES = 128 * 1024
         internal const val MISSING_DELAY = 6L * 60 * 60 * 1000
         internal const val MAX_MISSING_DELAY = 7L * 24 * 60 * 60 * 1000
     }

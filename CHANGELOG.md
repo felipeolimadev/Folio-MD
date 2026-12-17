@@ -3,8 +3,10 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-051] [main] **Desempenho:** Compacta recibos de descritor com gzip somente quando reduz o tamanho; mantém leitura de JSON legado e limita a expansão na leitura. Validação pendente.
+
 - [folio-capture-049] [main] **Validação:** Limpeza de retry markers órfãos de mídia aprovada no CI 49966287614 (232/232 JVM).
-- [folio-capture-050] [main] **Recuperação:** Preserva stages de mídia corrompidos em quarentena limitada e permite reconstrução pelo outbox, sem descartar bytes. Validação pendente.
+- [folio-capture-050] [main] **Recuperação:** Preserva stages de mídia corrompidos em quarentena limitada e permite reconstrução pelo outbox, sem descartar bytes. Validado no CI 49967360259 (235/235 JVM).
 
 - [folio-capture-048] [main] **Recuperação:** Recolhe retry markers órfãos de mídia após o backoff em lotes limitados, preservando marcadores associados a stages ativos e pendentes. Validação pendente.
 
