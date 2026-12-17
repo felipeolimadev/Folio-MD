@@ -103,4 +103,27 @@ class HtmlSnapshotStoreTest {
         assertTrue(temporary.isFile)
     }
 
+
+    @Test fun checkpointResumesAfterStoreRecreationAndWraps() = runBlocking {
+        val now = System.currentTimeMillis()
+        var saved: String? = null
+        val names = (0 until 33).map { i ->
+            val name = "00000000-0000-0000-0000-" + i.toString(16).padStart(12, '0') + ".html.gz"
+            File(temp.root, name).apply {
+                writeText("fixture")
+                assertTrue(setLastModified(now - HtmlSnapshotStore.GRACE_MILLIS - 1000))
+            }
+            name
+        }
+        fun reopen() = HtmlSnapshotStore(temp.root, { saved }, { saved = it })
+        val first = mutableListOf<String>()
+        reopen().cleanupOrphans(now, { emptySet() }) { first += it; false }
+        assertEquals(names.take(32), first)
+        assertEquals(names[31], saved)
+        val second = mutableListOf<String>()
+        reopen().cleanupOrphans(now, { emptySet() }) { second += it; false }
+        assertEquals(listOf(names.last()), second)
+        assertNull(saved)
+    }
+
 }

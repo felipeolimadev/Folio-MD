@@ -11,9 +11,13 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 /** Original capture is irreplaceable offline; GC never removes referenced files. */
-internal class HtmlSnapshotStore(private val directory: File) {
+internal class HtmlSnapshotStore(
+    private val directory: File,
+    loadCleanupCursor: () -> String? = { null },
+    private val saveCleanupCursor: (String?) -> Unit = {},
+) {
     // Maintenance is serialized by the repository capture mutex.
-    private var cleanupCursor: String? = null
+    private var cleanupCursor: String? = loadCleanupCursor()?.takeIf { it.length <= 255 }
     private val readableName = Regex("[a-fA-F0-9-]+\\.html\\.gz")
     private val orphanName = Regex("[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}\\.html\\.gz(?:\\.tmp)?")
 
@@ -94,6 +98,7 @@ internal class HtmlSnapshotStore(private val directory: File) {
         val end = minOf(names.size, start + MAX_VISITED)
         if (start >= end) {
             cleanupCursor = null
+            saveCleanupCursor(null)
             return 0
         }
         // At most 512 bind parameters, even with temporary/final name pairs.
@@ -115,6 +120,9 @@ internal class HtmlSnapshotStore(private val directory: File) {
         }
         // Continue on the next sweep even when earlier removals fail.
         if (index >= names.size) cleanupCursor = null
+        // One checkpoint per successful sweep. Interrupted sweeps may repeat;
+        // all removals are independently guarded and idempotent.
+        saveCleanupCursor(cleanupCursor)
         return removed
     }
 

@@ -52,7 +52,12 @@ class ArticleRepository(
     private val syncMediaStore: SyncMediaStore = SyncMediaStore(context.applicationContext),
     private val onArticleCaptured: (SavedArticle) -> Unit = {},
 ) {
-    private val snapshotStore = HtmlSnapshotStore(File(context.applicationContext.filesDir, "capture-snapshots"))
+    private val snapshotMaintenance = context.applicationContext.getSharedPreferences("snapshot_maintenance", Context.MODE_PRIVATE)
+    private val snapshotStore = HtmlSnapshotStore(
+        File(context.applicationContext.filesDir, "capture-snapshots"),
+        loadCleanupCursor = { snapshotMaintenance.getString("cursor", null) },
+        saveCleanupCursor = { cursor -> snapshotMaintenance.edit().putString("cursor", cursor).commit() },
+    )
     private val previewStore = ArticlePreviewStore(File(context.applicationContext.filesDir, "article-previews"))
     private val syncDao = database.syncDao()
     private val annotationDao = database.annotationDao()
@@ -550,37 +555,61 @@ class ArticleRepository(
     }
 
     suspend fun reprocess(articleId: String, processorId: ProcessorId) = withContext(Dispatchers.IO) {
-        val article = dao.getArticle(articleId) ?: throw IllegalArgumentException("Artigo não encontrado.")
+        val (article, previous, account) = database.withTransaction {
+            Triple(
+                dao.getArticle(articleId) ?: throw IllegalArgumentException("Artigo não encontrado."),
+                dao.getResult(articleId, processorId.storedValue),
+                currentSyncAccount(),
+            )
+        }
         val snapshot = article.snapshotFile?.let(snapshotStore::read)
             ?: throw IllegalStateException("A captura HTML não está disponível neste dispositivo.")
         val processor = processors.firstOrNull { it.id == processorId }
             ?: throw IllegalArgumentException("Processador não disponível.")
-        try {
-            val output = processor.process(snapshot, article.url ?: throw IllegalStateException("O link do artigo está ausente."))
+
+        // Compare content and the target variant, not reading progress/archive.
+        // Invoke only inside the same transaction as the prospective write.
+        suspend fun stillCurrent(): Boolean {
+            val current = dao.getArticle(articleId) ?: return false
+            return currentSyncAccount() == account &&
+                current.copy(archivedAt = article.archivedAt, isRead = article.isRead,
+                    readProgress = article.readProgress, lastOpenedAt = article.lastOpenedAt) == article &&
+                dao.getResult(articleId, processorId.storedValue) == previous
+        }
+
+        val output = try {
+            processor.process(snapshot, article.url ?: throw IllegalStateException("O link do artigo está ausente."))
+                .also { require(it.markdown.isNotBlank()) { "O processador não encontrou conteúdo legível." } }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            database.withTransaction {
+                if (stillCurrent()) persistFailure(articleId, processor,
+                    exception.message?.takeIf(String::isNotBlank) ?: "Falha ao reprocessar o artigo.")
+            }
+            throw exception
+        }
+        currentCoroutineContext().ensureActive()
+        database.withTransaction {
+            check(stillCurrent()) { "O artigo mudou durante o reprocessamento. Tente novamente." }
             persistSuccessfulResult(articleId, processor, output)
             if (article.primaryProcessor == null) {
                 dao.selectPrimary(articleId, processor.id.storedValue, output.markdown)
                 enqueueCurrentArticleFields(articleId, "primaryMarkdown" to output.markdown, "primaryProcessor" to processor.id.storedValue)
             }
             dao.updateMetadata(articleId, output.title, output.author, output.excerpt, null)
-            enqueueCurrentArticleFields(articleId, "title" to output.title, "author" to output.author, "excerpt" to output.excerpt)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (exception: Exception) {
-            persistFailure(
-                articleId,
-                processor,
-                exception.message?.takeIf(String::isNotBlank) ?: "Falha ao reprocessar o artigo.",
-            )
-            throw exception
+            // Match updateMetadata: an absent/blank title does not overwrite the old title.
+            enqueueCurrentArticleFields(articleId, "title" to output.title?.takeIf(String::isNotEmpty),
+                "author" to output.author, "excerpt" to output.excerpt)
         }
     }
 
     suspend fun selectPrimary(articleId: String, processorId: String) {
-        val result = dao.getResult(articleId, processorId)
-        val markdown = result?.markdown?.takeIf(String::isNotBlank)
-            ?: throw IllegalStateException("Este processador ainda não tem um resultado válido.")
         database.withTransaction {
+            check(dao.getArticle(articleId) != null) { "Artigo não encontrado." }
+            val result = dao.getResult(articleId, processorId)
+            val markdown = result?.markdown?.takeIf(String::isNotBlank)
+                ?: throw IllegalStateException("Este processador ainda não tem um resultado válido.")
             dao.selectPrimary(articleId, processorId, markdown)
             enqueueCurrentArticleFields(articleId, "primaryMarkdown" to markdown, "primaryProcessor" to processorId)
         }

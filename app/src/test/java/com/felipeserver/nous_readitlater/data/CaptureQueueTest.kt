@@ -616,4 +616,64 @@ class CaptureQueueTest {
         }
     }
 
+
+    @Test fun reprocessRejectsConcurrentContentChangeButPreservesReadingUpdates() = runBlocking(Dispatchers.IO) {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val store = HtmlSnapshotStore(java.io.File(context.filesDir, "capture-snapshots"))
+        val id = UUID.randomUUID().toString()
+        val snapshot = store.write(id, "<p>Original HTML</p>")
+        try {
+            val dao = db.articleDao()
+            val article = ArticleEntity(id, "https://example.com/reprocess", "Original title",
+                null, null, "link", snapshot, "Original body", null, 42L)
+            dao.upsertArticle(article)
+            var changeContent = true
+            val processor = object : ArticleProcessor {
+                override val id = ProcessorId.KLEAD
+                override val version = "test"
+                override suspend fun process(html: String, sourceUrl: String): ProcessingOutput {
+                    if (changeContent) dao.selectPrimary(article.id, "other", "Concurrent body")
+                    else dao.setReadingProgress(article.id, .75f, 99L)
+                    return ProcessingOutput("Reprocessed body", title = "Reprocessed title")
+                }
+            }
+            val repo = repository(db, processors = listOf(processor))
+            val failure = runCatching { repo.reprocess(id, ProcessorId.KLEAD) }.exceptionOrNull()
+            assertTrue(failure is IllegalStateException)
+            assertEquals("Concurrent body", dao.getArticle(id)?.primaryMarkdown)
+            assertEquals("Original title", dao.getArticle(id)?.title)
+            assertNull(dao.getResult(id, "klead"))
+            changeContent = false
+            repo.reprocess(id, ProcessorId.KLEAD)
+            assertEquals("Concurrent body", dao.getArticle(id)?.primaryMarkdown)
+            assertEquals("Reprocessed title", dao.getArticle(id)?.title)
+            assertEquals("Reprocessed body", dao.getResult(id, "klead")?.markdown)
+            assertEquals(.75f, dao.getArticle(id)!!.readProgress, 0f)
+        } finally { db.close(); store.delete(snapshot) }
+    }
+
+    @Test fun reprocessAfterConcurrentDeletionDoesNotRecreateArticleOrVariant() = runBlocking(Dispatchers.IO) {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val store = HtmlSnapshotStore(java.io.File(context.filesDir, "capture-snapshots"))
+        val id = UUID.randomUUID().toString()
+        val snapshot = store.write(id, "<p>Original HTML</p>")
+        try {
+            val dao = db.articleDao()
+            dao.upsertArticle(ArticleEntity(id, "https://example.com/deleted", "Original title",
+                null, null, "link", snapshot, "Original body", null, 42L))
+            val processor = object : ArticleProcessor {
+                override val id = ProcessorId.KLEAD
+                override val version = "test"
+                override suspend fun process(html: String, sourceUrl: String): ProcessingOutput {
+                    dao.deleteArticle(id)
+                    return ProcessingOutput("Late body")
+                }
+            }
+            val repo = repository(db, processors = listOf(processor))
+            assertTrue(runCatching { repo.reprocess(id, ProcessorId.KLEAD) }.exceptionOrNull() is IllegalStateException)
+            assertNull(dao.getArticle(id))
+            assertNull(dao.getResult(id, "klead"))
+        } finally { db.close(); store.delete(snapshot) }
+    }
+
 }
