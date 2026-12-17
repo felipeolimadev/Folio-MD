@@ -8,7 +8,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -94,13 +94,13 @@ class ReaderTextActionsTest {
     }
 
     private fun assertActionNodes() {
-        compose.onNodeWithTag("folio-selection-dock", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Definir", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Traduzir", useUnmergedTree = true).assertExists()
-        compose.onNodeWithContentDescription("Pesquisar definição do trecho selecionado", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("folio-selection-dock", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Definir", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Traduzir", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Pesquisar definição do trecho selecionado", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithContentDescription(
             "Escolher um aplicativo para traduzir somente o trecho selecionado", useUnmergedTree = true,
-        ).assertExists()
+        ).assertIsDisplayed()
     }
 
     private fun capture(name: String) {
