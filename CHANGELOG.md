@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-096] [main] **Testes:** Inclui os testes de timeline e MediaSession no escopo JVM do leitor e associa as fontes de narração ao grupo reader. Validado no CI 50038842239 (41/41 no escopo, 11/11 testes de narração/MediaSession); a suíte full do push 50038456128 teve 10 falhas em outras frentes. Validação física permanece pendente.
+
 - [folio-capture-095] [main] **Anotações:** Adiciona cor semântica persistida e sincronizada aos destaques, com migração Room 15→16 e compatibilidade com payloads antigos; alterações de cor preservam citação e comentário associado.
 
 - [folio-capture-094] [main] **Biblioteca:** Expõe ReadingFilter para a sheet modular e alinha seleção visual de chips e edição de rótulos aos contratos GlassChip/GlassTextField do Design System. Validação pendente.
