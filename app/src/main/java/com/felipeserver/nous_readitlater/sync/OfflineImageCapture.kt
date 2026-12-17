@@ -1,6 +1,8 @@
 package com.felipeserver.nous_readitlater.sync
 
 import android.graphics.BitmapFactory
+import com.felipeserver.nous_readitlater.network.PublicNetworkAddressPolicy
+import com.felipeserver.nous_readitlater.network.PublicNetworkDns
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -15,11 +17,8 @@ import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.parser.MarkdownParser
 import java.io.ByteArrayOutputStream
-import java.net.Inet4Address
-import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.Proxy
-import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 /** Only actual image AST nodes; never scan code spans/fences as image markup. */
@@ -65,31 +64,7 @@ internal object OfflineImagePolicy {
         return url.isHttps && url.port == 443 && url.username.isEmpty() && url.password.isEmpty()
     }
 
-    fun publicAddress(address: InetAddress): Boolean {
-        if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
-            address.isSiteLocalAddress || address.isMulticastAddress) return false
-        val bytes = address.address.map { it.toInt() and 255 }
-        return when (address) {
-            is Inet4Address -> {
-                val a = bytes[0]; val b = bytes[1]
-                a in 1..223 && a != 127 && a != 10 &&
-                    !(a == 169 && b == 254) &&
-                    !(a == 192 && (b == 168 || (b == 0 && bytes[2] in listOf(0, 2)) ||
-                        (b == 88 && bytes[2] == 99))) &&
-                    !(a == 172 && b in 16..31) && !(a == 100 && b in 64..127) &&
-                    !(a == 198 && b in 18..19) &&
-                    !(a == 198 && b == 51 && bytes[2] == 100) &&
-                    !(a == 203 && b == 0 && bytes[2] == 113)
-            }
-            // Conservative global unicast only; reject tunneling/transition and documentation prefixes.
-            is Inet6Address -> bytes[0] in 0x20..0x3f &&
-                !(bytes[0] == 0x20 && bytes[1] == 2) &&
-                !(bytes[0] == 0x20 && bytes[1] == 1 &&
-                    ((bytes[2] == 0 && bytes[3] == 0) ||
-                    (bytes[2] == 0x0d && bytes[3] == 0xb8)))
-            else -> false
-        }
-    }
+    fun publicAddress(address: InetAddress): Boolean = PublicNetworkAddressPolicy.isPublic(address)
 
     fun references(markdown: String): List<String> =
         MarkdownMediaReferences.inline(markdown).map { it.reference }
@@ -107,14 +82,7 @@ internal object OfflineImagePolicy {
 /** OkHttp 4.x exposes a regular interface, not a SAM constructor.
  * Reject a mixed public/private answer as a whole, before connecting.
  */
-internal class PublicMediaDns(private val upstream: Dns = Dns.SYSTEM) : Dns {
-    override fun lookup(hostname: String): List<InetAddress> =
-        upstream.lookup(hostname).also { addresses ->
-            if (addresses.isEmpty() || addresses.any { !OfflineImagePolicy.publicAddress(it) }) {
-                throw UnknownHostException("Non-public media destination")
-            }
-        }
-}
+internal class PublicMediaDns(private val upstream: Dns = Dns.SYSTEM) : Dns by PublicNetworkDns(upstream)
 
 internal class OfflineImageFetcher {
     private val client = OkHttpClient.Builder()

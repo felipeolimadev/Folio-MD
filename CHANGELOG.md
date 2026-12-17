@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-043] [main] **Segurança:** Restringe a captura HTTP(S) a destinos DNS públicos, valida cada redirect, bloqueia downgrade HTTPS e não envia cookies, credenciais ou referrer. Limita redirecionamentos e corpo HTML. Validação pendente.
+
 - [folio-capture-042] [main] **Correções:** Usa Base64 URL-safe do Java no parser e nas fixtures de Google ID token, eliminando dependência de API Android em testes JVM. Validação pendente.
 
 - [folio-capture-040] [main] **Validação:** Recuperação de upload parcial e download interrompido aprovada no CI 49960262615 (209/209 JVM).

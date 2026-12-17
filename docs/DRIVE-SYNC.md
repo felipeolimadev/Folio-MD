@@ -87,3 +87,7 @@ CI 49960262615 SUCCESS: 209 testes, 0 falhas, 0 erros, 0 ignorados. O upload é 
 Antes de persistir subject/email, GoogleIdTokenClaims verifica estrutura/tamanho, issuer, audience e authorized party, exp/iat/nbf, email_verified, correspondência do email com o credential e subject. O token continua em memória apenas para a resposta de sign-in e não é persistido. Importante: a rotina valida consistência de claims, não verifica criptograficamente a assinatura JWT e não substitui validação server-side. Google Cloud, client ID real, pacote/SHA-1 e consentimento físico seguem pendentes. Testes JVM preparados, CI pendente.
 
 Hotfix fase 6: CI 49960886163 compilou o app, mas cinco testes de GoogleIdTokenClaimsTest falharam porque a fixture usava android.util.Base64 fora de Robolectric. Parser e fixture agora usam java.util.Base64 URL-safe, compatível com minSdk 31 e ambiente JVM puro. Nova suíte full pendente.
+
+
+### P0.6 — fase 6 validada
+Hotfix 9d2cc36 removeu android.util.Base64 da fixture JVM; CI full 49961446475 SUCCESS: 215 testes, 0 falhas, 0 erros, 0 ignorados. Parser confere claims antes de persistir subject/email, mas não verifica assinatura JWT; fluxo OAuth real, configuração Google Cloud, pacote/SHA-1 e consentimento físico seguem pendentes.

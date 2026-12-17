@@ -12,6 +12,7 @@ import com.felipeserver.nous_readitlater.sync.DriveV2Codec
 import com.felipeserver.nous_readitlater.sync.lateMediaEntry
 import com.felipeserver.nous_readitlater.sync.LateMediaOutboxEntry
 import com.felipeserver.nous_readitlater.sync.SyncLocalImage
+import com.felipeserver.nous_readitlater.network.PublicNetworkDns
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -30,14 +31,17 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.channels.awaitClose
 import org.json.JSONObject
 import org.json.JSONArray
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.net.HttpURLConnection
-import java.io.IOException
 import java.net.URI
-import java.net.URL
 import java.nio.charset.CharacterCodingException
 import java.util.UUID
+import java.net.Proxy
+import java.util.concurrent.TimeUnit
 
 data class FetchedHtml(val html: String, val finalUrl: String)
 
@@ -858,7 +862,9 @@ interface HtmlFetcher {
     suspend fun fetch(url: String): FetchedHtml
 }
 
-class HttpHtmlFetcher : HtmlFetcher {
+class HttpHtmlFetcher(
+    private val client: OkHttpClient = createClient(),
+) : HtmlFetcher {
     override suspend fun fetch(url: String): FetchedHtml = withContext(Dispatchers.IO) {
         var attempt = 1
         while (true) {
@@ -878,52 +884,66 @@ class HttpHtmlFetcher : HtmlFetcher {
     }
 
     private suspend fun fetchOnce(url: String): FetchedHtml {
-        var current = SharedInputParser.validatedHttpUrl(url)
-            ?: throw IllegalArgumentException("O link precisa ser HTTP ou HTTPS válido.")
+        var current = validatedCaptureUrl(url)
         repeat(MAX_REDIRECTS + 1) { redirectIndex ->
             currentCoroutineContext().ensureActive()
-            val connection = URL(current).openConnection() as? HttpURLConnection
-                ?: throw IllegalArgumentException("Não foi possível abrir o link.")
-            try {
-                connection.instanceFollowRedirects = false
-                connection.connectTimeout = CONNECT_TIMEOUT_MS
-                connection.readTimeout = READ_TIMEOUT_MS
-                connection.requestMethod = "GET"
-                connection.setRequestProperty("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1")
-                connection.setRequestProperty("User-Agent", "Folio/1.0 (Android)")
-
-                val status = connection.responseCode
-                if (HtmlCaptureDecoding.isRedirect(status)) {
-                    if (redirectIndex == MAX_REDIRECTS) throw IllegalStateException("O link redirecionou muitas vezes.")
-                    val location = connection.getHeaderField("Location")
+            val request = Request.Builder()
+                .url(current)
+                .get()
+                .header("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1")
+                .header("User-Agent", "Folio/1.0 (Android)")
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (HtmlCaptureDecoding.isRedirect(response.code)) {
+                    if (redirectIndex == MAX_REDIRECTS) {
+                        throw IllegalStateException("O link redirecionou muitas vezes.")
+                    }
+                    val location = response.header("Location")
                         ?: throw IllegalStateException("O redirecionamento não informou o destino.")
-                    current = SharedInputParser.validatedHttpUrl(URL(URL(current), location).toString())
+                    val resolved = response.request.url.resolve(location)
                         ?: throw IllegalArgumentException("O destino do redirecionamento não é HTTP(S) válido.")
+                    require(!current.isHttps || resolved.isHttps) {
+                        "O redirecionamento não pode rebaixar uma conexão HTTPS para HTTP."
+                    }
+                    current = validatedCaptureUrl(resolved.toString())
                     return@repeat
                 }
-                HtmlCaptureDecoding.requireCompleteResponse(status, connection.getHeaderField("Content-Range"),
-                    connection.getHeaderField("Retry-After"))
-                val contentType = connection.contentType.orEmpty()
+                HtmlCaptureDecoding.requireCompleteResponse(
+                    response.code, response.header("Content-Range"), response.header("Retry-After"),
+                )
+                val contentType = response.header("Content-Type").orEmpty()
                 if (contentType.isNotBlank() && !contentType.contains("text/html", ignoreCase = true) &&
                     !contentType.contains("application/xhtml+xml", ignoreCase = true)
                 ) {
                     throw IllegalArgumentException("O link não aponta para uma página HTML.")
                 }
-                val declaredLength = connection.contentLengthLong
-                if (declaredLength > MAX_HTML_BYTES) throw IllegalArgumentException("A página é grande demais para salvar.")
-                val bytes = connection.inputStream.use { readLimited(it, MAX_HTML_BYTES) }
+                val body = response.body ?: throw IllegalArgumentException("A página não retornou conteúdo HTML.")
+                val declaredLength = body.contentLength()
+                if (declaredLength > MAX_HTML_BYTES) {
+                    throw IllegalArgumentException("A página é grande demais para salvar.")
+                }
+                val bytes = body.byteStream().use { readLimited(it, MAX_HTML_BYTES) }
                 val html = try {
                     HtmlCaptureDecoding.decode(bytes, contentType)
                 } catch (_: CharacterCodingException) {
                     throw IllegalArgumentException("A codificação da página não pôde ser interpretada.")
                 }
                 currentCoroutineContext().ensureActive()
-                return FetchedHtml(html, current)
-            } finally {
-                connection.disconnect()
+                return FetchedHtml(html, current.toString())
             }
         }
         throw IllegalStateException("Não foi possível seguir o redirecionamento.")
+    }
+
+    private fun validatedCaptureUrl(value: String): HttpUrl {
+        val normalized = SharedInputParser.validatedHttpUrl(value)
+            ?: throw IllegalArgumentException("O link ou destino do redirecionamento não é HTTP(S) válido.")
+        val parsed = normalized.toHttpUrlOrNull()
+            ?: throw IllegalArgumentException("O link ou destino do redirecionamento não é HTTP(S) válido.")
+        require(parsed.username.isEmpty() && parsed.password.isEmpty()) {
+            "O link não pode conter credenciais embutidas."
+        }
+        return parsed
     }
 
     private suspend fun readLimited(input: java.io.InputStream, maxBytes: Int): ByteArray {
@@ -942,10 +962,22 @@ class HttpHtmlFetcher : HtmlFetcher {
     }
 
     private companion object {
-        const val CONNECT_TIMEOUT_MS = 12_000
-        const val READ_TIMEOUT_MS = 20_000
+        const val CONNECT_TIMEOUT_MS = 12_000L
+        const val READ_TIMEOUT_MS = 20_000L
+        const val CALL_TIMEOUT_MS = 32_000L
         const val MAX_REDIRECTS = 5
         const val MAX_HTML_BYTES = 10 * 1024 * 1024
+
+        fun createClient(): OkHttpClient = OkHttpClient.Builder()
+            .dns(PublicNetworkDns())
+            .proxy(Proxy.NO_PROXY)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .readTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .callTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .build()
     }
 }
 
