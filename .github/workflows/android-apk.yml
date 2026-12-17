@@ -219,7 +219,6 @@ jobs:
         if: inputs.profile == 'lab'
         env:
           APK_PATH: ${{ runner.temp }}/Folio-debug-${{ github.run_number }}-${{ github.run_attempt }}.apk
-          EXPECTED_PACKAGE: com.felipeserver.nous_readitlater
         shell: bash
         run: |
           set -euo pipefail
@@ -227,15 +226,26 @@ jobs:
           apksigner="$build_tools/apksigner"
           aapt="$build_tools/aapt"
           [[ -x "$apksigner" && -x "$aapt" ]]
-          cert_report="$("$apksigner" verify --print-certs "$APK_PATH" 2>&1)"
+          expected_package="$(python3 - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("app/build.gradle.kts").read_text(encoding="utf-8")
+          matches = re.findall(r'(?m)^\s*applicationId\s*=\s*"([^"]+)"\s*$', source)
+          if len(matches) != 1:
+              raise SystemExit("Expected exactly one applicationId in app/build.gradle.kts")
+          print(matches[0])
+          PY
+          )"
+          cert_report="$("$apksigner" verify --verbose --print-certs "$APK_PATH" 2>&1)"
           package="$("$aapt" dump badging "$APK_PATH" | awk -F"'" '/^package: name=/{print $2; exit}')"
-          sha1="$(printf '%s\n' "$cert_report" | awk -F': ' '/certificate SHA-1 digest:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
-          sha256="$(printf '%s\n' "$cert_report" | awk -F': ' '/certificate SHA-256 digest:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
-          [[ "$package" == "$EXPECTED_PACKAGE" ]]
-          [[ "$sha1" =~ ^[0-9A-F]{40}$ ]]
-          [[ "$sha256" =~ ^[0-9A-F]{64}$ ]]
-          sha1_display="$(printf '%s' "$sha1" | sed 's/../&:/g; s/:$//')"
-          sha256_display="$(printf '%s' "$sha256" | sed 's/../&:/g; s/:$//')"
+          signer_count="$(printf '%s\n' "$cert_report" | awk -F': ' '/Number of signers:/{print $2; exit}')"
+          [[ "$package" == "$expected_package" && "$signer_count" == "1" ]]
+          sha1_values="$(printf '%s\n' "$cert_report" | awk -F': ' '/certificate SHA-1 digest:/{print $2}' | tr -d ':' | tr '[:lower:]' '[:upper:]' | LC_ALL=C sort -u)"
+          sha256_values="$(printf '%s\n' "$cert_report" | awk -F': ' '/certificate SHA-256 digest:/{print $2}' | tr -d ':' | tr '[:lower:]' '[:upper:]' | LC_ALL=C sort -u)"
+          [[ "$sha1_values" =~ ^[0-9A-F]{40}$ ]]
+          [[ "$sha256_values" =~ ^[0-9A-F]{64}$ ]]
+          sha1_display="$(printf '%s' "$sha1_values" | sed 's/../&:/g; s/:$//')"
+          sha256_display="$(printf '%s' "$sha256_values" | sed 's/../&:/g; s/:$//')"
           {
             printf '%s\n' '### Android OAuth registration metadata (lab build)' ''
             printf -- '- Android package: **%s**\n' "$package"
