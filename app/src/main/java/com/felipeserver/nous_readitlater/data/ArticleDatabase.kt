@@ -85,6 +85,7 @@ data class ReaderAnnotationEntity(
     val block: Int?,
     val createdAt: Long,
     val deleted: Boolean = false,
+    @ColumnInfo(defaultValue = "'amber'") val highlightColor: String = ReaderHighlightColor.DEFAULT,
 )
 
 @Dao
@@ -471,7 +472,7 @@ interface SyncDao {
     suspend fun putState(state: SyncFieldStateEntity)
 }
 
-@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class, FolioCollectionEntity::class, FolioTagEntity::class, ArticleCollectionEntity::class, ArticleTagEntity::class], version = 15, exportSchema = false)
+@Database(entities = [ArticleEntity::class, ProcessingResultEntity::class, SyncOutboxEntity::class, SyncFieldStateEntity::class, SyncClockEntity::class, ReaderAnnotationEntity::class, CaptureQueueEntry::class, OfflineMediaJob::class, LateMediaOutboxEntry::class, FolioCollectionEntity::class, FolioTagEntity::class, ArticleCollectionEntity::class, ArticleTagEntity::class], version = 16, exportSchema = false)
 abstract class ArticleDatabase : RoomDatabase() {
     abstract fun articleDao(): ArticleDao
     abstract fun syncDao(): SyncDao
@@ -676,6 +677,12 @@ abstract class ArticleDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) = createLibrarySearchIndex(db)
         }
 
+        internal val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reader_annotations ADD COLUMN highlightColor TEXT NOT NULL DEFAULT 'amber'")
+            }
+        }
+
         internal val LIBRARY_SEARCH_CALLBACK = object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 createLibrarySearchIndex(db)
@@ -838,6 +845,7 @@ abstract class ArticleDatabase : RoomDatabase() {
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_2, MIGRATION_3_4, MIGRATION_4_5,
                     MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
                     MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
+                    MIGRATION_15_16,
                 )
                 .addCallback(LIBRARY_SEARCH_CALLBACK)
                 .build()

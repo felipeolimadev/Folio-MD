@@ -116,6 +116,54 @@ class DriveSyncConflictIntegrationTest {
         }
     }
 
+    @Test fun highlightColorPersistsWithCommentAndConvergesAcrossIndependentLibraries() = runBlocking {
+        val drive = MemoryDrive()
+        val a = device("highlight-color-a", drive)
+        val b = device("highlight-color-b", drive)
+        val id = UUID.randomUUID().toString()
+        try {
+            a.db.articleDao().upsertArticle(article(id))
+            a.repository.beginSync(account)
+            b.repository.beginSync(account)
+            a.engine.sync()
+            b.engine.sync()
+
+            a.repository.saveAnnotation(id, "Quoted passage", "Initial comment", 2, "highlight-1")
+            a.repository.setAnnotationHighlightColor(id, "highlight-1", "blue")
+            a.repository.saveAnnotation(id, "Quoted passage", "Updated comment", 2, "highlight-1")
+            val local = requireNotNull(a.db.annotationDao().get(id, "highlight-1"))
+            assertEquals("blue", local.highlightColor)
+            assertEquals("Quoted passage", local.quote)
+            assertEquals("Updated comment", local.note)
+            assertEquals(2, local.block)
+
+            a.engine.sync()
+            b.engine.sync()
+            val remote = requireNotNull(b.db.annotationDao().get(id, "highlight-1"))
+            assertEquals("blue", remote.highlightColor)
+            assertEquals("Quoted passage", remote.quote)
+            assertEquals("Updated comment", remote.note)
+
+            // Concurrent color edits use the existing per-annotation LWW stamp and must converge.
+            a.repository.setAnnotationHighlightColor(id, "highlight-1", "mint")
+            b.repository.setAnnotationHighlightColor(id, "highlight-1", "rose")
+            a.engine.sync()
+            b.engine.sync()
+            a.engine.sync()
+            b.engine.sync()
+
+            val finalA = requireNotNull(a.db.annotationDao().get(id, "highlight-1"))
+            val finalB = requireNotNull(b.db.annotationDao().get(id, "highlight-1"))
+            assertEquals(finalA.highlightColor, finalB.highlightColor)
+            assertTrue(finalA.highlightColor == "mint" || finalA.highlightColor == "rose")
+            assertEquals("Quoted passage", finalA.quote)
+            assertEquals("Updated comment", finalA.note)
+        } finally {
+            a.db.close()
+            b.db.close()
+        }
+    }
+
     @Test fun favoritePersistsAcrossDatabaseReopenAndIsIncludedInInitialSyncSnapshot() = runBlocking {
         val id = UUID.randomUUID().toString()
         val databaseFile = temporary.newFile("favorite-restart.db")

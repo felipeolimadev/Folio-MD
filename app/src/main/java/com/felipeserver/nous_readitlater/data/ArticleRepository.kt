@@ -929,10 +929,27 @@ class ArticleRepository(
             checkNotNull(dao.getArticle(articleId))
             val key = id ?: UUID.randomUUID().toString()
             val previous = annotationDao.get(articleId, key)
-            val annotation = ReaderAnnotationEntity(articleId, key, quote.trim(), note.trim(),
-                block?.takeIf { it > 0 }, previous?.createdAt ?: System.currentTimeMillis())
+            val annotation = ReaderAnnotationEntity(
+                articleId, key, quote.trim(), note.trim(),
+                block?.takeIf { it > 0 }, previous?.createdAt ?: System.currentTimeMillis(),
+                highlightColor = previous?.highlightColor ?: ReaderHighlightColor.DEFAULT,
+            )
             annotationDao.put(annotation)
             currentSyncAccount()?.let { enqueueSync(it, articleId, mapOf(ANNOTATION_PREFIX + key to annotation.syncValue())) }
+        }
+    }
+
+    /** Change only the semantic color of a saved highlight; its quote and attached note remain untouched. */
+    suspend fun setAnnotationHighlightColor(articleId: String, id: String, color: String) {
+        require(ReaderHighlightColor.isSupported(color)) { "Cor de destaque inválida." }
+        database.withTransaction {
+            val old = annotationDao.get(articleId, id) ?: return@withTransaction
+            if (old.deleted || old.quote.isBlank() || old.highlightColor == color) return@withTransaction
+            val updated = old.copy(highlightColor = color)
+            annotationDao.put(updated)
+            currentSyncAccount()?.let {
+                enqueueSync(it, articleId, mapOf(ANNOTATION_PREFIX + id to updated.syncValue()))
+            }
         }
     }
 

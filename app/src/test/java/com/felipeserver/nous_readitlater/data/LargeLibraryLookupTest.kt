@@ -47,7 +47,7 @@ class LargeLibraryLookupTest {
                 sqlite.version = 10
             }
             db = Room.databaseBuilder(context, ArticleDatabase::class.java, name)
-                .addMigrations(ArticleDatabase.MIGRATION_10_11, ArticleDatabase.MIGRATION_11_12, ArticleDatabase.MIGRATION_12_13, ArticleDatabase.MIGRATION_13_14, ArticleDatabase.MIGRATION_14_15).build()
+                .addMigrations(ArticleDatabase.MIGRATION_10_11, ArticleDatabase.MIGRATION_11_12, ArticleDatabase.MIGRATION_12_13, ArticleDatabase.MIGRATION_13_14, ArticleDatabase.MIGRATION_14_15, ArticleDatabase.MIGRATION_15_16).build()
             val dao = db.articleDao()
             assertEquals(5001, dao.mediaArticleIds().size)
             assertEquals(target, dao.getArticle(target.id))

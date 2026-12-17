@@ -28,7 +28,7 @@ class LibrarySearchTest {
     @Before fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java)
-            .addMigrations(ArticleDatabase.MIGRATION_14_15)
+            .addMigrations(ArticleDatabase.MIGRATION_14_15, ArticleDatabase.MIGRATION_15_16)
             .addCallback(ArticleDatabase.LIBRARY_SEARCH_CALLBACK)
             .build()
         search = LibrarySearchRepository(database)

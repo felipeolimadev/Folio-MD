@@ -125,6 +125,41 @@ class ArticleDatabaseMigrationTest {
         }
     }
 
+    @Test fun migration15To16AddsHighlightColorDefaultAndPreservesExistingAnnotations() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = temporary.newFile("legacy-v15.db")
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(file.absolutePath)
+                .callback(object : SupportSQLiteOpenHelper.Callback(15) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE reader_annotations (articleId TEXT NOT NULL, id TEXT NOT NULL, quote TEXT NOT NULL, note TEXT NOT NULL, block INTEGER, createdAt INTEGER NOT NULL, deleted INTEGER NOT NULL, PRIMARY KEY(articleId, id))")
+                        db.execSQL("INSERT INTO reader_annotations (articleId, id, quote, note, block, createdAt, deleted) VALUES ('article-1', 'highlight-1', 'Kept quote', 'Kept comment', 4, 123, 0)")
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build(),
+        )
+
+        try {
+            val db = helper.writableDatabase
+            ArticleDatabase.MIGRATION_15_16.migrate(db)
+
+            db.query("SELECT quote, note, block, createdAt, deleted, highlightColor FROM reader_annotations WHERE articleId = 'article-1' AND id = 'highlight-1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Kept quote", cursor.getString(0))
+                assertEquals("Kept comment", cursor.getString(1))
+                assertEquals(4, cursor.getInt(2))
+                assertEquals(123L, cursor.getLong(3))
+                assertEquals(0, cursor.getInt(4))
+                assertEquals(ReaderHighlightColor.DEFAULT, cursor.getString(5))
+            }
+        } finally {
+            helper.close()
+        }
+    }
+
     @Test fun migration12To13AddsFavoriteDefaultWithoutLosingExistingArticle() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val file = temporary.newFile("legacy-v12.db")
