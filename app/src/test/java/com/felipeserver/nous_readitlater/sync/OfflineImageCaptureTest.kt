@@ -145,6 +145,56 @@ class OfflineImageCaptureTest {
         ).isEmpty())
     }
 
+    @Test fun referenceStyleImagesResolveDefinitionsCaseInsensitivelyAndSkipFencedCode() {
+        val markdown = """
+            ![Hero][Hero Image]
+            ![Shortcut]
+            ![Collapsed][]
+
+            [hero image]: <../images/hero.png> "Hero title"
+            [shortcut]: //cdn.example.com/shortcut.png
+            [collapsed]: /images/collapsed.png (Collapsed title)
+            [normal link][hero image]
+
+            ~~~md
+            ![Code][code]
+            [code]: https://example.com/code.png
+            ~~~
+        """.trimIndent()
+
+        assertEquals(
+            listOf("../images/hero.png", "//cdn.example.com/shortcut.png", "/images/collapsed.png"),
+            OfflineImagePolicy.references(markdown, "https://example.com/articles/story"),
+        )
+    }
+
+    @Test fun referenceStyleCaptureLocalizesOnlyImageAndPreservesSharedLinkDefinition() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val base = "https://example.com/articles/story"
+        val markdown = """
+            ![Hero][shared]
+            [normal link][shared]
+
+            [shared]: <../images/hero.png> "Hero title"
+        """.trimIndent()
+        val bytes = png()
+        val calls = mutableListOf<String>()
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { url, _ ->
+            calls += url
+            SyncLocalImage(url, "image/png", bytes)
+        }
+
+        assertEquals(OfflineImageReport(1, 1, 1), capture.prepare(article, markdown, baseUrl = base))
+        assertEquals(listOf("https://example.com/images/hero.png"), calls)
+        val resolved = store.resolveMarkdown(article, markdown)
+        assertTrue(resolved.contains("![Hero](file:"))
+        assertTrue(resolved.contains("Hero title"))
+        assertTrue(resolved.contains("[normal link][shared]"))
+        assertTrue(resolved.contains("[shared]: <../images/hero.png>"))
+        assertEquals(listOf("../images/hero.png"), store.localImages(article, markdown, base).map { it.originalRef })
+    }
+
     @Test fun addressPolicyRejectsLocalAndSpecialNetworks() {
         for (host in listOf("127.0.0.1", "10.0.0.1", "192.168.1.2", "172.16.1.2",
             "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fc00::1", "fe80::1",

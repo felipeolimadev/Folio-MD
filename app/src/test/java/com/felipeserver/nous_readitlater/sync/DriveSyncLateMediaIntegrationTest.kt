@@ -65,7 +65,12 @@ class DriveSyncLateMediaIntegrationTest {
         val b = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val id = UUID.randomUUID().toString()
         val ref = "../images/${UUID.randomUUID()}.png"
-        val markdown = "# Saved\n\n![Image]($ref)"
+        val markdown = """
+            # Saved
+            ![Image][hero]
+
+            [hero]: $ref "Image title"
+        """.trimIndent()
         val drive = MemoryDrive()
         val dirA = temporary.newFolder("device-a")
         val dirB = temporary.newFolder("device-b")

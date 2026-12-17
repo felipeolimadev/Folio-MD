@@ -50,7 +50,11 @@ class OfflineMediaWorkTest {
     @Test fun processorResolvesRelativeImagesAgainstSavedArticleUrl() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         try {
-            val markdown = "![Relative](../media/image.png)"
+            val markdown = """
+                ![Relative][image]
+
+                [image]: ../media/image.png "Image title"
+            """.trimIndent()
             db.articleDao().upsertArticle(article("relative").copy(primaryMarkdown = markdown))
             db.offlineMediaDao().insert(OfflineMediaJob("relative"))
             val calls = mutableListOf<String>()

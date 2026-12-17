@@ -19,16 +19,30 @@ import org.intellij.markdown.parser.MarkdownParser
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.Proxy
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /** Only actual image AST nodes; never scan code spans/fences as image markup. */
 internal object MarkdownMediaReferences {
-    data class Reference(val reference: String, val start: Int, val end: Int)
+    data class Reference(
+        val reference: String,
+        val start: Int,
+        val end: Int,
+        val altText: String? = null,
+        val titleSuffix: String? = null,
+    )
+
+    private data class Definition(val destination: String, val titleSuffix: String?)
 
     private val inlineImage = Regex("""!\[([^]]*)]\((<[^>]+>|(?:\\.|[^)\s])+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\)""")
+    private val referenceImage = Regex("""!\[([^]]*)](?:\s*\[([^]]*)])?""")
+    private val referenceDefinition = Regex(
+        """^ {0,3}\[([^]]+)]\s*:\s*(<[^>]+>|(?:\\.|[^\s])+)(\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$""",
+    )
 
     fun inline(markdown: String): List<Reference> {
         if (markdown.length > OfflineImagePolicy.MAX_SOURCE) return emptyList()
+        val definitions = referenceDefinitions(markdown)
         val root = MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(markdown)
         val stack = ArrayDeque<ASTNode>()
         val refs = mutableListOf<Reference>()
@@ -37,20 +51,80 @@ internal object MarkdownMediaReferences {
             val node = stack.removeLast()
             if (node.type == MarkdownElementTypes.IMAGE) {
                 val source = markdown.substring(node.startOffset, node.endOffset)
-                val destination = inlineImage.matchEntire(source)?.groups?.get(2) ?: continue
-                val value = destination.value.removePrefix("<").removeSuffix(">")
-                if (value.isNotBlank()) refs += Reference(value,
-                    node.startOffset + destination.range.first,
-                    node.startOffset + destination.range.last + 1)
+                val inline = inlineImage.matchEntire(source)
+                if (inline != null) {
+                    val destination = inline.groups[2] ?: continue
+                    val value = destination.value.removePrefix("<").removeSuffix(">")
+                    if (value.isNotBlank()) refs += Reference(
+                        value,
+                        node.startOffset + destination.range.first,
+                        node.startOffset + destination.range.last + 1,
+                    )
+                } else {
+                    val referenceMatch = referenceImage.matchEntire(source) ?: continue
+                    val altText = referenceMatch.groupValues[1]
+                    val rawLabel = referenceMatch.groups[2]?.value?.takeIf { it.isNotEmpty() } ?: altText
+                    val definition = definitions[normalizeLabel(rawLabel)] ?: continue
+                    if (definition.destination.isNotBlank()) refs += Reference(
+                        definition.destination,
+                        node.startOffset,
+                        node.endOffset,
+                        altText,
+                        definition.titleSuffix,
+                    )
+                }
             } else {
                 node.children.asReversed().forEach(stack::addLast)
             }
         }
-        return refs
+        return refs.sortedBy { it.start }
     }
+
+    private fun referenceDefinitions(markdown: String): Map<String, Definition> {
+        val definitions = linkedMapOf<String, Definition>()
+        var fenceCharacter: Char? = null
+        var fenceLength = 0
+        for (line in markdown.lineSequence()) {
+            val indent = line.takeWhile { it == ' ' }.length
+            val content = line.drop(indent)
+            if (fenceCharacter != null) {
+                if (indent <= 3) {
+                    val run = content.takeWhile { it == fenceCharacter }.length
+                    if (run >= fenceLength && content.drop(run).isBlank()) {
+                        fenceCharacter = null
+                        fenceLength = 0
+                    }
+                }
+                continue
+            }
+            if (indent <= 3 && content.isNotEmpty()) {
+                val marker = content.first()
+                if (marker == 96.toChar() || marker == '~') {
+                    val run = content.takeWhile { it == marker }.length
+                    if (run >= 3) {
+                        fenceCharacter = marker
+                        fenceLength = run
+                        continue
+                    }
+                }
+            }
+            val match = referenceDefinition.matchEntire(line) ?: continue
+            val label = normalizeLabel(match.groupValues[1])
+            if (label.isEmpty() || definitions.containsKey(label)) continue
+            val rawDestination = match.groupValues[2]
+            val destination = if (rawDestination.startsWith("<") && rawDestination.endsWith(">")) {
+                rawDestination.substring(1, rawDestination.length - 1)
+            } else rawDestination
+            definitions[label] = Definition(destination, match.groups[3]?.value)
+        }
+        return definitions
+    }
+
+    private fun normalizeLabel(value: String): String =
+        value.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
 }
 
-/** Initial deliberately bounded slice: inline HTTPS raster images only. */
+/** Initial deliberately bounded slice: inline/reference-style HTTPS raster images only. */
 internal object OfflineImagePolicy {
     const val MAX_SOURCE = 750_000
     const val MAX_IMAGES = 6
