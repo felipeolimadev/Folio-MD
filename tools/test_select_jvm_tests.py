@@ -12,6 +12,33 @@ class TestSelection(unittest.TestCase):
             self.assertEqual(select([TEST + "ui/FolioActionBarTest.kt", "CHANGELOG.md"]),
                              [PACKAGE + ".ui.FolioActionBarTest"])
 
+    def test_speech_sources_select_media_session_and_timeline_tests(self):
+        expected = {
+            PACKAGE + ".ReaderSpeechTimelineTest",
+            PACKAGE + ".ReaderSpeechMediaSessionTest",
+            PACKAGE + ".ReaderToolsTest",
+            PACKAGE + ".ReaderPositionTest",
+            PACKAGE + ".ui.FolioActionBarTest",
+            PACKAGE + ".ui.FolioMarkdownSelectionTest",
+            PACKAGE + ".ui.FolioReaderDestinationPreviewTest",
+        }
+        self.assertEqual(set(select([SRC + "ReaderSpeechTimeline.kt"])), expected)
+        self.assertEqual(set(select([SRC + "ReaderSpeechPlaybackService.kt"])), expected)
+
+    def test_speech_test_files_are_selected_exactly(self):
+        with patch("select_jvm_tests.Path.is_file", return_value=True):
+            selected = select([
+                TEST + "ReaderSpeechTimelineTest.kt",
+                TEST + "ReaderSpeechMediaSessionTest.kt",
+            ])
+        self.assertEqual(
+            set(selected),
+            {
+                PACKAGE + ".ReaderSpeechTimelineTest",
+                PACKAGE + ".ReaderSpeechMediaSessionTest",
+            },
+        )
+
     def test_union(self):
         self.assertEqual(set(select([SRC + "ReaderSpeech.kt", SRC + "FolioPerformanceLab.kt"])),
                          {PACKAGE + "." + name for name in GROUPS["reader"] + GROUPS["performance"]})

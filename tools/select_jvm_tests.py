@@ -7,7 +7,8 @@ PACKAGE = "com.felipeserver.nous_readitlater"
 SRC = "app/src/main/java/" + PACKAGE.replace(".", "/") + "/"
 TEST = "app/src/test/java/" + PACKAGE.replace(".", "/") + "/"
 GROUPS = {
-    "reader": ("ReaderToolsTest", "ReaderPositionTest", "ui.FolioActionBarTest",
+    "reader": ("ReaderToolsTest", "ReaderPositionTest", "ReaderSpeechTimelineTest",
+               "ReaderSpeechMediaSessionTest", "ui.FolioActionBarTest",
                "ui.FolioMarkdownSelectionTest", "ui.FolioReaderDestinationPreviewTest"),
     "performance": ("ui.FolioPerformanceLabTest", "ui.FolioPerformancePickerTest"),
     "cache": ("ReaderAstDiskCacheTest", "ReaderMarkdownCacheTest", "ReaderToolsTest"),
@@ -22,6 +23,8 @@ SOURCE_GROUP = {
     "FolioReaderActions.kt": "reader",
     "ReaderHighlights.kt": "reader",
     "ReaderSpeech.kt": "reader",
+    "ReaderSpeechTimeline.kt": "reader",
+    "ReaderSpeechPlaybackService.kt": "reader",
     "ReaderPosition.kt": "reader",
     "ui/components/ReaderNavigation.kt": "reader",
     "ui/components/ReaderToolbar.kt": "reader",
