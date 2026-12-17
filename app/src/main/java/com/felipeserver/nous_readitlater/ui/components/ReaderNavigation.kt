@@ -227,7 +227,11 @@ fun ReaderFloatingNavigationBar(
                 } else {
                     // The detached search capsule contracts into the dock's right edge.
                     Box(Modifier.width(right).height(height), contentAlignment = Alignment.Center) {
-                        GlassCircle(onClick = { if (!readerMode) onSearchOpen() }, modifier = Modifier.focusRequester(buttonFocus).focusable(),
+                        GlassCircle(onClick = { if (!readerMode) onSearchOpen() }, modifier = Modifier
+                                    .focusRequester(buttonFocus)
+                                    .focusable(enabled = !readerMode)
+                                    .readerFocusOutline(CircleShape)
+                                    .readerKeyboardActivate(enabled = !readerMode) { onSearchOpen() },
                             size = minOf(height, right), label = if (readerMode) null else searchLabels.search, surface = clear.glass) {
                             if (right >= 22.dp) Icon(searchIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
                         }
