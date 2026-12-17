@@ -80,6 +80,36 @@ class ReaderToolsTest {
         assertNull(locateQuote("First sentence.\nThird sentence.", null, navigation))
     }
 
+    @Test fun repeatedQuotesAcrossBlocksRemainUnresolvedDespiteLegacyBlockHint() {
+        val navigation = ReaderNavigationContent(emptyList(), listOf(
+            ReaderTextBlock(2, "Repeated sentence."), ReaderTextBlock(5, "Repeated sentence."),
+        ))
+        assertNull(locateQuote("Repeated sentence.", 2, navigation))
+    }
+
+    @Test fun uniqueQuoteCanResolveAfterItsLegacyBlockIndexMoves() {
+        val navigation = ReaderNavigationContent(emptyList(), listOf(
+            ReaderTextBlock(1, "Introductory text."), ReaderTextBlock(4, "Unique source sentence."),
+        ))
+        assertEquals(4, locateQuote("Unique source sentence.", 1, navigation))
+    }
+
+    @Test fun multiBlockQuoteSearchesLaterOccurrencesWithinTheSameBlock() {
+        val navigation = ReaderNavigationContent(emptyList(), listOf(
+            ReaderTextBlock(3, "First sentence. An unrelated sentence. First sentence."),
+            ReaderTextBlock(4, "Second sentence."),
+        ))
+        assertEquals(3, locateQuote("First sentence.\nSecond sentence.", null, navigation))
+    }
+
+    @Test fun repeatedMultiBlockQuotesRemainUnresolvedDespiteLegacyBlockHint() {
+        val navigation = ReaderNavigationContent(emptyList(), listOf(
+            ReaderTextBlock(1, "First sentence."), ReaderTextBlock(2, "Second sentence."),
+            ReaderTextBlock(4, "First sentence."), ReaderTextBlock(5, "Second sentence."),
+        ))
+        assertNull(locateQuote("First sentence.\nSecond sentence.", 1, navigation))
+    }
+
     @Test fun highlightMatchesExactCharactersAndRejectsAmbiguity() {
         assertEquals(6..15, highlightTextRange("Alpha beta   end.", "beta end"))
         assertNull(highlightTextRange("word word", "word"))

@@ -200,30 +200,38 @@ internal fun ReaderArticleSearchScreen(
     }
 }
 
+/**
+ * Resolve only when the current document has one unambiguous block candidate.
+ * The persisted block number is positional and can drift after article reprocessing,
+ * so it must never be used to choose between repeated occurrences.
+ */
+@Suppress("UNUSED_PARAMETER")
 internal fun locateQuote(quote: String, block: Int?, navigation: ReaderNavigationContent?): Int? {
     if (quote.isBlank()) return null
     val normalized = quote.replace(Regex("""\s+"""), " ").trim()
     val blocks = navigation?.blocks.orEmpty()
     val candidates = blocks.filter { it.text.contains(normalized, ignoreCase = true) }
-    candidates.firstOrNull { it.item == block }?.let { return it.item }
     candidates.singleOrNull()?.let { return it.item }
     if (candidates.isNotEmpty() || !quote.contains('\n')) return null
     val firstLine = quote.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: return null
-    val spanning = blocks.indices.filter { index ->
-        val first = blocks[index].text
-        val start = first.indexOf(firstLine, ignoreCase = true)
-        if (start < 0) false else {
-            val joined = buildString {
-                append(first.substring(start))
-                var i = index + 1
-                while (length < normalized.length && i < blocks.size) {
-                    append(' ').append(blocks[i++].text)
+    val spanning = buildList {
+        blocks.forEachIndexed { index, block ->
+            val text = block.text
+            var start = text.indexOf(firstLine, ignoreCase = true)
+            while (start >= 0) {
+                val joined = buildString {
+                    append(text.substring(start))
+                    var next = index + 1
+                    while (length < normalized.length && next < blocks.size) {
+                        append(' ').append(blocks[next++].text)
+                    }
                 }
+                if (joined.startsWith(normalized, ignoreCase = true)) add(block.item)
+                start = text.indexOf(firstLine, start + 1, ignoreCase = true)
             }
-            joined.startsWith(normalized, ignoreCase = true)
         }
-    }.map { blocks[it].item }
-    return spanning.firstOrNull { it == block } ?: spanning.singleOrNull()
+    }.distinct()
+    return spanning.singleOrNull()
 }
 
 @Composable
@@ -324,6 +332,7 @@ private fun ColumnScope.ReaderNotesContent(
                 onOpen = { quote = note.quote; draft = note.note; editId = note.id; editing = true; scope.launch { notesListState.scrollToItem(0) } },
                 onJump = anchor?.let { item -> { onJump(item) } },
                 onDeleteRequest = { deletion = note },
+                anchorUnavailable = note.quote.isNotBlank() && navigation != null && anchor == null,
             )
         }
     }
@@ -357,6 +366,7 @@ internal fun FolioAnnotationCard(
     onJump: (() -> Unit)? = null,
     onDeleteRequest: (() -> Unit)? = null,
     articleTitle: String? = null,
+    anchorUnavailable: Boolean = false,
 ) {
     val card: @Composable () -> Unit = {
         GlassCard(
@@ -378,6 +388,11 @@ internal fun FolioAnnotationCard(
                 }
                 if (note.quote.isNotBlank()) Text(note.quote, color = FolioPalette.Ink,
                     style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FrauncesText, fontStyle = FontStyle.Normal))
+                if (anchorUnavailable) Text(
+                    "Trecho não localizado com segurança. A anotação foi preservada.",
+                    color = FolioPalette.Clay,
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 if (note.note.isNotBlank()) Text(note.note, color = FolioPalette.Secondary,
                     style = MaterialTheme.typography.bodyMedium)
             }
@@ -415,6 +430,32 @@ internal fun FolioAnnotationCard(
             }
         },
     ) { card() }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(name = "Anotação sem âncora · claro", showBackground = true, widthDp = 393)
+@Composable
+private fun FolioAnnotationUnresolvedLightPreview() {
+    FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+        androidx.compose.material3.Surface(color = FolioPalette.Canvas) {
+            FolioAnnotationCard(
+                ReaderAnnotationEntity("sample", "unresolved", "A quotation that moved after the article changed.", "A note remains safe.", 1, 0),
+                onOpen = {}, anchorUnavailable = true,
+            )
+        }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(name = "Anotação sem âncora · escuro", showBackground = true, widthDp = 393, uiMode = 32)
+@Composable
+private fun FolioAnnotationUnresolvedDarkPreview() {
+    FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+        androidx.compose.material3.Surface(color = FolioPalette.Canvas) {
+            FolioAnnotationCard(
+                ReaderAnnotationEntity("sample", "unresolved", "A quotation that moved after the article changed.", "A note remains safe.", 1, 0),
+                onOpen = {}, anchorUnavailable = true,
+            )
+        }
+    }
 }
 
 @androidx.compose.ui.tooling.preview.Preview(name = "Anotações — editorial", showBackground = true, widthDp = 393)
