@@ -58,6 +58,10 @@ class LargeLibraryLookupTest {
             assertNull(dao.findEquivalentCapturedLinkId(identity.origin, identity.alternateOrigin, "/article/4999?q=keep#Section"))
             assertTrue(dao.hasSnapshot(target.snapshotFile!!))
             assertFalse(dao.hasSnapshot("absent.html.gz"))
+            assertEquals(setOf(target.snapshotFile, article(0).snapshotFile),
+                dao.referencedSnapshotNames(listOf(target.snapshotFile!!, article(0).snapshotFile!!, "absent.html.gz")).toSet())
+            assertNull(dao.findEquivalentCapturedLinkId(identity.origin, identity.alternateOrigin, "/Article/4999?q=Keep#Section"))
+            assertNull(dao.findEquivalentCapturedLinkId(identity.origin, identity.alternateOrigin, "/article/4999?q=Keep#section"))
             val sqlite = db.openHelper.writableDatabase
             fun plan(sql: String, arg: String): String = sqlite.query("EXPLAIN QUERY PLAN " + sql, arrayOf(arg)).use { c ->
                 buildString { while (c.moveToNext()) append(c.getString(3)).append(' ') }

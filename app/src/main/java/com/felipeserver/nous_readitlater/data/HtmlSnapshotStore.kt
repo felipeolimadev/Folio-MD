@@ -82,8 +82,8 @@ internal class HtmlSnapshotStore(private val directory: File) {
         oldOrphan(name, now)?.delete() == true
 
     suspend fun cleanupOrphans(
-        referenced: Set<String>,
         now: Long = System.currentTimeMillis(),
+        referencedNames: suspend (List<String>) -> Set<String>,
         deleteIfUnreferenced: suspend (String) -> Boolean,
     ): Int {
         val names = directory.list()?.sortedArray() ?: return 0
@@ -91,14 +91,22 @@ internal class HtmlSnapshotStore(private val directory: File) {
         val start = if (after == null) 0 else names.binarySearch(after).let {
             if (it >= 0) it + 1 else -it - 1
         }
+        val end = minOf(names.size, start + MAX_VISITED)
+        if (start >= end) {
+            cleanupCursor = null
+            return 0
+        }
+        // At most 512 bind parameters, even with temporary/final name pairs.
+        val page = names.asList().subList(start, end)
+        val candidates = page.filter(orphanName::matches)
+            .flatMap { listOf(it, it.removeSuffix(".tmp")) }.distinct()
+        val referenced = if (candidates.isEmpty()) emptySet() else referencedNames(candidates)
         var removed = 0
         var checked = 0
-        var visited = 0
         var index = start
-        while (index < names.size && visited < MAX_VISITED && checked < MAX_CANDIDATES) {
+        while (index < end && checked < MAX_CANDIDATES) {
             currentCoroutineContext().ensureActive()
             val name = names[index++]
-            visited++
             if (name !in referenced && name.removeSuffix(".tmp") !in referenced && oldOrphan(name, now) != null) {
                 checked++
                 if (deleteIfUnreferenced(name)) removed++

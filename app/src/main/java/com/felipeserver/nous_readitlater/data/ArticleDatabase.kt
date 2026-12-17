@@ -111,6 +111,7 @@ interface ArticleDao {
     // Project ID only to avoid materializing other articles in the fallback scan.
     @Query("""
         SELECT id FROM articles WHERE sourceKind = 'link'
+        AND url COLLATE NOCASE IN (:origin || :suffix, :alternateOrigin || :suffix)
         AND (
             (substr(url, 1, length(:origin)) COLLATE NOCASE = :origin AND substr(url, length(:origin) + 1) = :suffix)
             OR (substr(url, 1, length(:alternateOrigin)) COLLATE NOCASE = :alternateOrigin AND substr(url, length(:alternateOrigin) + 1) = :suffix)
@@ -124,8 +125,8 @@ interface ArticleDao {
     @Query("SELECT * FROM articles WHERE id = :articleId LIMIT 1")
     fun observeArticle(articleId: String): Flow<ArticleEntity?>
 
-    @Query("SELECT DISTINCT snapshotFile FROM articles WHERE snapshotFile IS NOT NULL")
-    suspend fun snapshotNames(): List<String>
+    @Query("SELECT DISTINCT snapshotFile FROM articles WHERE snapshotFile IN (:names)")
+    suspend fun referencedSnapshotNames(names: List<String>): List<String>
 
     @Query("SELECT EXISTS(SELECT 1 FROM articles WHERE snapshotFile = :name)")
     suspend fun hasSnapshot(name: String): Boolean

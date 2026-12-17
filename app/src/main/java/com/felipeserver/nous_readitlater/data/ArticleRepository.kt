@@ -538,8 +538,9 @@ class ArticleRepository(
     /** Do not race the local capture's snapshot-write/Room-commit window. */
     internal suspend fun cleanupSnapshots(): Int = withContext(Dispatchers.IO) {
         captureMutex.withLock {
-            val referenced = dao.snapshotNames().toHashSet()
-            snapshotStore.cleanupOrphans(referenced) { name ->
+            snapshotStore.cleanupOrphans(
+                referencedNames = { names -> dao.referencedSnapshotNames(names).toHashSet() },
+            ) { name ->
                 database.withTransaction {
                     if (dao.hasSnapshot(name.removeSuffix(".tmp")) || dao.hasSnapshot(name)) false
                     else snapshotStore.deleteOrphan(name)

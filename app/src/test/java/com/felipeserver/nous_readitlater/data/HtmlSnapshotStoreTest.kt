@@ -44,7 +44,7 @@ class HtmlSnapshotStoreTest {
         val recent = name().also { File(temp.root, it).writeText("recent") }
         val unknown = old("foreign.txt")
         val guarded = old(name())
-        assertEquals(2, store.cleanupOrphans(setOf(live), now) {
+        assertEquals(2, store.cleanupOrphans(now, referencedNames = { names -> setOf(live).intersect(names.toSet()) }) {
             it != guarded && store.deleteOrphan(it, now)
         })
         for (keep in listOf(live, tempLive, recent, unknown, guarded))
@@ -71,7 +71,10 @@ class HtmlSnapshotStoreTest {
         var removed = 0
         repeat(5) {
             var checked = 0
-            removed += store.cleanupOrphans(referenced, now) { name ->
+            removed += store.cleanupOrphans(now, referencedNames = { page ->
+                assertTrue(page.size <= HtmlSnapshotStore.MAX_VISITED * 2)
+                referenced.intersect(page.toSet())
+            }) { name ->
                 checked++
                 attempts += name
                 name !in blocked && store.deleteOrphan(name, now)
@@ -82,6 +85,22 @@ class HtmlSnapshotStoreTest {
         assertEquals(blocked + removable, attempts)
         assertTrue((blocked + referenced).all { File(temp.root, it).isFile })
         assertTrue(removable.none { File(temp.root, it).exists() })
+    }
+
+
+    @Test fun lookupIncludesBothTemporaryAndFinalNamesAndSkipsEmptyPages() = runBlocking {
+        val store = HtmlSnapshotStore(temp.root)
+        val now = System.currentTimeMillis()
+        assertEquals(0, store.cleanupOrphans(now, { error("empty directory") }) { error("empty directory") })
+        val live = UUID.randomUUID().toString() + ".html.gz"
+        val temporary = File(temp.root, "$live.tmp")
+        temporary.writeText("fixture")
+        assertTrue(temporary.setLastModified(now - HtmlSnapshotStore.GRACE_MILLIS - 1000))
+        assertEquals(0, store.cleanupOrphans(now, { names ->
+            assertEquals(setOf(live, "$live.tmp"), names.toSet())
+            setOf(live)
+        }) { error("referenced temporary") })
+        assertTrue(temporary.isFile)
     }
 
 }
