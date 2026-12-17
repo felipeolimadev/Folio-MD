@@ -280,8 +280,43 @@ jobs:
             echo "::error::Expected exactly one APK signer, found $signer_count"
             exit 1
           fi
-          sha1_values="$(printf '%s\n' "$cert_report" | awk -F': ' '/certificate SHA-1 digest:/{print $2}' | tr -d ':' | tr '[:lower:]' '[:upper:]' | LC_ALL=C sort -u)"
-          sha256_values="$(printf '%s\n' "$cert_report" | awk -F': ' '/certificate SHA-256 digest:/{print $2}' | tr -d ':' | tr '[:lower:]' '[:upper:]' | LC_ALL=C sort -u)"
+          # These fingerprints are public certificate metadata; print only their lines for diagnosis.
+          printf '%s\n' "$cert_report" | grep -Ei 'certificate.*SHA-(1|256).*digest|number of signers' || true
+          fingerprints="$(python3 - "$cert_report" <<'PY'
+          import re
+          import sys
+
+          report = sys.argv[1]
+
+          def extract(label: str, expected_length: int) -> None:
+              pattern = re.compile(
+                  r"certificate\s+" + re.escape(label) +
+                  r"\s+digest\s*:\s*([0-9A-Fa-f: \t]+)",
+                  re.IGNORECASE,
+              )
+              matches = pattern.findall(report)
+              values = {
+                  re.sub(r"[^0-9A-Fa-f]", "", value).upper()
+                  for value in matches
+              }
+              values.discard("")
+              if len(values) != 1:
+                  raise SystemExit(
+                      f"Expected exactly one {label} certificate digest; found {len(values)}"
+                  )
+              value = next(iter(values))
+              if len(value) != expected_length:
+                  raise SystemExit(
+                      f"Unexpected {label} certificate digest length: {len(value)}"
+                  )
+              print(value)
+
+          extract("SHA-1", 40)
+          extract("SHA-256", 64)
+          PY
+          )"
+          sha1_values="$(printf '%s\n' "$fingerprints" | sed -n '1p')"
+          sha256_values="$(printf '%s\n' "$fingerprints" | sed -n '2p')"
           if [[ ! "$sha1_values" =~ ^[0-9A-F]{40}$ ]]; then
             echo "::error::Could not extract one valid SHA-1 certificate fingerprint"
             exit 1
