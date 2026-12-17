@@ -139,8 +139,8 @@ internal class LibraryBulkOperationResult(items: Iterable<LibraryBulkItemOutcome
  */
 internal suspend fun executeLibraryBulkOperation(
     articleIds: Iterable<String>,
-    operation: suspend (articleId: String) -> Unit,
     onProgress: (suspend (LibraryBulkOperationProgress) -> Unit)? = null,
+    operation: suspend (articleId: String) -> Unit,
 ): LibraryBulkOperationResult {
     val ids = articleIds.asSequence()
         .filter(String::isNotBlank)
