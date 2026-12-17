@@ -33,6 +33,16 @@ internal object MarkdownMediaReferences {
         val titleSuffix: String? = null,
         /** Prefix used when a lazy data-src attribute must become an active src attribute. */
         val replacementPrefix: String = "",
+        /** All-or-nothing rewrite plan for one lazy srcset attribute. */
+        val srcsetReplacement: SrcsetReplacement? = null,
+    )
+
+    data class SrcsetReplacement(
+        val sourceValue: String,
+        val sourceValueStart: Int,
+        val targetStart: Int,
+        val targetEnd: Int,
+        val targetPrefix: String,
     )
 
     private data class Definition(val destination: String, val titleSuffix: String?)
@@ -259,13 +269,9 @@ internal object MarkdownMediaReferences {
                         )
                     }
                 }
-                attributes.filter { it.name == "srcset" }.forEach { attribute ->
-                    references += srcsetReferences(attribute.value, sourceOffset + attribute.valueStart)
-                }
+                references += lazySrcsetReferences(attributes, source, sourceOffset)
             }
-            "source" -> attributes.filter { it.name == "srcset" }.forEach { attribute ->
-                references += srcsetReferences(attribute.value, sourceOffset + attribute.valueStart)
-            }
+            "source" -> references += lazySrcsetReferences(attributes, source, sourceOffset)
             "video" -> attributes.firstOrNull { it.name == "poster" && it.value.isNotBlank() }?.let { attribute ->
                 references += Reference(
                     attribute.value,
@@ -277,7 +283,40 @@ internal object MarkdownMediaReferences {
         return references
     }
 
-    private fun srcsetReferences(value: String, valueOffset: Int): List<Reference> {
+    private fun lazySrcsetReferences(
+        attributes: List<HtmlAttribute>,
+        source: String,
+        sourceOffset: Int,
+    ): List<Reference> {
+        val lazy = attributes.firstOrNull { it.name == "data-srcset" && it.value.isNotBlank() }
+            ?: return attributes.filter { it.name == "srcset" }
+                .flatMap { srcsetReferences(it.value, sourceOffset + it.valueStart) }
+        val active = attributes.firstOrNull { it.name == "srcset" }
+        val replacement = if (active != null) {
+            SrcsetReplacement(
+                sourceValue = lazy.value,
+                sourceValueStart = sourceOffset + lazy.valueStart,
+                targetStart = sourceOffset + active.valueStart,
+                targetEnd = sourceOffset + active.valueEnd,
+                targetPrefix = "",
+            )
+        } else {
+            SrcsetReplacement(
+                sourceValue = lazy.value,
+                sourceValueStart = sourceOffset + lazy.valueStart,
+                targetStart = sourceOffset + lazy.nameStart,
+                targetEnd = sourceOffset + lazy.valueEnd,
+                targetPrefix = "srcset" + source.substring(lazy.nameEnd, lazy.valueStart),
+            )
+        }
+        return srcsetReferences(lazy.value, replacement.sourceValueStart, replacement)
+    }
+
+    private fun srcsetReferences(
+        value: String,
+        valueOffset: Int,
+        replacement: SrcsetReplacement? = null,
+    ): List<Reference> {
         val candidates = value.split(',')
         val references = mutableListOf<Reference>()
         var candidateOffset = 0
@@ -293,7 +332,9 @@ internal object MarkdownMediaReferences {
                 (candidates.size > 1 && descriptor.isEmpty())
             ) return emptyList()
             val start = valueOffset + candidateOffset + leading
-            references += Reference(url, start, start + url.length)
+            references += Reference(
+                url, start, start + url.length, srcsetReplacement = replacement,
+            )
             candidateOffset += candidate.length + 1
         }
         return references

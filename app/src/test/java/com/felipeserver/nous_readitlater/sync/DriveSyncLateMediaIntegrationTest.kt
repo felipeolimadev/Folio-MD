@@ -165,12 +165,18 @@ class DriveSyncLateMediaIntegrationTest {
         val b = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val id = UUID.randomUUID().toString()
         val ref = "../images/${UUID.randomUUID()}.png?width=640&amp;format=webp"
-        val lazyRef = "../images/${UUID.randomUUID()}-lazy.png?variant=full"
+        val lazyRef = "../images/" + UUID.randomUUID() + "-lazy.png?variant=full"
+        val sourceSetOne = "../images/" + UUID.randomUUID() + "-source-1.webp?width=640&amp;format=webp"
+        val sourceSetTwo = "../images/" + UUID.randomUUID() + "-source-2.webp"
+        val imageSetOne = "../images/" + UUID.randomUUID() + "-image-1.png"
+        val imageSetTwo = "../images/" + UUID.randomUUID() + "-image-2.png"
         val url = "https://example.com/articles/saved"
         val markdown = """
             <picture>
               <source srcset="$ref 1x">
-              <img src="$ref" alt="Saved image">
+              <source data-srcset="$sourceSetOne 1x, $sourceSetTwo 2x" sizes="100vw" type="image/webp">
+              <img src="/placeholder.png" srcset="/placeholder-1.png 1x, /placeholder-2.png 2x"
+                   data-srcset="$imageSetOne 1x, $imageSetTwo 2x" sizes="100vw" alt="Saved image">
             </picture>
             <video poster="$ref"></video>
             <img src="/placeholder.gif" data-src="$lazyRef" alt="Lazy image">
@@ -194,8 +200,16 @@ class DriveSyncLateMediaIntegrationTest {
                 null, null, "link", null, markdown, null, 1L))
             val image = png()
             val lazyImage = png()
+            val sourceImageOne = png()
+            val sourceImageTwo = png()
+            val imageSetOneBytes = png()
+            val imageSetTwoBytes = png()
             mediaA.saveRestored(id, ref, "image/png", image)
             mediaA.saveRestored(id, lazyRef, "image/png", lazyImage)
+            mediaA.saveRestored(id, sourceSetOne, "image/png", sourceImageOne)
+            mediaA.saveRestored(id, sourceSetTwo, "image/png", sourceImageTwo)
+            mediaA.saveRestored(id, imageSetOne, "image/png", imageSetOneBytes)
+            mediaA.saveRestored(id, imageSetTwo, "image/png", imageSetTwoBytes)
             assertNotNull(mediaA.resolveFile(id, ref))
             assertNotNull(mediaA.resolveFile(id, lazyRef))
             repoA.beginSync(account)
@@ -207,9 +221,19 @@ class DriveSyncLateMediaIntegrationTest {
             assertEquals(markdown, b.articleDao().getArticle(id)?.primaryMarkdown)
             assertArrayEquals(image, mediaB.resolveFile(id, ref)?.readBytes())
             assertArrayEquals(lazyImage, mediaB.resolveFile(id, lazyRef)?.readBytes())
+            assertArrayEquals(sourceImageOne, mediaB.resolveFile(id, sourceSetOne)?.readBytes())
+            assertArrayEquals(sourceImageTwo, mediaB.resolveFile(id, sourceSetTwo)?.readBytes())
+            assertArrayEquals(imageSetOneBytes, mediaB.resolveFile(id, imageSetOne)?.readBytes())
+            assertArrayEquals(imageSetTwoBytes, mediaB.resolveFile(id, imageSetTwo)?.readBytes())
             val rendered = mediaB.resolveMarkdown(id, b.articleDao().getArticle(id)!!.primaryMarkdown)
-            assertEquals(4, Regex("file:").findAll(rendered).count())
+            assertEquals(7, Regex("file:").findAll(rendered).count())
             assertTrue(rendered.contains("data-src=" + '"' + lazyRef + '"'))
+            assertTrue(rendered.contains("<source srcset=" + '"' + "file:"))
+            assertFalse(rendered.contains("<source data-srcset="))
+            assertTrue(rendered.contains("data-srcset=" + '"' + "$imageSetOne 1x, $imageSetTwo 2x" + '"'))
+            assertTrue(rendered.contains("sizes=" + '"' + "100vw" + '"'))
+            assertTrue(rendered.contains("type=" + '"' + "image/webp" + '"'))
+            assertTrue(rendered.contains("src=" + '"' + "/placeholder.png" + '"'))
             assertFalse(rendered.contains("placeholder.gif"))
             assertTrue(repoB.readPendingSync(account).isEmpty())
             assertTrue(drive.objects.values.none { it.first.startsWith(DriveLateMedia.PREFIX) })

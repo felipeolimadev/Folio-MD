@@ -330,7 +330,8 @@ class OfflineImageCaptureTest {
         val poster = "../media/poster.png"
         val markdown = """
             <video poster="$poster" src="https://example.com/movie.mp4" srcset="../media/video-preview.png 1x">
-                <source src="https://example.com/movie.webm" srcset="../media/source-preview.png 1x">
+                <source src="https://example.com/movie.webm" srcset="../media/source-preview.png 1x"
+                    data-srcset="../media/video-lazy-1.png 1x, ../media/video-lazy-2.png 2x">
             </video>
         """.trimIndent()
         val calls = mutableListOf<String>()
@@ -391,6 +392,98 @@ class OfflineImageCaptureTest {
         assertTrue(rendered.contains("data-src=" + '"' + raw + '"'))
         assertFalse(rendered.contains("placeholder.gif"))
         assertEquals(raw, store.localImages(article, markdown, base).single().originalRef)
+    }
+
+    @Test fun lazySrcsetIsPromotedOrReplacesPlaceholderOnlyWhenAllCandidatesAreLocal() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val base = "https://example.com/articles/story"
+        val sourceOne = "../images/source-1.webp?width=640&amp;format=webp"
+        val sourceTwo = "../images/source-2.webp?width=1280&amp;format=webp"
+        val imageOne = "../images/image-1.png"
+        val imageTwo = "../images/image-2.png"
+        val videoOne = "../video/fallback-1.png"
+        val ignoredDiv = "../images/ignored-div.png"
+        val markdown = """
+            <picture>
+              <source data-srcset="$sourceOne 640w, $sourceTwo 1280w" sizes="100vw" type="image/webp">
+              <img srcset="/placeholder-1.png 1x, /placeholder-2.png 2x"
+                   data-srcset="$imageOne 1x, $imageTwo 2x" sizes="100vw" alt="Responsive">
+            </picture>
+            <div data-srcset="$ignoredDiv 1x"></div>
+            <video><source data-srcset="$videoOne 1x, ../video/fallback-2.png 2x"></video>
+        """.trimIndent()
+        val expected = listOf(sourceOne, sourceTwo, imageOne, imageTwo)
+        val calls = mutableListOf<String>()
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { url, _ ->
+            calls += url
+            SyncLocalImage(url, "image/png", png())
+        }
+
+        assertEquals(expected, OfflineImagePolicy.references(markdown, base))
+        assertEquals(OfflineImageReport(4, 4, 4), capture.prepare(article, markdown, baseUrl = base))
+        assertEquals(
+            listOf(
+                "https://example.com/images/source-1.webp?width=640&format=webp",
+                "https://example.com/images/source-2.webp?width=1280&format=webp",
+                "https://example.com/images/image-1.png",
+                "https://example.com/images/image-2.png",
+            ),
+            calls,
+        )
+        val resolved = store.resolveMarkdown(article, markdown)
+        assertTrue(resolved.contains("<source srcset=" + '"' + "file:"))
+        assertFalse(resolved.contains("<source data-srcset="))
+        assertTrue(resolved.contains("srcset=" + '"' + "file:"))
+        assertTrue(resolved.contains("data-srcset=" + '"' + "$imageOne 1x, $imageTwo 2x" + '"'))
+        assertTrue(resolved.contains("sizes=" + '"' + "100vw" + '"'))
+        assertTrue(resolved.contains("type=" + '"' + "image/webp" + '"'))
+        assertTrue(resolved.contains("alt=" + '"' + "Responsive" + '"'))
+        assertTrue(resolved.contains("640w, "))
+        assertTrue(resolved.contains("1280w"))
+        assertTrue(resolved.contains(ignoredDiv))
+        assertTrue(resolved.contains(videoOne))
+        assertNotNull(store.resolveFile(article, sourceOne))
+        assertNull(store.resolveFile(article, "https://example.com/images/source-1.webp?width=640&format=webp"))
+        assertEquals(expected, store.localImages(article, markdown, base).map { it.originalRef })
+    }
+
+    @Test fun ordinaryImgSrcFallbackIsCapturedAlongsideLazySrcset() {
+        val markdown = """
+            <picture>
+              <source data-srcset="../images/one.webp 1x, ../images/two.webp 2x">
+              <img src="../images/fallback.png" srcset="/placeholder.png 1x"
+                   data-srcset="../images/one.png 1x, ../images/two.png 2x">
+            </picture>
+        """.trimIndent()
+
+        assertEquals(
+            listOf(
+                "../images/one.webp", "../images/two.webp",
+                "../images/fallback.png", "../images/one.png", "../images/two.png",
+            ),
+            OfflineImagePolicy.references(markdown, "https://example.com/articles/story"),
+        )
+    }
+
+    @Test fun lazySrcsetRemainsEntirelyUnchangedWhenAnyCandidateIsUnavailable() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val base = "https://example.com/articles/story"
+        val first = "../images/available.png"
+        val missing = "../images/missing.png"
+        val markdown = """<img srcset="/placeholder.png 1x, /placeholder@2x.png 2x" data-srcset="$first 1x, $missing 2x">"""
+        var calls = 0
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { url, _ ->
+            calls++
+            if (url.endsWith("missing.png")) null else SyncLocalImage(url, "image/png", png())
+        }
+
+        assertEquals(OfflineImageReport(2, 1, 1), capture.prepare(article, markdown, baseUrl = base))
+        assertEquals(2, calls)
+        assertEquals(markdown, store.resolveMarkdown(article, markdown))
+        assertNotNull(store.resolveFile(article, first))
+        assertNull(store.resolveFile(article, missing))
     }
 
     @Test fun ambiguousOrInvalidSrcsetCandidatesAreIgnoredConservatively() {

@@ -21,6 +21,16 @@ class OfflineMediaWorkTest {
     private fun article(id: String) = ArticleEntity(id, "https://example.com/a", "Title",
         null, null, "link", null, "![x](https://example.com/a.png)", null, 0L)
 
+    private fun pngForTest(): ByteArray {
+        val bitmap = android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888)
+        return try {
+            java.io.ByteArrayOutputStream().use {
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                it.toByteArray()
+            }
+        } finally { bitmap.recycle() }
+    }
+
     @Test fun pendingJournalSurvivesReopenAndPartialDoesNotRetryForever() = runBlocking {
         val name = "media-${UUID.randomUUID()}.db"
         var db = Room.databaseBuilder(context, ArticleDatabase::class.java, name).build()
@@ -77,6 +87,43 @@ class OfflineMediaWorkTest {
             )
             assertEquals(4, db.offlineMediaDao().get("relative")?.eligible)
             assertEquals(0, db.offlineMediaDao().get("relative")?.present)
+        } finally { db.close() }
+    }
+
+    @Test fun processorCapturesAllLazySrcsetCandidatesInPicture() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        try {
+            val markdown = """
+                <picture>
+                  <source data-srcset="../media/source-1.png 1x, ../media/source-2.png 2x" sizes="100vw">
+                  <img srcset="/placeholder-1.png 1x, /placeholder-2.png 2x"
+                       data-srcset="../media/image-1.png 1x, ../media/image-2.png 2x" alt="Responsive">
+                </picture>
+            """.trimIndent()
+            db.articleDao().upsertArticle(article("lazy-srcset").copy(primaryMarkdown = markdown))
+            db.offlineMediaDao().insert(OfflineMediaJob("lazy-srcset"))
+            val calls = mutableListOf<String>()
+            val store = SyncMediaStore(context)
+            val processor = OfflineMediaProcessor(db, OfflineImageCapture(store) { url, _ ->
+                calls += url
+                SyncLocalImage(url, "image/png", pngForTest())
+            })
+
+            assertTrue(processor.run("lazy-srcset", 0))
+            assertEquals(
+                listOf(
+                    "https://example.com/media/source-1.png",
+                    "https://example.com/media/source-2.png",
+                    "https://example.com/media/image-1.png",
+                    "https://example.com/media/image-2.png",
+                ),
+                calls,
+            )
+            assertEquals(4, db.offlineMediaDao().get("lazy-srcset")?.eligible)
+            assertEquals(4, db.offlineMediaDao().get("lazy-srcset")?.present)
+            val rendered = store.resolveMarkdown("lazy-srcset", markdown)
+            assertTrue(rendered.contains("<source srcset=" + '"' + "file:"))
+            assertTrue(rendered.contains("data-srcset=" + '"' + "../media/image-1.png 1x, ../media/image-2.png 2x" + '"'))
         } finally { db.close() }
     }
 

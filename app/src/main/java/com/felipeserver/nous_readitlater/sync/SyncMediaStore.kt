@@ -147,27 +147,64 @@ class SyncMediaStore(context: Context, storageDir: File = context.applicationCon
         }
     }
 
-    /** Rewrites only references with a persisted local copy; unavailable refs remain remote URLs. */
+    /** Rewrites only references with a persisted local copy; lazy srcset groups are all-or-nothing. */
     fun resolveMarkdown(articleId: String, markdown: String): String {
         val refs = MarkdownMediaReferences.inline(markdown)
         if (refs.isEmpty()) return markdown
+        data class Replacement(val start: Int, val end: Int, val value: String)
+        val replacements = mutableListOf<Replacement>()
+
+        refs.filter { it.srcsetReplacement == null }.forEach { ref ->
+            val local = resolvedFile(articleId, ref.reference) ?: return@forEach
+            val uri = Uri.fromFile(local).toString()
+            val value = when {
+                ref.altText != null -> "![${ref.altText}]($uri${ref.titleSuffix.orEmpty()})"
+                ref.replacementPrefix.isNotEmpty() -> ref.replacementPrefix + uri
+                else -> uri
+            }
+            replacements += Replacement(ref.start, ref.end, value)
+        }
+
+        val groups = refs.mapNotNull { ref ->
+            ref.srcsetReplacement?.let { it to ref }
+        }.groupBy({ it.first }, { it.second })
+        for ((group, candidates) in groups) {
+            val ordered = candidates.sortedBy { it.start }
+            val localFiles = ordered.map { resolvedFile(articleId, it.reference) }
+            if (localFiles.any { it == null }) continue
+
+            val value = StringBuilder(group.sourceValue.length)
+            var cursor = 0
+            var valid = true
+            for (index in ordered.indices) {
+                val ref = ordered[index]
+                val start = ref.start - group.sourceValueStart
+                val end = ref.end - group.sourceValueStart
+                if (start < cursor || end < start || end > group.sourceValue.length) {
+                    valid = false
+                    break
+                }
+                value.append(group.sourceValue, cursor, start)
+                value.append(Uri.fromFile(localFiles[index]!!).toString())
+                cursor = end
+            }
+            if (!valid) continue
+            value.append(group.sourceValue, cursor, group.sourceValue.length)
+            replacements += Replacement(
+                group.targetStart, group.targetEnd, group.targetPrefix + value.toString(),
+            )
+        }
+
+        if (replacements.isEmpty()) return markdown
         return buildString(markdown.length) {
             var offset = 0
-            for (ref in refs) {
-                append(markdown, offset, ref.start)
-                val local = resolvedFile(articleId, ref.reference)
-                if (local == null) {
-                    append(markdown, ref.start, ref.end)
-                } else {
-                    val uri = Uri.fromFile(local).toString()
-                    val replacement = when {
-                        ref.altText != null -> "![${ref.altText}]($uri${ref.titleSuffix.orEmpty()})"
-                        ref.replacementPrefix.isNotEmpty() -> ref.replacementPrefix + uri
-                        else -> uri
-                    }
-                    append(replacement)
-                }
-                offset = ref.end
+            for (replacement in replacements.sortedBy { it.start }) {
+                if (replacement.start < offset || replacement.end < replacement.start ||
+                    replacement.end > markdown.length
+                ) continue
+                append(markdown, offset, replacement.start)
+                append(replacement.value)
+                offset = replacement.end
             }
             append(markdown, offset, markdown.length)
         }
