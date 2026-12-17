@@ -28,6 +28,7 @@ class GoogleIdTokenVerifierTest {
 
     private val clientId = "1234567890-test.apps.googleusercontent.com"
     private val now = 1_800_000_000L
+    private val testNonce = "Y2hhdGdwdC1mb2xpby10ZXN0LW5vbmNlLTIwMjYtMTIzNDU2"
 
     private fun provider(clock: () -> Long = { now * 1000L }) = GoogleJwksProvider(
         client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).build(),
@@ -71,6 +72,7 @@ class GoogleIdTokenVerifierTest {
         b64: Boolean? = null,
         critical: Boolean = false,
         signer: KeyPair = pair,
+        nonce: String? = testNonce,
     ): String {
         val header = JSONObject().put("alg", algorithm).put("kid", kid).put("typ", type)
         b64?.let { header.put("b64", it) }
@@ -83,6 +85,7 @@ class GoogleIdTokenVerifierTest {
             .put("email_verified", true)
             .put("iat", now - 60)
             .put("exp", now + 3600)
+        nonce?.let { claims.put("nonce", it) }
         val signingInput = base64Url(header.toString().toByteArray()) + "." +
             base64Url(claims.toString().toByteArray())
         val signature = Signature.getInstance("SHA256withRSA").run {
@@ -95,6 +98,14 @@ class GoogleIdTokenVerifierTest {
 
     private fun base64Url(value: ByteArray): String =
         Base64.getUrlEncoder().withoutPadding().encodeToString(value)
+
+    private suspend fun GoogleIdTokenVerifier.verifyTestToken(
+        idToken: String,
+        credentialEmail: String,
+        expectedAudience: String,
+        nowEpochSeconds: Long = now,
+        expectedNonce: String = testNonce,
+    ) = verify(idToken, credentialEmail, expectedAudience, expectedNonce, nowEpochSeconds)
 
     private fun enqueueKeys(
         body: String,
@@ -113,8 +124,8 @@ class GoogleIdTokenVerifierTest {
         enqueueKeys(jwks("key-1" to pair))
         val verifier = verifier()
 
-        val first = verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
-        val second = verifier.verify(
+        val first = verifier.verifyTestToken(token(pair, "key-1"), "reader@example.test", clientId, now)
+        val second = verifier.verifyTestToken(
             token(pair, "key-1", subject = "google-subject-456"),
             "reader@example.test",
             clientId,
@@ -145,7 +156,7 @@ class GoogleIdTokenVerifierTest {
 
         invalidTokens.forEach { value ->
             assertTrue(runCatching {
-                verifier.verify(value, "reader@example.test", clientId, now)
+                verifier.verifyTestToken(value, "reader@example.test", clientId, now)
             }.isFailure)
         }
         assertEquals(0, server.requestCount)
@@ -158,9 +169,9 @@ class GoogleIdTokenVerifierTest {
         enqueueKeys(jwks("key-1" to pair), "public, max-age=3600")
         val verifier = verifier { clock }
 
-        verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+        verifier.verifyTestToken(token(pair, "key-1"), "reader@example.test", clientId, now)
         clock += 1_001L
-        verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+        verifier.verifyTestToken(token(pair, "key-1"), "reader@example.test", clientId, now)
         assertEquals(2, server.requestCount)
     }
 
@@ -171,9 +182,9 @@ class GoogleIdTokenVerifierTest {
         enqueueKeys(jwks("key-1" to pair), "public, max-age=60")
         val verifier = verifier { clock }
 
-        verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+        verifier.verifyTestToken(token(pair, "key-1"), "reader@example.test", clientId, now)
         clock += 1_001L
-        verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+        verifier.verifyTestToken(token(pair, "key-1"), "reader@example.test", clientId, now)
 
         assertEquals(2, server.requestCount)
     }
@@ -185,7 +196,7 @@ class GoogleIdTokenVerifierTest {
         val verifier = verifier()
 
         repeat(2) {
-            verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+            verifier.verifyTestToken(token(pair, "key-1"), "reader@example.test", clientId, now)
         }
         assertEquals(2, server.requestCount)
     }
@@ -197,7 +208,7 @@ class GoogleIdTokenVerifierTest {
         val verifier = verifier()
 
         repeat(2) {
-            verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+            verifier.verifyTestToken(token(pair, "key-1"), "reader@example.test", clientId, now)
         }
         assertEquals(2, server.requestCount)
     }
@@ -209,9 +220,32 @@ class GoogleIdTokenVerifierTest {
         val verifier = verifier()
 
         repeat(2) {
-            verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+            verifier.verifyTestToken(token(pair, "key-1"), "reader@example.test", clientId, now)
         }
         assertEquals(2, server.requestCount)
+    }
+
+    @Test fun rejectsMissingOrMismatchedSignInNonceAfterSignatureVerification() = runBlocking {
+        val pair = rsaKeyPair()
+        enqueueKeys(jwks("key-1" to pair))
+        val verifier = verifier()
+
+        val mismatch = runCatching {
+            verifier.verifyTestToken(
+                token(pair, "key-1", nonce = "previous-sign-in-attempt"),
+                "reader@example.test", clientId, now,
+            )
+        }.exceptionOrNull()
+        assertTrue(mismatch is GoogleIdTokenVerificationException)
+
+        val missing = runCatching {
+            verifier.verifyTestToken(
+                token(pair, "key-1", nonce = null),
+                "reader@example.test", clientId, now,
+            )
+        }.exceptionOrNull()
+        assertTrue(missing is GoogleIdTokenVerificationException)
+        assertEquals(1, server.requestCount)
     }
 
     @Test fun rejectsWeakRsaModulusFromTheKeySet() = runBlocking {
@@ -220,7 +254,7 @@ class GoogleIdTokenVerifierTest {
         val verifier = verifier()
 
         assertTrue(runCatching {
-            verifier.verify(token(weak, "weak-key"), "reader@example.test", clientId, now)
+            verifier.verifyTestToken(token(weak, "weak-key"), "reader@example.test", clientId, now)
         }.isFailure)
         assertEquals(1, server.requestCount)
     }
@@ -232,7 +266,7 @@ class GoogleIdTokenVerifierTest {
         val verifier = verifier()
 
         assertTrue(runCatching {
-            verifier.verify(
+            verifier.verifyTestToken(
                 token(trusted, "key-1", signer = attacker),
                 "reader@example.test",
                 clientId,
@@ -242,7 +276,7 @@ class GoogleIdTokenVerifierTest {
         assertEquals(1, server.requestCount)
 
         assertTrue(runCatching {
-            verifier.verify(
+            verifier.verifyTestToken(
                 token(trusted, "key-1", algorithm = "none"),
                 "reader@example.test",
                 clientId,
@@ -261,11 +295,11 @@ class GoogleIdTokenVerifierTest {
 
         assertEquals(
             "google-subject-123",
-            verifier.verify(token(oldKey, "old-kid"), "reader@example.test", clientId, now).subject,
+            verifier.verifyTestToken(token(oldKey, "old-kid"), "reader@example.test", clientId, now).subject,
         )
         assertEquals(
             "google-subject-123",
-            verifier.verify(token(newKey, "new-kid"), "reader@example.test", clientId, now).subject,
+            verifier.verifyTestToken(token(newKey, "new-kid"), "reader@example.test", clientId, now).subject,
         )
         assertEquals(2, server.requestCount)
     }
@@ -277,10 +311,10 @@ class GoogleIdTokenVerifierTest {
         enqueueKeys(jwks("published" to published))
         val verifier = verifier()
 
-        verifier.verify(token(published, "published"), "reader@example.test", clientId, now)
+        verifier.verifyTestToken(token(published, "published"), "reader@example.test", clientId, now)
         repeat(2) {
             assertTrue(runCatching {
-                verifier.verify(token(unknown, "not-published"), "reader@example.test", clientId, now)
+                verifier.verifyTestToken(token(unknown, "not-published"), "reader@example.test", clientId, now)
             }.isFailure)
         }
         assertEquals(2, server.requestCount)
@@ -293,7 +327,7 @@ class GoogleIdTokenVerifierTest {
         val verifier = verifier()
 
         repeat(2) {
-            verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+            verifier.verifyTestToken(token(pair, "key-1"), "reader@example.test", clientId, now)
         }
         assertEquals(2, server.requestCount)
     }
@@ -305,13 +339,13 @@ class GoogleIdTokenVerifierTest {
 
         server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", "/redirected"))
         assertTrue(runCatching {
-            verifier.verify(idToken, "reader@example.test", clientId, now)
+            verifier.verifyTestToken(idToken, "reader@example.test", clientId, now)
         }.isFailure)
         assertEquals(1, server.requestCount)
 
         server.enqueue(MockResponse().setResponseCode(503).setBody("unavailable"))
         assertTrue(runCatching {
-            verifier.verify(idToken, "reader@example.test", clientId, now)
+            verifier.verifyTestToken(idToken, "reader@example.test", clientId, now)
         }.isFailure)
         assertEquals(2, server.requestCount)
 
@@ -321,7 +355,7 @@ class GoogleIdTokenVerifierTest {
                 .setBody(" ".repeat(64 * 1024 + 1)),
         )
         assertTrue(runCatching {
-            verifier.verify(idToken, "reader@example.test", clientId, now)
+            verifier.verifyTestToken(idToken, "reader@example.test", clientId, now)
         }.isFailure)
         assertEquals(3, server.requestCount)
     }
@@ -333,7 +367,7 @@ class GoogleIdTokenVerifierTest {
         val verifier = verifier()
 
         assertTrue(runCatching {
-            verifier.verify(token(pair, "key-0"), "reader@example.test", clientId, now)
+            verifier.verifyTestToken(token(pair, "key-0"), "reader@example.test", clientId, now)
         }.isFailure)
         assertEquals(1, server.requestCount)
     }
@@ -358,7 +392,7 @@ class GoogleIdTokenVerifierTest {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
         val verifier = verifier()
         val job = launch(Dispatchers.IO) {
-            verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+            verifier.verifyTestToken(token(pair, "key-1"), "reader@example.test", clientId, now)
         }
 
         assertNotNull(server.takeRequest(5, TimeUnit.SECONDS))

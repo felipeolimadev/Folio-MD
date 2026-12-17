@@ -14,6 +14,8 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
+import java.security.SecureRandom
+import java.util.Base64
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -29,12 +31,16 @@ object DriveAuthorization {
     const val APP_DATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
     private val appDataScope = Scope(APP_DATA_SCOPE)
     private val idTokenVerifier = GoogleIdTokenVerifier.default
+    private val nonceRandom = SecureRandom()
 
     suspend fun signIn(activity: Activity, webClientId: String): GoogleSignIn {
         val clientId = webClientId.trim()
         require(GoogleAuthDiagnostics.isWebClientId(clientId)) { "Invalid Google OAuth client ID format" }
         // This is the explicit Sign in with Google button flow, not One Tap.
-        val option = GetSignInWithGoogleOption.Builder(clientId).build()
+        val nonce = createSignInNonce()
+        val option = GetSignInWithGoogleOption.Builder(clientId)
+            .setNonce(nonce)
+            .build()
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
         val credential = CredentialManager.create(activity).getCredential(activity, request).credential
         check(credential is CustomCredential &&
@@ -42,7 +48,9 @@ object DriveAuthorization {
             "Unexpected Google credential type"
         }
         val google = GoogleIdTokenCredential.createFrom(credential.data)
-        val identity = idTokenVerifier.verify(google.idToken, google.id, clientId)
+        val identity = idTokenVerifier.verify(
+            google.idToken, google.id, clientId, expectedNonce = nonce,
+        )
         return GoogleSignIn(identity.email, identity.subject)
     }
 
@@ -57,6 +65,12 @@ object DriveAuthorization {
     /** Call with the result Intent after the consent PendingIntent completes. */
     fun authorizationResultFromIntent(context: Context, data: Intent): DriveAuthorizationResult =
         Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data).asDriveAuthorization()
+
+    private fun createSignInNonce(): String {
+        val bytes = ByteArray(32)
+        nonceRandom.nextBytes(bytes)
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    }
 
     private fun AuthorizationResult.asDriveAuthorization(): DriveAuthorizationResult =
         if (hasResolution()) DriveAuthorizationResult.RequiresUserConsent(checkNotNull(pendingIntent).intentSender)

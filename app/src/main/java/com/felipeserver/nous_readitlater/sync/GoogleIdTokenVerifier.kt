@@ -46,6 +46,7 @@ internal class GoogleIdTokenVerifier(
         idToken: String,
         credentialEmail: String,
         expectedAudience: String,
+        expectedNonce: String,
         nowEpochSeconds: Long = System.currentTimeMillis() / 1000L,
     ): GoogleIdentityProfile = try {
         require(idToken.length in 1..MAX_TOKEN_LENGTH) { "Google ID token size is invalid" }
@@ -112,6 +113,7 @@ internal class GoogleIdTokenVerifier(
             idToken = idToken,
             credentialEmail = credentialEmail,
             expectedAudience = expectedAudience,
+            expectedNonce = expectedNonce,
             nowEpochSeconds = nowEpochSeconds,
         )
     } catch (cancelled: CancellationException) {

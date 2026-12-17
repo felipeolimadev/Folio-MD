@@ -13,11 +13,13 @@ internal object GoogleIdTokenClaims {
     private const val MAX_TOKEN_LENGTH = 16 * 1024
     private const val CLOCK_SKEW_SECONDS = 60L
     private val acceptedIssuers = setOf("https://accounts.google.com", "accounts.google.com")
+    private val NONCE_PATTERN = Regex("""^[A-Za-z0-9_-]{32,128}$""")
 
     fun parseVerified(
         idToken: String,
         credentialEmail: String,
         expectedAudience: String,
+        expectedNonce: String,
         nowEpochSeconds: Long = System.currentTimeMillis() / 1000L,
     ): GoogleIdentityProfile {
         require(idToken.length in 1..MAX_TOKEN_LENGTH) { "Google ID token size is invalid" }
@@ -34,6 +36,10 @@ internal object GoogleIdTokenClaims {
             JSONObject(String(payload, Charsets.UTF_8))
         } catch (failure: Exception) {
             throw IllegalArgumentException("Google ID token claims are malformed", failure)
+        }
+        require(NONCE_PATTERN.matches(expectedNonce)) { "Google sign-in nonce is invalid" }
+        require(claims.opt("nonce") == expectedNonce) {
+            "Google ID token nonce does not match this sign-in attempt"
         }
 
         val issuer = claims.opt("iss") as? String
