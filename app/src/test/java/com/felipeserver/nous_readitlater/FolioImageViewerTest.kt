@@ -8,13 +8,19 @@ import android.graphics.Paint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -40,6 +46,30 @@ import java.io.FileOutputStream
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FolioImageViewerTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun composeLinkAnnotationDispatchesWithoutSelectionContainer() {
+        var opened: String? = null
+        compose.setContent {
+            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+                Text(annotatedTestLink { opened = it })
+            }
+        }
+        compose.onNodeWithText("Open link", useUnmergedTree = true).performTouchInput { click() }
+        compose.runOnIdle { assertEquals("https://folio.invalid/#details", opened) }
+    }
+
+    @Test fun composeLinkAnnotationDispatchesInsideSelectionContainer() {
+        var opened: String? = null
+        compose.setContent {
+            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+                SelectionContainer {
+                    Text(annotatedTestLink { opened = it })
+                }
+            }
+        }
+        compose.onNodeWithText("Open link", useUnmergedTree = true).performTouchInput { click() }
+        compose.runOnIdle { assertEquals("https://folio.invalid/#details", opened) }
+    }
 
     @Test fun fitUsesContainScaleAndRejectsUnknownIntrinsicSizes() {
         assertEquals(Size(300f, 150f), fittedImageViewerSize(Size(1200f, 600f), Size(300f, 300f)))
@@ -322,4 +352,15 @@ private fun SemanticsNodeInteraction.performClickAtTextOffset(offset: Int) {
     }
     val glyphBounds = layout.getBoundingBox(offset.coerceIn(0, textLength - 1))
     performTouchInput { click(glyphBounds.center) }
+}
+
+private fun annotatedTestLink(onOpen: (String) -> Unit) = buildAnnotatedString {
+    withLink(
+        LinkAnnotation.Url(
+            "https://folio.invalid/#details",
+            linkInteractionListener = LinkInteractionListener { link ->
+                onOpen((link as LinkAnnotation.Url).url)
+            },
+        ),
+    ) { append("Open link") }
 }
