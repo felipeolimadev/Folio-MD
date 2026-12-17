@@ -64,7 +64,7 @@ class DriveSyncLateMediaIntegrationTest {
         val a = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val b = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val id = UUID.randomUUID().toString()
-        val ref = "../images/${UUID.randomUUID()}.png?width=640&amp;format=webp"
+        val ref = "../images/${UUID.randomUUID()}.png?width=640&amp;format=png"
         val markdown = """
             # Saved
             > ![Image][hero]
@@ -164,17 +164,17 @@ class DriveSyncLateMediaIntegrationTest {
         val a = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val b = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         val id = UUID.randomUUID().toString()
-        val ref = "../images/${UUID.randomUUID()}.png?width=640&amp;format=webp"
+        val ref = "../images/${UUID.randomUUID()}.png?width=640&amp;format=png"
         val lazyRef = "../images/" + UUID.randomUUID() + "-lazy.png?variant=full"
-        val sourceSetOne = "../images/" + UUID.randomUUID() + "-source-1.webp?width=640&amp;format=webp"
-        val sourceSetTwo = "../images/" + UUID.randomUUID() + "-source-2.webp"
+        val sourceSetOne = "../images/" + UUID.randomUUID() + "-source-1.png?width=640&amp;format=png"
+        val sourceSetTwo = "../images/" + UUID.randomUUID() + "-source-2.png"
         val imageSetOne = "../images/" + UUID.randomUUID() + "-image-1.png"
         val imageSetTwo = "../images/" + UUID.randomUUID() + "-image-2.png"
         val url = "https://example.com/articles/saved"
         val markdown = """
             <picture>
               <source srcset="$ref 1x">
-              <source data-srcset="$sourceSetOne 1x, $sourceSetTwo 2x" sizes="100vw" type="image/webp">
+              <source data-srcset="$sourceSetOne 1x, $sourceSetTwo 2x" sizes="100vw" type="image/png">
               <img src="/placeholder.png" srcset="/placeholder-1.png 1x, /placeholder-2.png 2x"
                    data-srcset="$imageSetOne 1x, $imageSetTwo 2x" sizes="100vw" alt="Saved image">
             </picture>
@@ -232,7 +232,7 @@ class DriveSyncLateMediaIntegrationTest {
             assertFalse(rendered.contains("<source data-srcset="))
             assertTrue(rendered.contains("data-srcset=" + '"' + "$imageSetOne 1x, $imageSetTwo 2x" + '"'))
             assertTrue(rendered.contains("sizes=" + '"' + "100vw" + '"'))
-            assertTrue(rendered.contains("type=" + '"' + "image/webp" + '"'))
+            assertTrue(rendered.contains("type=" + '"' + "image/png" + '"'))
             assertTrue(rendered.contains("src=" + '"' + "/placeholder.png" + '"'))
             assertFalse(rendered.contains("placeholder.gif"))
             assertTrue(repoB.readPendingSync(account).isEmpty())

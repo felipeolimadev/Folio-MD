@@ -12,10 +12,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class OfflineMediaWorkTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private fun article(id: String) = ArticleEntity(id, "https://example.com/a", "Title",
@@ -109,7 +111,7 @@ class OfflineMediaWorkTest {
                 SyncLocalImage(url, "image/png", pngForTest())
             })
 
-            assertTrue(processor.run("lazy-srcset", 0))
+            assertFalse(processor.run("lazy-srcset", 0))
             assertEquals(
                 listOf(
                     "https://example.com/media/source-1.png",

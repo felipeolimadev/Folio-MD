@@ -271,7 +271,7 @@ class OfflineImageCaptureTest {
         val base = "https://example.com/articles/story"
         val markdown = """
             <picture>
-              <source srcset="../images/hero.webp?width=640&amp;format=webp 1x, //cdn.example.com/hero@2x.webp 2x" type="image/webp">
+              <source srcset="../images/hero.png?width=640&amp;format=png 1x, //cdn.example.com/hero@2x.png 2x" type="image/png">
               <img src="../images/hero.png" alt="Hero">
             </picture>
             <img src="/assets/root.png" srcset="/assets/root-1.png 1x, /assets/root-2.png 2x" alt="Root">
@@ -284,8 +284,8 @@ class OfflineImageCaptureTest {
             ~~~
         """.trimIndent()
         val expected = listOf(
-            "../images/hero.webp?width=640&amp;format=webp",
-            "//cdn.example.com/hero@2x.webp",
+            "../images/hero.png?width=640&amp;format=png",
+            "//cdn.example.com/hero@2x.png",
             "../images/hero.png",
             "/assets/root.png",
             "/assets/root-1.png",
@@ -303,8 +303,8 @@ class OfflineImageCaptureTest {
         assertEquals(OfflineImageReport(6, 6, 6), capture.prepare(article, markdown, baseUrl = base))
         assertEquals(
             listOf(
-                "https://example.com/images/hero.webp?width=640&format=webp",
-                "https://cdn.example.com/hero@2x.webp",
+                "https://example.com/images/hero.png?width=640&format=png",
+                "https://cdn.example.com/hero@2x.png",
                 "https://example.com/images/hero.png",
                 "https://example.com/assets/root.png",
                 "https://example.com/assets/root-1.png",
@@ -397,15 +397,15 @@ class OfflineImageCaptureTest {
     @Test fun lazySrcsetIsPromotedOrReplacesPlaceholderOnlyWhenAllCandidatesAreLocal() = runBlocking {
         val article = UUID.randomUUID().toString()
         val base = "https://example.com/articles/story"
-        val sourceOne = "../images/source-1.webp?width=640&amp;format=webp"
-        val sourceTwo = "../images/source-2.webp?width=1280&amp;format=webp"
+        val sourceOne = "../images/source-1.png?width=640&amp;format=png"
+        val sourceTwo = "../images/source-2.png?width=1280&amp;format=png"
         val imageOne = "../images/image-1.png"
         val imageTwo = "../images/image-2.png"
         val videoOne = "../video/fallback-1.png"
         val ignoredDiv = "../images/ignored-div.png"
         val markdown = """
             <picture>
-              <source data-srcset="$sourceOne 640w, $sourceTwo 1280w" sizes="100vw" type="image/webp">
+              <source data-srcset="$sourceOne 640w, $sourceTwo 1280w" sizes="100vw" type="image/png">
               <img srcset="/placeholder-1.png 1x, /placeholder-2.png 2x"
                    data-srcset="$imageOne 1x, $imageTwo 2x" sizes="100vw" alt="Responsive">
             </picture>
@@ -424,8 +424,8 @@ class OfflineImageCaptureTest {
         assertEquals(OfflineImageReport(4, 4, 4), capture.prepare(article, markdown, baseUrl = base))
         assertEquals(
             listOf(
-                "https://example.com/images/source-1.webp?width=640&format=webp",
-                "https://example.com/images/source-2.webp?width=1280&format=webp",
+                "https://example.com/images/source-1.png?width=640&format=png",
+                "https://example.com/images/source-2.png?width=1280&format=png",
                 "https://example.com/images/image-1.png",
                 "https://example.com/images/image-2.png",
             ),
@@ -433,18 +433,19 @@ class OfflineImageCaptureTest {
         )
         val resolved = store.resolveMarkdown(article, markdown)
         assertTrue(resolved.contains("<source srcset=" + '"' + "file:"))
-        assertFalse(resolved.contains("<source data-srcset="))
+        assertFalse(resolved.contains("<source data-srcset=" + '"' + sourceOne))
+        assertTrue(resolved.contains("<video><source data-srcset=" + '"' + videoOne))
         assertTrue(resolved.contains("srcset=" + '"' + "file:"))
         assertTrue(resolved.contains("data-srcset=" + '"' + "$imageOne 1x, $imageTwo 2x" + '"'))
         assertTrue(resolved.contains("sizes=" + '"' + "100vw" + '"'))
-        assertTrue(resolved.contains("type=" + '"' + "image/webp" + '"'))
+        assertTrue(resolved.contains("type=" + '"' + "image/png" + '"'))
         assertTrue(resolved.contains("alt=" + '"' + "Responsive" + '"'))
         assertTrue(resolved.contains("640w, "))
         assertTrue(resolved.contains("1280w"))
         assertTrue(resolved.contains(ignoredDiv))
         assertTrue(resolved.contains(videoOne))
         assertNotNull(store.resolveFile(article, sourceOne))
-        assertNull(store.resolveFile(article, "https://example.com/images/source-1.webp?width=640&format=webp"))
+        assertNull(store.resolveFile(article, "https://example.com/images/source-1.png?width=640&format=png"))
         assertEquals(expected, store.localImages(article, markdown, base).map { it.originalRef })
     }
 

@@ -3,9 +3,11 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-072] [main] **Offline:** Captura imagens HTML com data-srcset, preservando descritores e promovendo o conjunto para srcset apenas quando todas as variantes estão persistidas localmente. Validação pendente. Validação pendente.
+
 - [folio-capture-071] [main] **Validação:** Confirma definições reference-style multiline e em blockquotes, com fences por profundidade e preservação de hyperlinks compartilhados. CI 49990128608 aprovado (263/263 JVM).
 
-- [folio-capture-070] [main] **Markdown:** Suporta definições reference-style multiline e dentro de blockquotes com resolução quote-depth-aware; validação pendente no CI do commit 1b5866c2.
+- [folio-capture-070] [main] **Markdown:** Suporta definições reference-style multiline e dentro de blockquotes com resolução quote-depth-aware. Validado no CI 49990128608 (263/263 JVM).
 - [folio-capture-069] [main] **Sync:** Recupera conflitos permanentes de IDs reservados de mídia tardia sem sobrescrever objetos remotos; verifica ID/nome/MIME/bytes antes de aceitar 409 como idempotente. Validado no CI 49989492500 (261/261 JVM).
 - [folio-capture-068] [main] **Storage:** Retém recibos terminais pelo período definido e remove até 32 marcadores zero-byte expirados por varredura, sem seguir symlinks ou apagar recibos saudáveis. Validado no CI 49989492500 (261/261 JVM).
 - [folio-capture-067] [main] **Offline:** Captura imagens HTML img[data-src], substituindo o src placeholder ou promovendo data-src para src somente quando há cópia local; preserva a referência lazy original para storage e sync. Validado no CI 49989492500 (261/261 JVM).
