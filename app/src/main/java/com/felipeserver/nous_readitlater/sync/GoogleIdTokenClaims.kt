@@ -1,6 +1,6 @@
 package com.felipeserver.nous_readitlater.sync
 
-import android.util.Base64
+import java.util.Base64
 import org.json.JSONObject
 
 /**
@@ -30,9 +30,7 @@ internal object GoogleIdTokenClaims {
         }
 
         val claims = try {
-            val payload = Base64.decode(
-                parts[1], Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
-            )
+            val payload = Base64.getUrlDecoder().decode(parts[1])
             JSONObject(String(payload, Charsets.UTF_8))
         } catch (failure: Exception) {
             throw IllegalArgumentException("Google ID token claims are malformed", failure)

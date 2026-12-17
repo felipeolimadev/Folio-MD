@@ -1,6 +1,6 @@
 package com.felipeserver.nous_readitlater.sync
 
-import android.util.Base64
+import java.util.Base64
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -32,9 +32,8 @@ class GoogleIdTokenClaimsTest {
             .put("exp", expiresAt)
         notBefore?.let { claims.put("nbf", it) }
         authorizedParty?.let { claims.put("azp", it) }
-        fun encode(value: String) = Base64.encodeToString(
-            value.toByteArray(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
-        )
+        fun encode(value: String) = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(value.toByteArray())
         return "${encode(header.toString())}.${encode(claims.toString())}.$signature"
     }
 

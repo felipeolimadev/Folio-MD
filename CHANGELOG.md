@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-042] [main] **Correções:** Usa Base64 URL-safe do Java no parser e nas fixtures de Google ID token, eliminando dependência de API Android em testes JVM. Validação pendente.
+
 - [folio-capture-040] [main] **Validação:** Recuperação de upload parcial e download interrompido aprovada no CI 49960262615 (209/209 JVM).
 - [folio-capture-041] [main] **Segurança:** Valida consistência dos claims do Google ID token antes de vincular subject/email; não persiste o token e não declara verificação criptográfica da assinatura. Validação pendente.
 
