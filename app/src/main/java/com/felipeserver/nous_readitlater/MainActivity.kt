@@ -263,7 +263,7 @@ private data class CaptureFeedback(val shareId: String, val phase: CapturePhase,
 private enum class UndoKind { Archive, Delete }
 private data class PendingUndo(val article: Article, val kind: UndoKind)
 private data class PendingDeleteConfirmation(val article: Article)
-private enum class ReadingFilter(val label: String) { All("Todos"), Unread("Não lidos"), Completed("Lidos") }
+internal enum class ReadingFilter(val label: String) { All("Todos"), Unread("Não lidos"), Completed("Lidos") }
 private enum class SearchFilter(val label: String) { All("Tudo"), Titles("Títulos"), Sources("Sites") }
 private enum class ArticleSort(val label: String, val shortLabel: String) {
     Newest("Mais recentes", "Recentes"),

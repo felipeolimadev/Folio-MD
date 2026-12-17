@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-094] [main] **Biblioteca:** Expõe ReadingFilter para a sheet modular e alinha seleção visual de chips e edição de rótulos aos contratos GlassChip/GlassTextField do Design System. Validação pendente.
+
 - [folio-capture-093] [main] **Biblioteca:** Adiciona gestão global e por artigo de coleções/tags, filtros combináveis e acesso contextual na lista. Validação pendente.
 
 - [folio-capture-092] [main] **Testes:** Tipagem explícita do fixture de busca de biblioteca grande para compatibilidade com o compilador Kotlin 2.2. CI pendente.

@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -83,7 +84,7 @@ internal fun LibraryFilterSheetContent(
                 val isSelected = filter == option
                 GlassChip(
                     label = option.label,
-                    selected = isSelected,
+                    fill = { if (isSelected) FolioPalette.Olive.copy(alpha = 0.18f) else Color.Transparent },
                     onClick = { onFilterChange(option) },
                     modifier = Modifier.weight(1f).semantics { this.selected = isSelected }
                         .testTag("library-filter-status-" + option.name.lowercase()),
@@ -200,7 +201,7 @@ internal fun LibraryLabelManagerSheetContent(
                 val isSelected = showCollections == isCollection
                 GlassChip(
                     label = label,
-                    selected = isSelected,
+                    fill = { if (isSelected) FolioPalette.Olive.copy(alpha = 0.18f) else Color.Transparent },
                     onClick = {
                         showCollections = isCollection
                         editingId = null
@@ -347,6 +348,7 @@ private fun LabelManagerRow(
             GlassTextField(
                 value = editingName,
                 onValueChange = onEditingNameChange,
+                placeholder = "Novo nome",
                 modifier = Modifier.weight(1f),
                 singleLine = true,
                 accent = FolioPalette.Olive,

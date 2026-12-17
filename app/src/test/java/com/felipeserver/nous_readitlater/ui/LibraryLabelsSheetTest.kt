@@ -121,7 +121,7 @@ class LibraryLabelsSheetTest {
                     onToggleCollection = { _, _ -> },
                     onToggleTag = { _, _ -> },
                     onCreateCollection = {},
-                    onRenameCollection = { id, name -> renamedCollection = id to name },
+                    onRenameCollection = { _, _ -> },
                     onDeleteCollection = {},
                     onCreateTag = {},
                     onRenameTag = { _, _ -> },
@@ -156,7 +156,7 @@ class LibraryLabelsSheetTest {
                         assignedTags = if (checked) assignedTags + id else assignedTags - id
                     },
                     onCreateCollection = { createdCollection = it },
-                    onRenameCollection = { _, _ -> },
+                    onRenameCollection = { id, name -> renamedCollection = id to name },
                     onDeleteCollection = {},
                     onCreateTag = { createdTag = it },
                     onRenameTag = { _, _ -> },
