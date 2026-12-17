@@ -4,13 +4,14 @@ import android.database.sqlite.SQLiteDatabase
 
 /**
  * Room migration tests start from the current schema, then lower user_version.
- * Strip post-v11 columns, v14 catalog tables and the v15 derived FTS projection
- * before lowering user_version; production migrations stay strict.
+ * Strip post-v11 article/annotation columns, v14 catalog tables and the v15 derived FTS
+ * projection before lowering user_version; production migrations stay strict.
  */
 internal fun SQLiteDatabase.stripPostV11ArticleColumns() {
     dropColumnIfPresent("articles", "isFavorite")
     dropColumnIfPresent("articles", "contentRevision")
     dropColumnIfPresent("processing_results", "mutationRevision")
+    dropColumnIfPresent("reader_annotations", "highlightColor")
     dropTableIfPresent("article_tags")
     dropTableIfPresent("article_collections")
     dropTableIfPresent("folio_tags")
