@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuItem
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
@@ -14,6 +15,9 @@ import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMen
 import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
 import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
 import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -171,6 +175,16 @@ internal data class FolioMenuAction(
     val label: String, val accessibilityLabel: String, val icon: ImageVector, val onClick: () -> Unit,
 )
 
+internal fun folioSelectedTextActions(context: android.content.Context, selectedText: String): List<FolioMenuAction> =
+    listOf(
+        FolioMenuAction(
+            "Definir", "Pesquisar definição do trecho selecionado", Icons.Outlined.Search,
+        ) { ReaderTextActions.launchDefinitionSearch(context, selectedText) },
+        FolioMenuAction(
+            "Traduzir", "Escolher um aplicativo para traduzir somente o trecho selecionado", Icons.Outlined.Language,
+        ) { ReaderTextActions.launchTranslation(context, selectedText) },
+    )
+
 @Composable
 internal fun FolioSelectionMenu(actions: List<FolioMenuAction>) {
     val reduceMotion = LocalReduceMotion.current
@@ -259,6 +273,7 @@ internal fun rememberFolioDockSelectionActions(
     onRemoveHighlight: (List<String>) -> Unit = {},
 ): List<FolioMenuAction> {
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     val active by remember(selection) { derivedStateOf { selection.selectedTexts.any { it.text.isNotBlank() } } }
     if (!active) return emptyList()
     fun selectedQuote(): Pair<String, Int?> {
@@ -302,6 +317,7 @@ internal fun rememberFolioDockSelectionActions(
             }
         },
         FolioMenuAction("Nota", "Salvar como nota", LucideIcons.FilePenLine) { withQuote { quote, _ -> onNote(quote) } },
+        *folioSelectedTextActions(context, quote).toTypedArray(),
         FolioMenuAction("Fechar", "Cancelar seleção", LucideIcons.X) { selection.clear() },
     )
 }
@@ -331,6 +347,26 @@ internal fun FolioSelectionDockContent(actions: List<FolioMenuAction>, enabled: 
                     }
                 }
             }
+        }
+    }
+}
+
+@Preview(name = "Ações de texto · claro", showBackground = true, widthDp = 393)
+@Composable
+private fun FolioSelectedTextActionsLightPreview() {
+    FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+        androidx.compose.material3.Surface(color = FolioPalette.Canvas) {
+            FolioSelectionDockContent(folioSelectedTextActions(LocalContext.current, "Extensions of the mind"))
+        }
+    }
+}
+
+@Preview(name = "Ações de texto · escuro", showBackground = true, widthDp = 393, uiMode = 32)
+@Composable
+private fun FolioSelectedTextActionsDarkPreview() {
+    FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+        androidx.compose.material3.Surface(color = FolioPalette.Canvas) {
+            FolioSelectionDockContent(folioSelectedTextActions(LocalContext.current, "Extensions of the mind"))
         }
     }
 }
