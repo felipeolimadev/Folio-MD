@@ -338,13 +338,24 @@ private fun LabelManagerRow(
     onSave: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val assignmentEnabled = showAssignment && !editing
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp).testTag(testTag),
+        Modifier.fillMaxWidth()
+            .padding(vertical = 2.dp)
+            .then(
+                if (assignmentEnabled) Modifier.toggleable(
+                    value = checked,
+                    role = Role.Checkbox,
+                    onValueChange = onToggle,
+                ) else Modifier,
+            )
+            .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (showAssignment && !editing) {
-            Checkbox(checked = checked, onCheckedChange = onToggle)
+        if (assignmentEnabled) {
+            // The row owns the single accessible toggle target; keep the checkbox visual only.
+            Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics {})
         }
         if (editing) {
             GlassTextField(

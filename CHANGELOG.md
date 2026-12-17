@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-098] [main] **Biblioteca:** Amplia a área de atribuição de coleções e tags para a linha inteira, com semântica única de checkbox; mantém renomear/excluir como ações independentes e desativa a atribuição durante edição. Validação CI pendente.
+
 - [folio-capture-097] [main] **Acessibilidade:** Expõe foco de teclado explícito nos controles de busca e ações do leitor; amplia cobertura para ativação por Enter e Espaço. Validação CI pendente.
 
 - [folio-capture-096] [main] **Testes:** Inclui os testes de timeline e MediaSession no escopo JVM do leitor e associa as fontes de narração ao grupo reader. Validado no CI 50038842239 (41/41 no escopo, 11/11 testes de narração/MediaSession); a suíte full do push 50038456128 teve 10 falhas em outras frentes. Validação física permanece pendente.
