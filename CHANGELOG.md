@@ -3,7 +3,7 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
-- [folio-capture-055] [main] **Offline:** Reconhece títulos comuns em imagens Markdown inline sem contaminar a URL; mantém política de rede e limites atuais. Validação pendente.
+- [folio-capture-055] [main] **Offline:** Reconhece títulos comuns em imagens Markdown inline sem contaminar a URL; mantém política de rede e limites atuais. Validado no CI 49973948649 (238/238 JVM).
 
 - [folio-capture-053] [main] **Segurança:** Valida o formato do OAuth Web client ID antes da distribuição, sem revelar o segredo; configuração ausente permanece offline-only. Validado no CI 49972290384 (237/237 JVM + 7 testes Python).
 - [folio-capture-054] [main] **Validação:** Adiciona verificação manual opt-in do segredo OAuth via Bitwarden no pipeline JVM, sem APK; segredo recuperado e formato confirmado no CI 49972715933, com 20/20 testes sync.
@@ -14,16 +14,16 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-capture-049] [main] **Validação:** Limpeza de retry markers órfãos de mídia aprovada no CI 49966287614 (232/232 JVM).
 - [folio-capture-050] [main] **Recuperação:** Preserva stages de mídia corrompidos em quarentena limitada e permite reconstrução pelo outbox, sem descartar bytes. Validado no CI 49967360259 (235/235 JVM).
 
-- [folio-capture-048] [main] **Recuperação:** Recolhe retry markers órfãos de mídia após o backoff em lotes limitados, preservando marcadores associados a stages ativos e pendentes. Validação pendente.
+- [folio-capture-048] [main] **Recuperação:** Recolhe retry markers órfãos de mídia após o backoff em lotes limitados, preservando marcadores associados a stages ativos e pendentes. Validado no CI 49966287614 (232/232 JVM).
 
 - [folio-capture-046] [main] **Validação:** Enumeração de snapshots órfãos com memória limitada aprovada no CI 49964442734 (226/226 JVM).
-- [folio-capture-047] [main] **Desempenho:** Limita páginas de inbox/recibos e stages de mídia tardia a top-K em memória, preservando cursores e retenção. Validação pendente.
+- [folio-capture-047] [main] **Desempenho:** Limita páginas de inbox/recibos e stages de mídia tardia a top-K em memória, preservando cursores e retenção. Validado no CI 49965402018 (229/229 JVM).
 
 - [folio-capture-045] [main] **Validação:** Hardening DNS/redirect da captura aprovado no CI 49963589525 (225/225 JVM).
 
-- [folio-capture-044] [main] **Desempenho:** Limita a memória da enumeração de snapshots órfãos a uma página de 256 nomes com DirectoryStream e heap, preservando cursor e revalidação transacional. Validação pendente.
+- [folio-capture-044] [main] **Desempenho:** Limita a memória da enumeração de snapshots órfãos a uma página de 256 nomes com DirectoryStream e heap, preservando cursor e revalidação transacional. Validado no CI 49964442734 (226/226 JVM).
 
-- [folio-capture-043] [main] **Segurança:** Restringe a captura HTTP(S) a destinos DNS públicos, valida cada redirect, bloqueia downgrade HTTPS e não envia cookies, credenciais ou referrer. Limita redirecionamentos e corpo HTML. Validação pendente.
+- [folio-capture-043] [main] **Segurança:** Restringe a captura HTTP(S) a destinos DNS públicos, valida cada redirect, bloqueia downgrade HTTPS e não envia cookies, credenciais ou referrer. Limita redirecionamentos e corpo HTML. Validado no CI 49963589525 (225/225 JVM).
 
 - [folio-capture-042] [main] **Correções:** Usa Base64 URL-safe do Java no parser e nas fixtures de Google ID token, eliminando dependência de API Android em testes JVM. Validação pendente.
 
