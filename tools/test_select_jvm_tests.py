@@ -13,17 +13,7 @@ class TestSelection(unittest.TestCase):
                              [PACKAGE + ".ui.FolioActionBarTest"])
 
     def test_speech_sources_select_media_session_and_timeline_tests(self):
-        expected = {
-            PACKAGE + ".ReaderSpeechTimelineTest",
-            PACKAGE + ".ReaderSpeechMediaSessionTest",
-            PACKAGE + ".ui.ReaderNavigationAccessibilityTest",
-            PACKAGE + ".ui.ReaderToolbarAccessibilityTest",
-            PACKAGE + ".ReaderToolsTest",
-            PACKAGE + ".ReaderPositionTest",
-            PACKAGE + ".ui.FolioActionBarTest",
-            PACKAGE + ".ui.FolioMarkdownSelectionTest",
-            PACKAGE + ".ui.FolioReaderDestinationPreviewTest",
-        }
+        expected = {PACKAGE + "." + name for name in GROUPS["reader"]}
         self.assertEqual(set(select([SRC + "ReaderSpeechTimeline.kt"])), expected)
         self.assertEqual(set(select([SRC + "ReaderSpeechPlaybackService.kt"])), expected)
 
@@ -31,6 +21,16 @@ class TestSelection(unittest.TestCase):
         expected = {PACKAGE + "." + name for name in GROUPS["reader"]}
         self.assertEqual(set(select([SRC + "ui/components/ReaderNavigation.kt"])), expected)
         self.assertEqual(set(select([SRC + "ui/components/ReaderToolbar.kt"])), expected)
+
+    def test_reader_markdown_sources_select_navigation_and_viewer_regressions(self):
+        expected = {PACKAGE + "." + name for name in GROUPS["reader"]}
+        for source in (
+            "ReaderDocument.kt", "ReaderFootnotes.kt", "ReaderInternalLinks.kt",
+            "ReaderNavigationContent.kt", "MarkdownArticle.kt", "FolioImageExport.kt",
+            "FolioImageViewer.kt",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(set(select([SRC + source])), expected)
 
     def test_accessibility_test_files_are_selected_exactly(self):
         with patch("select_jvm_tests.Path.is_file", return_value=True):

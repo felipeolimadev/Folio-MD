@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -203,8 +205,9 @@ class FolioImageViewerTest {
         }
 
         val detailsItem = navigation.itemForAnchor("details")!!
-        compose.onNodeWithText("Go to details", substring = true).assertExists()
-        compose.onNodeWithText("Go to details", substring = true).performTouchInput { click() }
+        val detailsLink = compose.onNodeWithText("Go to details", substring = true)
+        detailsLink.assertExists().assertHasClickAction()
+        detailsLink.performClickAtTextOffset(0)
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(detailsItem, readerState.firstVisibleItemIndex) }
     }
@@ -243,13 +246,15 @@ class FolioImageViewerTest {
 
         val sourceItem = navigation.itemForAnchor("folio-footnote-ref-1-1")!!
         val footnoteItem = navigation.itemForAnchor("nota-1")!!
-        compose.onNodeWithText("1", substring = true).assertExists()
-        compose.onNodeWithText("1", substring = true).performTouchInput { click() }
+        val referenceLink = compose.onNodeWithText("[1]", substring = false)
+        referenceLink.assertExists().assertHasClickAction()
+        referenceLink.performClickAtTextOffset(1)
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(footnoteItem, readerState.firstVisibleItemIndex) }
 
-        compose.onNodeWithText("↩ Voltar", substring = true).assertExists()
-        compose.onNodeWithText("↩ Voltar", substring = true).performTouchInput { click() }
+        val backlink = compose.onNodeWithText("↩ Voltar", substring = true)
+        backlink.assertExists().assertHasClickAction()
+        backlink.performClickAtTextOffset(0)
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(sourceItem, readerState.firstVisibleItemIndex) }
     }
@@ -302,5 +307,15 @@ class FolioImageViewerTest {
         )
         file.delete()
     }
+}
 
+/** Tap the actual glyph bounds, not the center of a full-width paragraph node. */
+private fun SemanticsNodeInteraction.performClickAtTextOffset(offset: Int) {
+    val layouts = mutableListOf<TextLayoutResult>()
+    performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action -> action(layouts) }
+    val layout = layouts.singleOrNull() ?: error("Expected exactly one text layout result")
+    val textLength = layout.layoutInput.text.length
+    require(textLength > 0) { "Cannot click an empty text layout" }
+    val glyphBounds = layout.getBoundingBox(offset.coerceIn(0, textLength - 1))
+    performTouchInput { click(glyphBounds.center) }
 }

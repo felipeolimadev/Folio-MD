@@ -11,6 +11,7 @@ class ReaderInternalLinksTest {
             "[angle](<#section>)",
             "[reference][section]",
             "[section]: #reference-target",
+            "[angle-section]: <#angle-target>",
             "<a href=\"#html-target\">HTML link</a>",
             "[external](https://example.com/article#section)",
         ).joinToString("\n")
@@ -19,7 +20,8 @@ class ReaderInternalLinksTest {
 
         assertTrue(rendered.contains("[heading](https://folio.invalid/#details)"))
         assertTrue(rendered.contains("[angle](<https://folio.invalid/#section>)"))
-        assertTrue(rendered.contains("[section]: https://folio.invalid/#reference-target"))
+        assertTrue(rendered.lineSequence().contains("[section]: https://folio.invalid/#reference-target"))
+        assertTrue(rendered.lineSequence().contains("[angle-section]: <https://folio.invalid/#angle-target>"))
         assertTrue(rendered.contains("href=\"https://folio.invalid/#html-target\""))
         assertTrue(rendered.contains("[external](https://example.com/article#section)"))
         assertFalse(markdown.contains("folio.invalid"))

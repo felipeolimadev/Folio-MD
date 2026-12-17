@@ -90,9 +90,11 @@ internal object ReaderInternalLinks {
                 (match.groupValues[4].takeIf(String::isNotEmpty) ?: "")
         }
         transformed = referenceLinkDefinition.replace(transformed) { match ->
-            match.groupValues[1] + (match.groupValues[2].takeIf(String::isNotEmpty) ?: "") +
-                INTERNAL_BASE + match.groupValues[3] +
-                (match.groupValues[4].takeIf(String::isNotEmpty) ?: "")
+            // Group 1 already contains the complete `[label]: ` prefix (including group 2).
+            // Appending group 2 again corrupts the definition and prevents reference resolution.
+            match.groupValues[1] + (match.groupValues[3].takeIf(String::isNotEmpty) ?: "") +
+                INTERNAL_BASE + match.groupValues[4] +
+                (match.groupValues[5].takeIf(String::isNotEmpty) ?: "")
         }
         return htmlHref.replace(transformed) { match ->
             match.groupValues[1] + INTERNAL_BASE + "#" + match.groupValues[2] + match.groupValues[3]
