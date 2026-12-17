@@ -89,12 +89,46 @@ internal class DriveLateMediaReceiver(
     }
 
     /**
+     * Terminal stale receipts are zero-byte dedup markers. They can be forgotten
+     * after a grace period: if Drive rediscovers the descriptor, replay safely
+     * classifies it again. Healthy descriptor receipts remain for local-loss repair.
+     */
+    private suspend fun pruneTerminalReceipts() {
+        active()
+        if (!completed.isDirectory || runCatching { Files.isSymbolicLink(completed.toPath()) }.getOrDefault(true)) {
+            return
+        }
+        val cutoff = now() - TERMINAL_RECEIPT_RETENTION_MILLIS
+        if (cutoff <= 0L) return
+        val page = BoundedDirectoryPage.oldest(completed, MAX_TERMINAL_RECEIPTS_PER_SWEEP) { name ->
+            val file = File(completed, name)
+            name.matches(COMPLETED_NAME) &&
+                !runCatching { Files.isSymbolicLink(file.toPath()) }.getOrDefault(true) &&
+                file.isFile && file.length() == 0L && file.lastModified() in 1L..cutoff
+        } ?: return
+        for (file in page.files) {
+            active()
+            if (runCatching { Files.isSymbolicLink(completed.toPath()) }.getOrDefault(true)) return
+            val stillTerminalAndExpired = runCatching {
+                !Files.isSymbolicLink(file.toPath()) && file.isFile &&
+                    file.length() == 0L && file.lastModified() in 1L..cutoff
+            }.getOrDefault(false)
+            if (stillTerminalAndExpired) runCatching { file.delete() }
+        }
+    }
+
+    /**
      * Bounded rotating audit of completed references. Legacy receipts contain
      * only the remote ref; requeue them once to obtain a verified descriptor.
      * No downloads here; replay retains the existing per-session network cap.
      */
     suspend fun auditCompleted(after: String, limit: Int = 4): LateMediaReplayPage {
         require(limit in 1..8)
+        active()
+        if (!completed.isDirectory ||
+            runCatching { Files.isSymbolicLink(completed.toPath()) }.getOrDefault(true)) {
+            return LateMediaReplayPage("", 0)
+        }
         val files = BoundedDirectoryPage.after(completed, after, limit) {
             it.matches(COMPLETED_NAME)
         }?.files.orEmpty()
@@ -128,6 +162,7 @@ internal class DriveLateMediaReceiver(
                 failures++
             }
         }
+        pruneTerminalReceipts()
         return LateMediaReplayPage(if (files.size < limit) "" else files.last().name, failures)
     }
 
@@ -233,6 +268,8 @@ internal class DriveLateMediaReceiver(
         private const val MAX_RECEIPT_BYTES = 128 * 1024
         internal const val MISSING_DELAY = 6L * 60 * 60 * 1000
         internal const val MAX_MISSING_DELAY = 7L * 24 * 60 * 60 * 1000
+        internal const val TERMINAL_RECEIPT_RETENTION_MILLIS = 30L * 24 * 60 * 60 * 1000
+        internal const val MAX_TERMINAL_RECEIPTS_PER_SWEEP = 32
     }
 
 }

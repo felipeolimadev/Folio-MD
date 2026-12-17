@@ -280,6 +280,120 @@ class DriveLateMediaReceiverTest {
     }
 
 
+    @Test fun terminalReceiptRetentionIsBoundedAndRediscoveredStaleMediaIsReclassified() = runBlocking {
+        val account = "retention-account"
+        val now = 100L * 24 * 60 * 60 * 1000
+        val day = 24L * 60 * 60 * 1000
+        val staleWire = wire("stale", image())
+        val healthyWire = wire("healthy", image())
+        val accountDirectory = java.io.File(temporary.root, DriveV2Codec.hash(account.encodeToByteArray()))
+        val completed = java.io.File(accountDirectory, "completed").apply { mkdirs() }
+        val staleKey = DriveV2Codec.hash(staleWire.ref.id.encodeToByteArray())
+        val healthyKey = DriveV2Codec.hash(healthyWire.ref.id.encodeToByteArray())
+        val recentKey = "%064x".format(900_000)
+        val symlinkKey = "%064x".format(900_001)
+        val oldMarkers = mutableListOf<java.io.File>()
+        val staleTerminal = java.io.File(completed, staleKey).apply {
+            writeBytes(byteArrayOf())
+            setLastModified(now - 32 * day)
+            oldMarkers += this
+        }
+        var candidate = 1L
+        while (oldMarkers.size < 40) {
+            val key = "%064x".format(candidate++)
+            if (key == staleKey || key == healthyKey || key == recentKey || key == symlinkKey) continue
+            val file = java.io.File(completed, key)
+            file.writeBytes(byteArrayOf())
+            file.setLastModified(now - 31 * day)
+            oldMarkers += file
+        }
+        val recentTerminal = java.io.File(completed, recentKey).apply {
+            writeBytes(byteArrayOf())
+            setLastModified(now - day)
+        }
+        val symlinkTarget = java.io.File(temporary.root, "terminal-target").apply {
+            writeBytes(byteArrayOf())
+            setLastModified(now - 31 * day)
+        }
+        val terminalSymlink = java.io.File(completed, symlinkKey).apply {
+            java.nio.file.Files.createSymbolicLink(toPath(), symlinkTarget.toPath())
+        }
+        val healthyReceipt = java.io.File(completed, healthyKey).apply {
+            DriveV2Codec.atomicWrite(this, org.json.JSONObject()
+                .put("id", healthyWire.ref.id)
+                .put("name", healthyWire.ref.name)
+                .put("descriptor", Base64.getEncoder().encodeToString(healthyWire.descriptorBytes))
+                .put("terminal", false).toString().encodeToByteArray())
+            setLastModified(now - 60 * day)
+        }
+        var descriptorRequests = 0
+        var packRequests = 0
+        val receiver = DriveLateMediaReceiver(temporary.root, account, get = { id ->
+            if (id == staleWire.ref.id) {
+                descriptorRequests++
+                staleWire.descriptorBytes
+            } else {
+                packRequests++
+                error("stale media must not fetch its pack")
+            }
+        }, active = {}, classify = {
+            if (it.articleId == "stale") LateMediaDisposition.Stale else LateMediaDisposition.Present
+        }, restore = { _, _ -> error("terminal stale media must not restore") }, now = { now })
+
+        assertEquals(0, receiver.auditCompleted("").failures)
+        assertEquals(8, oldMarkers.count { it.exists() })
+        assertTrue(recentTerminal.exists())
+        assertTrue(healthyReceipt.exists())
+        assertTrue(java.nio.file.Files.isSymbolicLink(terminalSymlink.toPath()))
+        assertTrue(symlinkTarget.exists())
+        assertEquals(0, receiver.auditCompleted("").failures)
+        assertEquals(0, oldMarkers.count { it.exists() })
+        assertTrue(recentTerminal.exists())
+        assertTrue(healthyReceipt.exists())
+        assertTrue(java.nio.file.Files.isSymbolicLink(terminalSymlink.toPath()))
+        assertTrue(symlinkTarget.exists())
+
+        receiver.record(staleWire.ref)
+        assertEquals(0, receiver.replay("").failures)
+        assertEquals(1, descriptorRequests)
+        assertEquals(0, packRequests)
+        assertTrue(staleTerminal.isFile)
+        assertEquals(0L, staleTerminal.length())
+    }
+
+    @Test fun terminalReceiptPruningNeverTraversesSymlinkedCompletedDirectory() = runBlocking {
+        val account = "symlinked-completed"
+        val now = 100L * 24 * 60 * 60 * 1000
+        val day = 24L * 60 * 60 * 1000
+        val accountDirectory = java.io.File(temporary.root,
+            DriveV2Codec.hash(account.encodeToByteArray())).apply { mkdirs() }
+        val targetDirectory = java.io.File(temporary.root, "external-completed").apply { mkdirs() }
+        val healthyWire = wire("symlinked", image())
+        val receipt = java.io.File(targetDirectory,
+            DriveV2Codec.hash(healthyWire.ref.id.encodeToByteArray())).apply {
+            DriveV2Codec.atomicWrite(this, org.json.JSONObject()
+                .put("id", healthyWire.ref.id)
+                .put("name", healthyWire.ref.name)
+                .put("descriptor", Base64.getEncoder().encodeToString(healthyWire.descriptorBytes))
+                .put("terminal", false).toString().encodeToByteArray())
+            setLastModified(now - 31 * day)
+        }
+        java.nio.file.Files.createSymbolicLink(
+            java.io.File(accountDirectory, "completed").toPath(), targetDirectory.toPath(),
+        )
+        var classifyCalls = 0
+        val receiver = DriveLateMediaReceiver(temporary.root, account, get = {
+            error("completed audit must not download")
+        }, active = {}, classify = {
+            classifyCalls++
+            LateMediaDisposition.Present
+        }, restore = { _, _ -> error("must not restore") }, now = { now })
+
+        assertEquals(0, receiver.auditCompleted("").failures)
+        assertEquals(0, classifyCalls)
+        assertTrue(receipt.exists())
+    }
+
     @Test fun completedReceiptsCompressOnlyWhenSmallerAndRemainAuditable() = runBlocking {
         val wire = wire("a", image())
         var present = true
