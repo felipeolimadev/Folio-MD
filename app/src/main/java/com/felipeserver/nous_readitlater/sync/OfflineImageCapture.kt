@@ -589,7 +589,7 @@ internal class OfflineImageFetcher {
                 if (!OfflineImagePolicy.publicAddress(InetAddress.getByName(host))) return@withContext null
             }
             val request = Request.Builder().url(current)
-                .header("Accept", "image/png,image/jpeg,image/webp,image/gif")
+                .header("Accept", "image/png,image/jpeg,image/webp,image/gif,image/svg+xml")
                 .header("User-Agent", "Folio/1.0 (Android)")
                 .build()
             client.newCall(request).execute().use { response ->
@@ -602,27 +602,45 @@ internal class OfflineImageFetcher {
                 }
                 if (!response.isSuccessful) return@withContext null
                 val body = response.body ?: return@withContext null
-                val declared = body.contentType()?.let { "${it.type}/${it.subtype}" }
-                if (declared !in setOf("image/png", "image/jpeg", "image/webp", "image/gif") ||
-                    body.contentLength() > limit) return@withContext null
+                val declared = body.contentType()?.let { (it.type + "/" + it.subtype).lowercase(Locale.ROOT) }
+                val responseLimit = when (declared) {
+                    "image/svg+xml" -> minOf(limit, SvgRasterizer.MAX_SOURCE_BYTES)
+                    "image/png", "image/jpeg", "image/webp", "image/gif" -> limit
+                    else -> return@withContext null
+                }
+                if (body.contentLength() > responseLimit) return@withContext null
                 val out = ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
                 body.byteStream().use { input ->
                     while (true) {
                         currentCoroutineContext().ensureActive()
-                        val n = input.read(buffer, 0, minOf(buffer.size, limit - out.size() + 1))
+                        val n = input.read(buffer, 0, minOf(buffer.size, responseLimit - out.size() + 1))
                         if (n < 0) break
-                        if (out.size() + n > limit) return@withContext null
+                        if (out.size() + n > responseLimit) return@withContext null
                         out.write(buffer, 0, n)
                     }
                 }
-                val bytes = out.toByteArray()
-                val mime = OfflineImagePolicy.rasterMime(bytes) ?: return@withContext null
-                if (mime != declared) return@withContext null
-                return@withContext SyncLocalImage(reference, mime, bytes)
+                return@withContext decodeFetchedMedia(reference, declared, out.toByteArray())
             }
         }
         null
+    }
+
+    internal companion object {
+        fun decodeFetchedMedia(reference: String, declaredMime: String, bytes: ByteArray): SyncLocalImage? {
+            if (reference.isBlank() || bytes.isEmpty()) return null
+            return when (declaredMime.lowercase(Locale.ROOT)) {
+                "image/svg+xml" -> SvgRasterizer.rasterize(bytes)?.let {
+                    SyncLocalImage(reference, "image/png", it)
+                }
+                "image/png", "image/jpeg", "image/webp", "image/gif" -> {
+                    val mime = OfflineImagePolicy.rasterMime(bytes) ?: return null
+                    if (mime != declaredMime.lowercase(Locale.ROOT)) null
+                    else SyncLocalImage(reference, mime, bytes)
+                }
+                else -> null
+            }
+        }
     }
 }
 

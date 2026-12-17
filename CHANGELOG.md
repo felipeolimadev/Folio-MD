@@ -3,7 +3,9 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
-- [folio-capture-072] [main] **Offline:** Captura imagens HTML com data-srcset, preservando descritores e promovendo o conjunto para srcset apenas quando todas as variantes estão persistidas localmente. Validação pendente. Validação pendente.
+- [folio-capture-073] [main] **Offline:** Rasteriza SVG estático remoto para PNG limitado, preserva a referência Markdown original e bloqueia SVG bruto/MIME falsificado em todas as entradas do media store V2. AndroidSVG 1.4 (Apache-2.0); gate raster-only do media store validado no CI 49996490761 (269/269 JVM). CI da rasterização pendente.
+
+- [folio-capture-072] [main] **Offline:** Captura imagens HTML com data-srcset, preservando descritores e promovendo o conjunto para srcset apenas quando todas as variantes estão persistidas localmente. CI direcionado 49993793856 SUCCESS (34/34) e suíte JVM completa 49993858839 SUCCESS (267/267, zero falhas/erros/skips).
 
 - [folio-capture-071] [main] **Validação:** Confirma definições reference-style multiline e em blockquotes, com fences por profundidade e preservação de hyperlinks compartilhados. CI 49990128608 aprovado (263/263 JVM).
 

@@ -6,6 +6,7 @@ Ksoup 0.2.6	FLEEK SOFT; baseado no jsoup de Jonathan Hedley	MIT	ksoup.txt	https:
 Fleeksoft IO / Charset	FLEEK SOFT e colaboradores (dependências de Ksoup)	Apache-2.0	apache-2.0.txt	https://github.com/fleeksoft
 Stately concurrency	Touchlab e colaboradores (dependência de Ksoup)	Apache-2.0	apache-2.0.txt	https://github.com/touchlab/Stately
 Coil 3.6.0	Coil contributors	Apache-2.0	coil.txt	https://github.com/coil-kt/coil
+AndroidSVG 1.4	Paul LeBeau / Cave Rock Software Ltd.	Apache-2.0	apache-2.0.txt	https://github.com/BigBadaboom/androidsvg
 OkHttp 4.12.0	Square / OkHttp contributors	Apache-2.0	okhttp.txt	https://github.com/square/okhttp
 Okio	Square / Okio contributors (transitiva de OkHttp e Coil)	Apache-2.0	okio.txt	https://github.com/square/okio
 Room 2.8.5	Android Open Source Project	Apache-2.0	apache-2.0.txt	https://developer.android.com/jetpack/androidx/releases/room
