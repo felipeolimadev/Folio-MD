@@ -52,4 +52,36 @@ class HtmlSnapshotStoreTest {
         for (removed in listOf(orphan, interrupted))
             assertFalse(File(temp.root, removed).exists())
     }
+
+    @Test fun boundedSweepsReachLaterOrphansDespiteRepeatedRemovalFailures() = runBlocking {
+        val store = HtmlSnapshotStore(temp.root)
+        val now = System.currentTimeMillis()
+        val names = (0 until 360).map { index ->
+            val name = "00000000-0000-0000-0000-" + index.toString(16).padStart(12, '0') + ".html.gz"
+            File(temp.root, name).apply {
+                writeText("fixture")
+                assertTrue(setLastModified(now - HtmlSnapshotStore.GRACE_MILLIS - 1000))
+            }
+            name
+        }
+        val blocked = names.take(32).toSet()
+        val referenced = names.subList(32, 312).toSet()
+        val removable = names.drop(312).toSet()
+        val attempts = mutableSetOf<String>()
+        var removed = 0
+        repeat(5) {
+            var checked = 0
+            removed += store.cleanupOrphans(referenced, now) { name ->
+                checked++
+                attempts += name
+                name !in blocked && store.deleteOrphan(name, now)
+            }
+            assertTrue(checked <= HtmlSnapshotStore.MAX_CANDIDATES)
+        }
+        assertEquals(removable.size, removed)
+        assertEquals(blocked + removable, attempts)
+        assertTrue((blocked + referenced).all { File(temp.root, it).isFile })
+        assertTrue(removable.none { File(temp.root, it).exists() })
+    }
+
 }

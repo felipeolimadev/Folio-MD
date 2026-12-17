@@ -566,4 +566,54 @@ class CaptureQueueTest {
         } finally { db.close() }
     }
 
+
+    @Test fun snapshotCleanupPreservesRoomReferencesAndCorruptionDoesNotChangeArticle() = runBlocking(Dispatchers.IO) {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val directory = java.io.File(context.filesDir, "capture-snapshots")
+        val store = HtmlSnapshotStore(directory)
+        val orphanId = UUID.randomUUID().toString()
+        val orphanName = store.write(orphanId, "<p>Interrupted capture</p>")
+        val orphan = java.io.File(directory, orphanName)
+        val files = mutableListOf(orphanName)
+        try {
+            val repo = repository(db, object : HtmlFetcher {
+                override suspend fun fetch(url: String) = FetchedHtml("<p>Original HTML</p>", url)
+            }, listOf(object : ArticleProcessor {
+                override val id = ProcessorId.KLEAD
+                override val version = "test"
+                override suspend fun process(html: String, sourceUrl: String) = ProcessingOutput("Saved body")
+            }))
+            val id = repo.captureSharedContent("https://example.com/snapshot")
+            val original = requireNotNull(db.articleDao().getArticle(id))
+            val snapshotName = requireNotNull(original.snapshotFile)
+            files += snapshotName
+            val snapshot = java.io.File(directory, snapshotName)
+            val old = System.currentTimeMillis() - HtmlSnapshotStore.GRACE_MILLIS - 1000
+            assertTrue(orphan.setLastModified(old))
+            assertTrue(snapshot.setLastModified(old))
+            db.articleDao().setReadingProgress(id, .6f, 123L)
+            db.annotationDao().put(ReaderAnnotationEntity(id, "note", "Saved", "Keep note", 0, 99L))
+            val before = requireNotNull(db.articleDao().getArticle(id))
+            repo.cleanupSnapshots()
+            assertFalse(orphan.exists())
+            assertEquals("<p>Original HTML</p>", store.read(snapshotName))
+            val alias = UUID.randomUUID().toString()
+            db.articleDao().upsertArticle(original.copy(id = alias))
+            repo.delete(alias)
+            assertTrue(snapshot.isFile)
+            snapshot.writeText("corrupt gzip")
+            repo.ensurePreview(id)
+            val failure = runCatching { repo.reprocess(id, ProcessorId.KLEAD) }.exceptionOrNull()
+            assertTrue(failure is IllegalStateException)
+            assertEquals(before, db.articleDao().getArticle(id))
+            assertEquals("Keep note", db.annotationDao().get(id, "note")?.note)
+            assertTrue(snapshot.isFile)
+            repo.delete(id)
+            assertFalse(snapshot.exists())
+        } finally {
+            db.close()
+            files.forEach(store::delete)
+        }
+    }
+
 }

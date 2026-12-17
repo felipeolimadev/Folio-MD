@@ -12,6 +12,8 @@ import kotlinx.coroutines.ensureActive
 
 /** Original capture is irreplaceable offline; GC never removes referenced files. */
 internal class HtmlSnapshotStore(private val directory: File) {
+    // Maintenance is serialized by the repository capture mutex.
+    private var cleanupCursor: String? = null
     private val readableName = Regex("[a-fA-F0-9-]+\\.html\\.gz")
     private val orphanName = Regex("[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}\\.html\\.gz(?:\\.tmp)?")
 
@@ -84,15 +86,27 @@ internal class HtmlSnapshotStore(private val directory: File) {
         now: Long = System.currentTimeMillis(),
         deleteIfUnreferenced: suspend (String) -> Boolean,
     ): Int {
+        val names = directory.list()?.sortedArray() ?: return 0
+        val after = cleanupCursor
+        val start = if (after == null) 0 else names.binarySearch(after).let {
+            if (it >= 0) it + 1 else -it - 1
+        }
         var removed = 0
         var checked = 0
-        for (name in directory.list().orEmpty()) {
+        var visited = 0
+        var index = start
+        while (index < names.size && visited < MAX_VISITED && checked < MAX_CANDIDATES) {
             currentCoroutineContext().ensureActive()
-            if (name in referenced || name.removeSuffix(".tmp") in referenced) continue
-            if (oldOrphan(name, now) == null) continue
-            if (++checked > MAX_CANDIDATES) break
-            if (deleteIfUnreferenced(name)) removed++
+            val name = names[index++]
+            visited++
+            if (name !in referenced && name.removeSuffix(".tmp") !in referenced && oldOrphan(name, now) != null) {
+                checked++
+                if (deleteIfUnreferenced(name)) removed++
+            }
+            cleanupCursor = name
         }
+        // Continue on the next sweep even when earlier removals fail.
+        if (index >= names.size) cleanupCursor = null
         return removed
     }
 
@@ -101,5 +115,6 @@ internal class HtmlSnapshotStore(private val directory: File) {
         internal const val MAX_DECODED_BYTES = 30 * 1024 * 1024
         internal const val GRACE_MILLIS = 24 * 60 * 60 * 1000L
         internal const val MAX_CANDIDATES = 32
+        internal const val MAX_VISITED = 256
     }
 }
