@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-085] [main] **Confiabilidade:** Limita o cache AST Markdown a 128 entradas e 32 MiB; substitui listFiles+sort global por seleção streaming top-K com memória O(128), sem seguir symlinks. Validado no CI 50009484463 (14/14 JVM).
+
 - [folio-capture-084] [main] **Confiabilidade:** Adiciona revisões monotônicas locais ao artigo e a cada variante processada para rejeitar mutações ABA durante reprocessamento; migração Room 11→12 preserva dados existentes. CI pendente.
 
 - [folio-capture-083] [main] **Segurança:** Gera nonce OIDC aleatório por tentativa de login, envia ao Credential Manager e exige correspondência exata no ID Token após verificar RS256, bloqueando replay entre tentativas. Validado no CI 50007322492 (316/316 JVM, zero falhas/erros/skips).
