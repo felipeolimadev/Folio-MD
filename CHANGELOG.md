@@ -5,7 +5,7 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 <!-- NOUS-CHANGELOG-ENTRIES -->
 - [folio-capture-058] [main] **Compatibilidade:** Preserva a leitura de mídia tardia com URL absoluta HTTPS quando o artigo não possui URL base. Validação pendente.
 
-- [folio-capture-057] [main] **Segurança:** Impede exportar cache Coil arbitrário para imagens web relativas; somente capturas persistidas pelo fetcher limitado entram no sync. Validação pendente.
+- [folio-capture-057] [main] **Segurança:** Impede exportar cache Coil arbitrário para imagens web relativas; somente capturas persistidas pelo fetcher limitado entram no sync. Validado no CI 49976961274 (244/244 JVM).
 
 - [folio-capture-056] [main] **Offline:** Resolve imagens Markdown inline relativas com base HTTPS do artigo, preservando a referência original para storage e sync; inclui descritores tardios e revalidação no receptor. Validação pendente.
 
