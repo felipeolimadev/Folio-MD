@@ -236,6 +236,7 @@ jobs:
           printf 'Using apksigner: %s\nUsing aapt: %s\n' "$apksigner" "$aapt"
           cd "$GITHUB_WORKSPACE"
           init_script="$RUNNER_TEMP/nous-print-application-id.init.gradle"
+          trap 'rm -f "$init_script"' EXIT
           cat > "$init_script" <<'GRADLE'
           gradle.projectsEvaluated {
               def appProject = gradle.rootProject.findProject(':app')
@@ -257,7 +258,7 @@ jobs:
               }
           }
           GRADLE
-          gradle_output="$(./gradlew --no-daemon --no-configuration-cache --console=plain --quiet -I "$init_script" :app:nousPrintApplicationId)"
+          gradle_output="$(bash ./gradlew --no-daemon --no-configuration-cache --console=plain --quiet -I "$init_script" :app:nousPrintApplicationId)"
           package_count="$(printf '%s\n' "$gradle_output" | grep -c '^NOUS_APPLICATION_ID=' || true)"
           [[ "$package_count" == "1" ]]
           expected_package="$(printf '%s\n' "$gradle_output" | sed -n 's/^NOUS_APPLICATION_ID=//p')"
