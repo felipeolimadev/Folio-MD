@@ -5,6 +5,7 @@ import java.io.File
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.felipeserver.nous_readitlater.*
@@ -132,8 +133,8 @@ class LibraryLabelsSheetTest {
     }
 
     @Test fun articleManagerAssignsAndCreatesCollectionsAndTags() {
-        var assignedCollections = setOf("collection-1")
-        var assignedTags = emptySet<String>()
+        val assignedCollections = mutableStateOf(setOf("collection-1"))
+        val assignedTags = mutableStateOf(emptySet<String>())
         var createdCollection: String? = null
         var createdTag: String? = null
         var renamedCollection: Pair<String, String>? = null
@@ -144,15 +145,15 @@ class LibraryLabelsSheetTest {
                     articleId = "article-1",
                     collections = collections,
                     tags = tags,
-                    assignedCollectionIds = assignedCollections,
-                    assignedTagIds = assignedTags,
+                    assignedCollectionIds = assignedCollections.value,
+                    assignedTagIds = assignedTags.value,
                     errorMessage = null,
                     onClearError = {},
                     onToggleCollection = { id, checked ->
-                        assignedCollections = if (checked) assignedCollections + id else assignedCollections - id
+                        assignedCollections.value = if (checked) assignedCollections.value + id else assignedCollections.value - id
                     },
                     onToggleTag = { id, checked ->
-                        assignedTags = if (checked) assignedTags + id else assignedTags - id
+                        assignedTags.value = if (checked) assignedTags.value + id else assignedTags.value - id
                     },
                     onCreateCollection = { createdCollection = it },
                     onRenameCollection = { id, name -> renamedCollection = id to name },
@@ -168,14 +169,14 @@ class LibraryLabelsSheetTest {
         val collectionRow = compose.onNodeWithTag("library-manager-collection-collection-2")
         collectionRow.assertHasClickAction().assertIsOff()
         collectionRow.performClick()
-        compose.runOnIdle { assertEquals(setOf("collection-1", "collection-2"), assignedCollections) }
+        compose.runOnIdle { assertEquals(setOf("collection-1", "collection-2"), assignedCollections.value) }
         collectionRow.assertIsOn()
 
         compose.onNodeWithTag("library-manager-tags").performClick()
         val tagRow = compose.onNodeWithTag("library-manager-tag-tag-1")
         tagRow.assertHasClickAction().assertIsOff()
         tagRow.performClick()
-        compose.runOnIdle { assertEquals(setOf("tag-1"), assignedTags) }
+        compose.runOnIdle { assertEquals(setOf("tag-1"), assignedTags.value) }
         tagRow.assertIsOn()
 
         compose.onNodeWithText("Nova tag").performTextInput("Leitura posterior")
