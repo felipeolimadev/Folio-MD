@@ -166,8 +166,46 @@ class GoogleIdTokenVerifierTest {
 
     @Test fun ageHeaderReducesTheRemainingKeySetCacheLifetime() = runBlocking {
         val pair = rsaKeyPair()
-        enqueueKeys(jwks("key-1" to pair), "public, max-age=60", age = "60")
+        var clock = now * 1000L
+        enqueueKeys(jwks("key-1" to pair), "public, max-age=60", age = "59")
         enqueueKeys(jwks("key-1" to pair), "public, max-age=60")
+        val verifier = verifier { clock }
+
+        verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+        clock += 1_001L
+        verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun noCacheFieldNameForcesJwksRevalidation() = runBlocking {
+        val pair = rsaKeyPair()
+        enqueueKeys(jwks("key-1" to pair), "public, no-cache = \"set-cookie\"")
+        enqueueKeys(jwks("key-1" to pair), "public, no-cache = \"set-cookie\"")
+        val verifier = verifier()
+
+        repeat(2) {
+            verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+        }
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun malformedMaxAgeDisablesJwksCaching() = runBlocking {
+        val pair = rsaKeyPair()
+        enqueueKeys(jwks("key-1" to pair), "public, max-age=invalid")
+        enqueueKeys(jwks("key-1" to pair), "public, max-age=invalid")
+        val verifier = verifier()
+
+        repeat(2) {
+            verifier.verify(token(pair, "key-1"), "reader@example.test", clientId, now)
+        }
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun malformedAgeDisablesJwksCaching() = runBlocking {
+        val pair = rsaKeyPair()
+        enqueueKeys(jwks("key-1" to pair), "public, max-age=3600", age = "invalid")
+        enqueueKeys(jwks("key-1" to pair), "public, max-age=3600")
         val verifier = verifier()
 
         repeat(2) {

@@ -305,17 +305,24 @@ internal class GoogleJwksProvider(
     }
 
     private fun cacheTtlMillis(cacheControl: String?, ageHeader: String?): Long {
-        val directives = cacheControl.orEmpty().split(',').map { it.trim().lowercase(Locale.ROOT) }
-        if (directives.any { it == "no-store" || it == "no-cache" }) return 0L
-        val maxAge = directives.firstNotNullOfOrNull { directive ->
-            directive.takeIf { it.startsWith("max-age=") }
-                ?.substringAfter('=')
-                ?.trim()
-                ?.trim('"')
-                ?.toLongOrNull()
+        val directives = cacheControl.orEmpty().split(',').map { it.trim() }
+        fun directiveName(value: String) = value.substringBefore('=').trim().lowercase(Locale.ROOT)
+        if (directives.any { directiveName(it) == "no-store" || directiveName(it) == "no-cache" }) {
+            return 0L
+        }
+
+        val maxAgeDirectives = directives.filter { directiveName(it) == "max-age" }
+        if (maxAgeDirectives.size > 1) return 0L
+        val maxAge = maxAgeDirectives.singleOrNull()?.let { directive ->
+            directive.substringAfter('=', missingDelimiterValue = "")
+                .trim().trim('"').toLongOrNull()?.takeIf { it >= 0L }
+                ?: return 0L
         } ?: DEFAULT_CACHE_SECONDS
-        val age = ageHeader?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
-        return (maxAge - age).coerceIn(0L, MAX_CACHE_SECONDS) * 1000L
+        val age = when {
+            ageHeader == null -> 0L
+            else -> ageHeader.trim().toLongOrNull()?.takeIf { it >= 0L } ?: return 0L
+        }
+        return (maxAge - age).coerceAtLeast(0L).coerceAtMost(MAX_CACHE_SECONDS) * 1000L
     }
 
     private fun isAllowedJwksUrl(url: HttpUrl): Boolean {
