@@ -4,6 +4,8 @@ import com.mikepenz.markdown.model.State
 import org.intellij.markdown.MarkdownElementTypes as E
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.MarkdownTokenTypes.Companion.HORIZONTAL_RULE
+import java.text.Normalizer
+import java.util.Locale
 
 internal data class ReaderHeading(val item: Int, val level: Int, val title: String)
 internal data class ReaderTextBlock(val item: Int, val text: String)
@@ -12,7 +14,10 @@ internal data class ReaderMatch(val item: Int, val text: String, val start: Int,
 internal data class ReaderNavigationContent(
     val headings: List<ReaderHeading>,
     val blocks: List<ReaderTextBlock>,
+    val anchors: Map<String, Int> = emptyMap(),
 ) {
+    fun itemForAnchor(fragment: String): Int? =
+        anchors[fragment] ?: anchors[fragment.lowercase(Locale.ROOT)]
     fun search(query: String, limit: Int = 500): List<ReaderMatch> {
         val term = query.trim()
         if (term.isEmpty()) return emptyList()
@@ -45,6 +50,9 @@ private val markup = Regex("""(?m)^ {0,3}(#{1,6}\s+|>\s*|[-+*]\s+|\d+[.)]\s+)|[\
 // Some publishers encode section titles as standalone styled paragraphs, not h1–h6.
 private val numberedSection = Regex("""(?i)^(?:part|chapter|section|parte|capítulo|seção)\s+(\d{1,3})([a-z]?)\s*[:.：–—-]\s+.{1,150}$""")
 private val fragmentLink = Regex("""\[([^]\n]+)]\((?:https?://[^\s)#]+)?#[^\s)]+\)""")
+private val explicitHeadingAnchor = Regex("""\{#([^}\s]+)}""")
+private val htmlAnchorAttribute = Regex("""(?i)\b(?:id|name)\s*=\s*(['\"])(.*?)\1""")
+private val footnoteReferenceLink = Regex("""\[[^]]+]\(#nota-(\d+)\)""", RegexOption.IGNORE_CASE)
 private val whitespace = Regex("""\s+""")
 
 /** Build once from the exact parsed document used by the LazyColumn. Block numbers
@@ -56,6 +64,8 @@ internal fun readerNavigationContent(state: State.Success): ReaderNavigationCont
     val paragraphCandidates = mutableListOf<Pair<Int, String>>()
     val tocLabels = mutableSetOf<String>()
     val tocItems = mutableSetOf<Int>()
+    val anchorTargets = linkedMapOf<String, Int>()
+    val footnoteReferenceCounts = mutableMapOf<Int, Int>()
     fun raw(node: ASTNode) = state.content.substring(node.startOffset, node.endOffset)
     fun clean(text: String) = whitespace.replace(markup.replace(
         inlineLink.replace(text) { it.groupValues[1].ifEmpty { it.groupValues[2] } }, ""), " ").trim()
@@ -63,7 +73,13 @@ internal fun readerNavigationContent(state: State.Success): ReaderNavigationCont
         if (node.type == E.CODE_FENCE || node.type == E.CODE_BLOCK) return
         val level = headingLevels[node.type]
         if (level != null) {
-            val title = clean(raw(node).lineSequence().let { lines ->
+            val headingSource = raw(node)
+            explicitHeadingAnchor.findAll(headingSource).forEach { match ->
+                val id = match.groupValues[1]
+                anchorTargets[id] = item
+                anchorTargets[id.lowercase(Locale.ROOT)] = item
+            }
+            val title = clean(headingSource.replace(explicitHeadingAnchor, "").lineSequence().let { lines ->
                 if (node.type == E.SETEXT_1 || node.type == E.SETEXT_2) lines.dropLastLine() else lines.joinToString(" ")
             }).trimEnd('#').trim()
             if (title.isNotBlank()) headings.add(ReaderHeading(item, level, title))
@@ -75,6 +91,21 @@ internal fun readerNavigationContent(state: State.Success): ReaderNavigationCont
         val text = clean(if (node.type == E.SETEXT_1 || node.type == E.SETEXT_2) raw(node).lineSequence().dropLastLine() else raw(node))
         if (text.isNotBlank()) blocks.add(ReaderTextBlock(item, text))
         val source = raw(node).trim()
+        if (node.type != E.CODE_FENCE && node.type != E.CODE_BLOCK) {
+            htmlAnchorAttribute.findAll(source).forEach { match ->
+                val id = match.groupValues[2]
+                if (id.isNotBlank()) {
+                    anchorTargets[id] = item
+                    anchorTargets[id.lowercase(Locale.ROOT)] = item
+                }
+            }
+            footnoteReferenceLink.findAll(source).forEach { match ->
+                val number = match.groupValues[1].toIntOrNull() ?: return@forEach
+                val occurrence = (footnoteReferenceCounts[number] ?: 0) + 1
+                footnoteReferenceCounts[number] = occurrence
+                anchorTargets["folio-footnote-ref-$number-$occurrence"] = item
+            }
+        }
         if (node.type != E.CODE_FENCE && node.type != E.CODE_BLOCK && !source.startsWith("![")) {
             val links = fragmentLink.findAll(source).toList()
             if (links.isNotEmpty()) {
@@ -100,7 +131,31 @@ internal fun readerNavigationContent(state: State.Success): ReaderNavigationCont
         val suffix = numberedSection.matchEntire(title)?.groupValues?.get(2).orEmpty()
         ReaderHeading(item, if (suffix.isNotEmpty()) 2 else 1, title)
     }
-    return ReaderNavigationContent((headings + fallback).distinctBy { it.item to it.title }.sortedBy { it.item }, blocks)
+    val slugOccurrences = mutableMapOf<String, Int>()
+    headings.sortedBy { it.item }.forEach { heading ->
+        val base = headingSlug(heading.title)
+        if (base.isNotEmpty()) {
+            val occurrence = (slugOccurrences[base] ?: 0) + 1
+            slugOccurrences[base] = occurrence
+            val slug = if (occurrence == 1) base else base + "-" + (occurrence - 1)
+            anchorTargets[slug] = heading.item
+        }
+    }
+    return ReaderNavigationContent(
+        (headings + fallback).distinctBy { it.item to it.title }.sortedBy { it.item },
+        blocks,
+        anchorTargets,
+    )
+}
+
+private fun headingSlug(title: String): String {
+    val decomposed = Normalizer.normalize(title, Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "")
+    return decomposed.lowercase(Locale.ROOT)
+        .replace(Regex("[^\\p{L}\\p{N}\\s-]"), "")
+        .trim()
+        .replace(Regex("\\s+"), "-")
+        .replace(Regex("-+"), "-")
 }
 
 private fun Sequence<String>.dropLastLine() = toList().dropLastWhile { it.isBlank() }.dropLast(1).joinToString(" ")

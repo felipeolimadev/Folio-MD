@@ -24,12 +24,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.font.FontFamily
 import com.nous.designsystem.ui.theme.FrauncesText
 import com.nous.designsystem.ui.theme.FrauncesDisplay
 import com.nous.designsystem.ui.theme.Outfit
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -268,17 +271,34 @@ internal fun MarkdownArticle(
     val headingFiveTypography = remember(bodyTypography) { bodyTypography.copy(fontWeight = FontWeight.SemiBold) }
     val headingSixTypography = remember(bodyTypography) { bodyTypography.copy(fontWeight = FontWeight.Medium) }
 
-    val safeUriHandler = remember(context) { SafeArticleUriHandler { rawUrl ->
-        val uri = Uri.parse(rawUrl)
-        if ((uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) && !uri.host.isNullOrBlank()) {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-            } catch (_: ActivityNotFoundException) {
-                // An unavailable URL handler should not interrupt reading.
-            }
-        }
-    }
-
+    val readerScope = rememberCoroutineScope()
+    val navigation = loadedDocument?.navigation
+    val reduceMotion = LocalReduceMotion.current
+    val anchorOffset = with(LocalDensity.current) { 76.dp.roundToPx() }
+    val safeUriHandler = remember(context, navigation, lazyListState, reduceMotion, anchorOffset) {
+        SafeArticleUriHandler(
+            openHttpUrl = { rawUrl ->
+                val uri = Uri.parse(rawUrl)
+                if ((uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) && !uri.host.isNullOrBlank()) {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    } catch (_: ActivityNotFoundException) {
+                        // An unavailable URL handler should not interrupt reading.
+                    }
+                }
+            },
+            openInternalAnchor = { fragment ->
+                val target = navigation?.itemForAnchor(fragment)
+                val state = lazyListState
+                if (target != null && state != null) {
+                    readerScope.launch {
+                        val offset = if (target == 0) 0 else -anchorOffset
+                        if (reduceMotion) state.scrollToItem(target, offset)
+                        else state.animateScrollToItem(target, offset)
+                    }
+                }
+            },
+        )
     }
     CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
         val selection = selectionState ?: rememberSelectionState()
@@ -426,12 +446,21 @@ private class FolioArticleImageTransformer(
     }
 }
 
-private class SafeArticleUriHandler(
+internal class SafeArticleUriHandler(
     private val openHttpUrl: (String) -> Unit,
+    private val openInternalAnchor: (String) -> Unit,
 ) : UriHandler {
     override fun openUri(uri: String) {
         val parsed = Uri.parse(uri)
-        if ((parsed.scheme.equals("http", true) || parsed.scheme.equals("https", true)) && !parsed.host.isNullOrBlank()) {
+        if (parsed.scheme.isNullOrBlank() && parsed.authority.isNullOrBlank() &&
+            parsed.query.isNullOrBlank() && parsed.path.isNullOrEmpty()
+        ) {
+            parsed.fragment?.takeIf(String::isNotBlank)?.let(openInternalAnchor)
+            return
+        }
+        if ((parsed.scheme.equals("http", true) || parsed.scheme.equals("https", true)) &&
+            !parsed.host.isNullOrBlank()
+        ) {
             openHttpUrl(uri)
         }
     }

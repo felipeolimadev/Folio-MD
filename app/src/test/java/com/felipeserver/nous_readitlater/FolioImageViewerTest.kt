@@ -172,6 +172,72 @@ class FolioImageViewerTest {
         compose.onNodeWithTag("markdown-renderer-mikepenz").assertExists()
     }
 
+    @Test fun internalFragmentLinksNavigateAndFootnoteBacklinksReturnToTheirSource() {
+        val markdown = """
+            # Article
+
+            [Go to details](#details) and note[^source].
+
+            ## Details
+
+            Details content.
+
+            [^source]: Footnote explanation.
+        """.trimIndent()
+        val rendered = ReaderFootnotes.expand(markdown)
+        val parsed = parseMarkdown(rendered) as com.mikepenz.markdown.model.State.Success
+        val navigation = readerNavigationContent(parsed)
+        val document = ReaderDocument(parsed, null, navigation)
+        lateinit var readerState: LazyListState
+
+        compose.setContent {
+            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+                readerState = rememberLazyListState()
+                MarkdownArticle(
+                    markdown = rendered,
+                    renderer = MarkdownRenderer.MIKEPENZ,
+                    modifier = Modifier.fillMaxSize(),
+                    document = document,
+                    managedDocument = true,
+                    lazyListState = readerState,
+                )
+            }
+        }
+
+        val detailsItem = navigation.itemForAnchor("details")!!
+        compose.onNodeWithText("Go to details").performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(detailsItem, readerState.firstVisibleItemIndex) }
+
+        val footnoteItem = navigation.itemForAnchor("nota-1")!!
+        compose.onNodeWithText("1", substring = false).performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(footnoteItem, readerState.firstVisibleItemIndex) }
+
+        val sourceItem = navigation.itemForAnchor("folio-footnote-ref-1-1")!!
+        compose.onNodeWithText("↩ Voltar", substring = false).performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(sourceItem, readerState.firstVisibleItemIndex) }
+    }
+
+    @Test fun safeUriHandlerKeepsExternalHttpAndFragmentNavigationSeparate() {
+        val external = mutableListOf<String>()
+        val internal = mutableListOf<String>()
+        val handler = SafeArticleUriHandler(
+            openHttpUrl = { external += it },
+            openInternalAnchor = { internal += it },
+        )
+
+        handler.openUri("#section-one")
+        handler.openUri("https://example.com/article")
+        handler.openUri("javascript:alert(1)")
+        handler.openUri("?query=value#not-an-anchor")
+        handler.openUri("//cdn.example.com/image.png#fragment")
+
+        assertEquals(listOf("section-one"), internal)
+        assertEquals(listOf("https://example.com/article"), external)
+    }
+
     @Test fun viewerLoadsPersistedOfflineFileUri() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val file = File(context.cacheDir, "folio-viewer-offline-test.png")
