@@ -50,6 +50,8 @@ internal object SvgRasterizer {
     private val safeEntities = setOf("amp", "lt", "gt", "apos", "quot")
     private val allowedNamespaces = setOf(SVG_NAMESPACE, XLINK_NAMESPACE, XML_NAMESPACE)
 
+    private data class RootDimensions(val width: String?, val height: String?)
+
     init {
         synchronized(lock) {
             // AndroidSVG enables internal entity expansion by default; never allow it for web input.
@@ -62,14 +64,14 @@ internal object SvgRasterizer {
     fun rasterize(bytes: ByteArray): ByteArray? {
         if (bytes.size !in 1..MAX_SOURCE_BYTES) return null
         val source = decodeUtf8(bytes)?.removePrefix("\uFEFF") ?: return null
-        if (!preflight(source)) return null
+        val rootDimensions = preflight(source) ?: return null
 
         return synchronized(lock) {
             try {
                 SVG.setInternalEntitiesEnabled(false)
                 SVG.registerExternalFileResolver(SVGExternalFileResolver())
                 val svg = SVG.getFromString(source)
-                val ratio = documentAspectRatio(svg) ?: return@synchronized null
+                val ratio = documentAspectRatio(svg, rootDimensions) ?: return@synchronized null
                 if (svg.documentViewBox == null) {
                     val intrinsicWidth = svg.documentWidth
                     val intrinsicHeight = svg.documentHeight
@@ -119,22 +121,31 @@ internal object SvgRasterizer {
         null
     }
 
-    private fun documentAspectRatio(svg: SVG): Float? {
-        val ratio = svg.documentAspectRatio
-        // A declared viewport ratio is authoritative. Never hide an extreme width/height ratio
-        // by falling back to a more convenient viewBox ratio.
-        if (ratio.isFinite() && ratio > 0f) return ratio.takeIf { it in 0.02f..50f }
-        val viewBox = svg.documentViewBox ?: return null
-        val width = viewBox.width()
-        val height = viewBox.height()
-        if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return null
-        return (width / height).takeIf { it in 0.02f..50f }
+    private fun documentAspectRatio(svg: SVG, root: RootDimensions): Float? {
+        val percentageDimension = listOf(root.width, root.height)
+            .any { it?.trim()?.endsWith('%') == true }
+        val ratio = if (percentageDimension) {
+            // AndroidSVG's Length.floatValue() exposes the numeric part of percentages. A
+            // 100% × 100% viewport therefore looks square even when viewBox is not; use the
+            // intrinsic viewBox ratio for percentage dimensions.
+            val viewBox = svg.documentViewBox ?: return null
+            val width = viewBox.width()
+            val height = viewBox.height()
+            if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return null
+            width / height
+        } else {
+            svg.documentAspectRatio
+        }
+        // Explicit zero, invalid or extreme dimensions must fail closed rather than fall back
+        // to a more convenient viewBox ratio.
+        if (!ratio.isFinite() || ratio <= 0f) return null
+        return ratio.takeIf { it in 0.02f..50f }
     }
 
-    private fun preflight(source: String): Boolean {
+    private fun preflight(source: String): RootDimensions? {
         if (forbiddenDeclaration.containsMatchIn(source) ||
             source.contains("<?xml-stylesheet", ignoreCase = true)
-        ) return false
+        ) return null
 
         return try {
             val parser = Xml.newPullParser()
@@ -151,6 +162,8 @@ internal object SvgRasterizer {
             var styleDepth = -1
             var rootSeen = false
             var rootClosed = false
+            var rootWidth: String? = null
+            var rootHeight: String? = null
             var event = parser.eventType
 
             while (event != XmlPullParser.END_DOCUMENT) {
@@ -158,42 +171,48 @@ internal object SvgRasterizer {
                     XmlPullParser.START_TAG -> {
                         depth++
                         elements++
-                        if (depth > MAX_DEPTH || elements > MAX_ELEMENTS) return false
+                        if (depth > MAX_DEPTH || elements > MAX_ELEMENTS) return null
                         val tag = parser.name.lowercase(Locale.ROOT)
                         val namespace = parser.namespace.orEmpty()
-                        if (namespace.isNotEmpty() && namespace != SVG_NAMESPACE) return false
+                        if (namespace.isNotEmpty() && namespace != SVG_NAMESPACE) return null
                         if (depth == 1) {
-                            if (rootSeen || tag != "svg") return false
+                            if (rootSeen || tag != "svg") return null
                             rootSeen = true
                         }
-                        if (tag in forbiddenElements || tag.startsWith("fe") || tag.startsWith("animate")) return false
-                        if (parser.attributeCount > MAX_ATTRIBUTES) return false
+                        if (tag in forbiddenElements || tag.startsWith("fe") || tag.startsWith("animate")) return null
+                        if (parser.attributeCount > MAX_ATTRIBUTES) return null
                         totalAttributes += parser.attributeCount
-                        if (totalAttributes > MAX_TOTAL_ATTRIBUTES) return false
+                        if (totalAttributes > MAX_TOTAL_ATTRIBUTES) return null
 
                         for (index in 0 until parser.attributeCount) {
                             val name = parser.getAttributeName(index).lowercase(Locale.ROOT)
                             val prefix = parser.getAttributePrefix(index)?.lowercase(Locale.ROOT)
                             val namespace = parser.getAttributeNamespace(index).orEmpty()
                             val value = parser.getAttributeValue(index).orEmpty()
-                            if (value.length > MAX_ATTRIBUTE_LENGTH) return false
+                            if (depth == 1 && prefix == null) {
+                                when (name) {
+                                    "width" -> rootWidth = value
+                                    "height" -> rootHeight = value
+                                }
+                            }
+                            if (value.length > MAX_ATTRIBUTE_LENGTH) return null
                             totalAttributeCharacters += name.length + value.length
-                            if (totalAttributeCharacters > MAX_TOTAL_ATTRIBUTE_CHARS) return false
+                            if (totalAttributeCharacters > MAX_TOTAL_ATTRIBUTE_CHARS) return null
                             if (name == "d" || name == "points") {
                                 pathDataCharacters += value.length
-                                if (pathDataCharacters > MAX_PATH_DATA_CHARS) return false
+                                if (pathDataCharacters > MAX_PATH_DATA_CHARS) return null
                             }
 
                             if (prefix == "xmlns" || (prefix == null && name == "xmlns")) {
-                                if (value !in allowedNamespaces) return false
+                                if (value !in allowedNamespaces) return null
                                 continue
                             }
-                            if (namespace.isNotEmpty() && namespace !in allowedNamespaces) return false
-                            if (namespace == XML_NAMESPACE && name == "base") return false
-                            if (name.startsWith("on")) return false
-                            if (name == "href" && !isLocalFragment(value)) return false
-                            if (name == "style" && !isSafeCss(value)) return false
-                            if (!hasOnlyLocalUrls(value)) return false
+                            if (namespace.isNotEmpty() && namespace !in allowedNamespaces) return null
+                            if (namespace == XML_NAMESPACE && name == "base") return null
+                            if (name.startsWith("on")) return null
+                            if (name == "href" && !isLocalFragment(value)) return null
+                            if (name == "style" && !isSafeCss(value)) return null
+                            if (!hasOnlyLocalUrls(value)) return null
                         }
                         if (tag == "style") styleDepth = depth
                     }
@@ -203,25 +222,25 @@ internal object SvgRasterizer {
                             styleDepth = -1
                         }
                         depth--
-                        if (depth < 0) return false
+                        if (depth < 0) return null
                         if (depth == 0) rootClosed = true
                     }
 
                     XmlPullParser.TEXT, XmlPullParser.CDSECT -> {
                         val text = parser.text.orEmpty()
                         textCharacters += text.length
-                        if (textCharacters > MAX_TEXT_CHARS) return false
-                        if (styleDepth >= 0 && !isSafeCss(text)) return false
+                        if (textCharacters > MAX_TEXT_CHARS) return null
+                        if (styleDepth >= 0 && !isSafeCss(text)) return null
                     }
 
-                    XmlPullParser.DOCDECL, XmlPullParser.PROCESSING_INSTRUCTION -> return false
-                    XmlPullParser.ENTITY_REF -> if (parser.name !in safeEntities) return false
+                    XmlPullParser.DOCDECL, XmlPullParser.PROCESSING_INSTRUCTION -> return null
+                    XmlPullParser.ENTITY_REF -> if (parser.name !in safeEntities) return null
                 }
                 event = parser.nextToken()
             }
-            rootSeen && rootClosed && depth == 0
+            if (rootSeen && rootClosed && depth == 0) RootDimensions(rootWidth, rootHeight) else null
         } catch (_: Exception) {
-            false
+            null
         }
     }
 

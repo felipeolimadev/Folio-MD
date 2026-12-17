@@ -1,5 +1,7 @@
 package com.felipeserver.nous_readitlater.sync
 
+import android.graphics.Bitmap
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import org.junit.Assert.*
@@ -76,6 +78,22 @@ class SvgRasterizerViewportTest {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    @Test fun rejectsZeroExplicitDimensionsEvenWhenViewBoxIsValid() {
+        val widthZero = """
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 width="0" height="100" viewBox="0 0 200 100">
+                <rect width="200" height="100" fill="#123456"/>
+            </svg>
+        """.trimIndent()
+        val heightZero = widthZero.replace(
+            "width=\"0\" height=\"100\"",
+            "width=\"200\" height=\"0\"",
+        )
+
+        assertNull(SvgRasterizer.rasterize(widthZero.toByteArray()))
+        assertNull(SvgRasterizer.rasterize(heightZero.toByteArray()))
     }
 
     @Test fun rejectsExtremeExplicitViewportEvenWhenViewBoxWouldHideItsRatio() {
