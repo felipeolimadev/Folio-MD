@@ -37,6 +37,8 @@ internal class DriveSyncEngine(
         "drive_v2_" + DriveV2Codec.hash(accountId.encodeToByteArray()), Context.MODE_PRIVATE),
     private val root: File = File(context.applicationContext.filesDir, "drive-v2/" + DriveV2Codec.hash(accountId.encodeToByteArray())),
     private val onDownloadProgress: (DriveDownloadProgress) -> Unit = {},
+    private val isSessionCurrent: () -> Boolean = { true },
+    private val sessionGeneration: Long = -1L,
 ) {
     private val app = context.applicationContext
     private val cache = File(root, "documents")
@@ -54,10 +56,10 @@ internal class DriveSyncEngine(
     private val lateReceiver = DriveLateMediaReceiver(File(root, "late-incoming"), accountId,
         get = ::get, active = ::active,
         classify = { repository.classifyLateMedia(accountId, it) },
-        restore = { descriptor, bytes -> repository.restoreLateSyncImage(accountId, descriptor, bytes) })
+        restore = { descriptor, bytes -> repository.restoreLateSyncImage(accountId, descriptor, bytes, isSessionCurrent) })
     private val legacyMediaRepair = DriveLegacyMediaRepair(cache, state, ::get, ::active,
         classify = { repository.classifyLateMedia(accountId, it) },
-        restore = { descriptor, bytes -> repository.restoreLateSyncImage(accountId, descriptor, bytes) })
+        restore = { descriptor, bytes -> repository.restoreLateSyncImage(accountId, descriptor, bytes, isSessionCurrent) })
     private val measuredLateTransport = object : DriveSyncTransport by drive {
         override suspend fun get(id: String) = this@DriveSyncEngine.get(id)
         override suspend fun generateId() = call { drive.generateId() }
@@ -96,7 +98,9 @@ internal class DriveSyncEngine(
         val received = lateReceiver.replay(state.getString("late_media_receive", "").orEmpty())
         active()
         check(state.edit().putString("late_media_receive", received.cursor).commit())
-        val nextMediaCursor = repository.discoverLateMediaPage(accountId, state.getString("late_media_scan", "").orEmpty())
+        val nextMediaCursor = repository.discoverLateMediaPage(
+            accountId, state.getString("late_media_scan", "").orEmpty(), sessionIsCurrent = isSessionCurrent,
+        )
         active()
         check(state.edit().putString("late_media_scan", nextMediaCursor).commit())
         publishLateMedia()
@@ -105,20 +109,28 @@ internal class DriveSyncEngine(
             " lateMediaDeferred=" + received.deferred)
         check(received.failures == 0) { "Late media transfer pending retry" }
         onDownloadProgress(DriveDownloadProgress(restored, restored))
-        check(state.edit().putLong(KEY_SUCCESS, System.currentTimeMillis()).commit())
+        active()
+        check(state.edit().putLong(KEY_SUCCESS, System.currentTimeMillis())
+            .putLong(KEY_SUCCESS_GENERATION, sessionGeneration).commit())
         Log.i("FolioSyncV2", "elapsedMs=" + (System.nanoTime() - started) / 1_000_000 +
             " requests=" + requests.get() + " downloadBytes=" + bytesIn.get() + " uploadBytes=" + bytesOut.get())
     }
 
     private suspend fun active() {
         coroutineContext.ensureActive()
-        if (repository.currentSyncAccount() != accountId) throw CancellationException("Drive account changed")
+        if (!isSessionCurrent() || repository.currentSyncAccount() != accountId) {
+            throw CancellationException("Drive session changed")
+        }
     }
 
     private suspend fun <T> call(block: suspend () -> T): T = slots.withPermit {
         active()
         requests.incrementAndGet()
-        block()
+        val result = block()
+        // A request may finish after disconnect/reconnect. Do not consume its
+        // response or start another stage under the superseded session.
+        active()
+        result
     }
     private suspend fun get(id: String): ByteArray = call { drive.get(id) }.also { bytesIn.addAndGet(it.size.toLong()) }
     private suspend fun create(id: String, name: String, mime: String, bytes: ByteArray) {
@@ -261,7 +273,7 @@ internal class DriveSyncEngine(
             }
         }
         if (changedBodies.isNotEmpty()) onDownloadProgress(DriveDownloadProgress(restored + changedBodies.size, restored))
-        compacted.map(::toChange).chunked(128).forEach { repository.applyRemoteSync(accountId, it) }
+        compacted.map(::toChange).chunked(128).forEach { repository.applyRemoteSync(accountId, it, isSessionCurrent) }
         restored += changedBodies.size
         onDownloadProgress(DriveDownloadProgress(restored, restored))
     }
@@ -389,7 +401,7 @@ internal class DriveSyncEngine(
         seen += id
         persist()
         active()
-        repository.acknowledgeSync(accountId, DriveV2Codec.strings(manifest.getJSONArray("ack")).toList())
+        repository.acknowledgeSync(accountId, DriveV2Codec.strings(manifest.getJSONArray("ack")).toList(), isSessionCurrent)
         // Atomic rename avoids leaving a half-deleted active journal on process death.
         val completed = File(root, "outgoing-complete")
         completed.deleteRecursively()
@@ -478,7 +490,7 @@ internal class DriveSyncEngine(
                             active()
                             if (!repository.restoreCurrentSyncImage(accountId, article, revision, operation,
                                     ref.getString("ref"), ref.getString("mime"),
-                                    requireNotNull(images[ref.getString("hash")]))) break
+                                    requireNotNull(images[ref.getString("hash")]), sessionIsCurrent = isSessionCurrent)) break
                         }
                     }
                     active()
@@ -519,11 +531,18 @@ internal class DriveSyncEngine(
     companion object {
         private const val INITIAL_MEDIA_RETRY = 24L * 60 * 60 * 1000
         const val KEY_SUCCESS = "last_success"
+        private const val KEY_SUCCESS_GENERATION = "last_success_generation"
         private const val SEGMENT = "folio-v2-segment-"
         private const val PACK = "folio-v2-pack-"
         private const val SNAPSHOT = "folio-v2-snapshot-"
-        fun lastSuccess(context: Context, accountId: String): Long = context.getSharedPreferences(
-            "drive_v2_" + DriveV2Codec.hash(accountId.encodeToByteArray()), Context.MODE_PRIVATE
-        ).getLong(KEY_SUCCESS, 0L)
+        fun lastSuccess(context: Context, accountId: String, generation: Long): Long {
+            val prefs = context.getSharedPreferences(
+                "drive_v2_" + DriveV2Codec.hash(accountId.encodeToByteArray()), Context.MODE_PRIVATE,
+            )
+            val storedGeneration = prefs.getLong(KEY_SUCCESS_GENERATION, Long.MIN_VALUE)
+            return prefs.getLong(KEY_SUCCESS, 0L).takeIf {
+                storedGeneration == generation || (storedGeneration == Long.MIN_VALUE && generation == 0L)
+            } ?: 0L
+        }
     }
 }

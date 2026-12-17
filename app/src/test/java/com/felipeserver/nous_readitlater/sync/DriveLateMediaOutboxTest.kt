@@ -76,6 +76,36 @@ class DriveLateMediaOutboxTest {
         } finally { db.close() }
     }
 
+    @Test fun supersededSessionCannotApplyRemoteChangesAcknowledgeOrDiscoverMedia() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        val prefs = context.getSharedPreferences("stale-session-test", Context.MODE_PRIVATE)
+        val repo = ArticleRepository(context, db.articleDao(), emptyList(), database = db, syncPreferences = prefs)
+        val id = UUID.randomUUID().toString()
+        val account = "account-generation-test"
+        try {
+            db.articleDao().upsertArticle(article(id))
+            db.offlineMediaDao().insert(OfflineMediaJob(id, "eligible_done", 1, 1))
+            repo.beginSync(account)
+            val pending = repo.readPendingSync(account).single()
+            assertTrue(runCatching {
+                repo.acknowledgeSync(account, listOf(pending.operationId)) { false }
+            }.exceptionOrNull() is CancellationException)
+            assertEquals(listOf(pending), repo.readPendingSync(account))
+
+            val remote = SyncChange(id, "remote-stale", pending.revision + 1,
+                mapOf("title" to "Must not apply"))
+            assertTrue(runCatching {
+                repo.applyRemoteSync(account, listOf(remote)) { false }
+            }.exceptionOrNull() is CancellationException)
+            assertEquals("Title", db.articleDao().getArticle(id)?.title)
+
+            assertTrue(runCatching {
+                repo.discoverLateMediaPage(account, "", sessionIsCurrent = { false })
+            }.exceptionOrNull() is CancellationException)
+            assertTrue(db.lateMediaOutboxDao().page(account, "", 10).isEmpty())
+        } finally { db.close() }
+    }
+
     @Test fun v7MigrationPreservesArticleMediaJobAndJournalSurvivesReopen() = runBlocking(Dispatchers.IO) {
         val name = "late-media-${UUID.randomUUID()}.db"
         val id = UUID.randomUUID().toString()

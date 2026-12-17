@@ -119,8 +119,16 @@ class ArticleRepository(
         })
     }
 
-    suspend fun acknowledgeSync(accountId: String, operationIds: List<String>) {
-        if (operationIds.isNotEmpty()) syncDao.acknowledge(accountId, operationIds)
+    suspend fun acknowledgeSync(
+        accountId: String, operationIds: List<String>, sessionIsCurrent: () -> Boolean = { true },
+    ) = withContext(Dispatchers.IO) {
+        if (operationIds.isEmpty()) return@withContext
+        database.withTransaction {
+            if (currentSyncAccount() != accountId || !sessionIsCurrent()) {
+                throw CancellationException("Drive session changed before acknowledging upload")
+            }
+            syncDao.acknowledge(accountId, operationIds)
+        }
     }
 
     suspend fun needsSyncContent(accountId: String, articleId: String, revision: Long, operationId: String): Boolean {
@@ -148,8 +156,9 @@ class ArticleRepository(
         accountId: String, articleId: String, revision: Long, operationId: String,
         reference: String, mime: String, bytes: ByteArray,
         eligibleOnly: Boolean = false,
+        sessionIsCurrent: () -> Boolean = { true },
     ): Boolean = database.withTransaction {
-        if (!isCurrentSyncContent(accountId, articleId, revision, operationId)) return@withTransaction false
+        if (!sessionIsCurrent() || !isCurrentSyncContent(accountId, articleId, revision, operationId)) return@withTransaction false
         val article = dao.getArticle(articleId) ?: return@withTransaction false
         val body = syncDao.states(accountId, articleId).firstOrNull { it.field == "primaryMarkdown" }
             ?.toSyncFieldStamp() ?: return@withTransaction false
@@ -168,12 +177,14 @@ class ArticleRepository(
     /** Media-only replay never changes a body stamp or resurrects a tombstone. */
     internal suspend fun restoreLateSyncImage(
         accountId: String, descriptor: DriveLateMedia, bytes: ByteArray,
+        sessionIsCurrent: () -> Boolean = { true },
     ): Boolean {
         require(bytes.size in 1..OfflineImagePolicy.MAX_IMAGE_BYTES)
         require(DriveV2Codec.hash(bytes) == descriptor.imageHash)
         require(OfflineImagePolicy.rasterMime(bytes) == descriptor.mime)
         return restoreCurrentSyncImage(accountId, descriptor.articleId, descriptor.bodyRevision,
-            descriptor.bodyOperationId, descriptor.reference, descriptor.mime, bytes, eligibleOnly = true)
+            descriptor.bodyOperationId, descriptor.reference, descriptor.mime, bytes,
+            eligibleOnly = true, sessionIsCurrent = sessionIsCurrent)
     }
 
     internal suspend fun classifyLateMedia(accountId: String, descriptor: DriveLateMedia): LateMediaDisposition =
@@ -229,11 +240,14 @@ class ArticleRepository(
      * the account-scoped caller and happens only after the whole page succeeds.
      * Journal identity is deterministic; a replay never duplicates entries.
      */
-    internal suspend fun discoverLateMediaPage(accountId: String, after: String, limit: Int = 8): String =
-        withContext(Dispatchers.IO) {
+    internal suspend fun discoverLateMediaPage(
+        accountId: String, after: String, limit: Int = 8, sessionIsCurrent: () -> Boolean = { true },
+    ): String = withContext(Dispatchers.IO) {
             require(limit in 1..8)
             fun checkAccount() {
-                if (currentSyncAccount() != accountId) throw CancellationException("Drive account changed")
+                if (currentSyncAccount() != accountId || !sessionIsCurrent()) {
+                    throw CancellationException("Drive session changed")
+                }
             }
             checkAccount()
             val ids = database.offlineMediaDao().articleIdsAfter(after, limit)
@@ -269,9 +283,13 @@ class ArticleRepository(
         }
 
     /** Apply all remote operations in one transaction; a failed page leaves neither fields nor progress partially applied. */
-    suspend fun applyRemoteSync(accountId: String, changes: List<SyncChange>) = withContext(Dispatchers.IO) {
+    suspend fun applyRemoteSync(
+        accountId: String, changes: List<SyncChange>, sessionIsCurrent: () -> Boolean = { true },
+    ) = withContext(Dispatchers.IO) {
         database.withTransaction {
-            require(currentSyncAccount() == accountId) { "A conta ativa mudou durante a sincronização." }
+            if (currentSyncAccount() != accountId || !sessionIsCurrent()) {
+                throw CancellationException("Drive session changed before applying remote changes")
+            }
             changes.forEach { change ->
                 val localClock = syncDao.clock(accountId) ?: 0L
                 if (change.revision > localClock) syncDao.setClock(SyncClockEntity(accountId, change.revision))

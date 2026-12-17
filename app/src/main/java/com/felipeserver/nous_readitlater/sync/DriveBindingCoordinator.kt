@@ -15,9 +15,11 @@ import kotlinx.coroutines.withContext
 internal class DriveBindingTransition(
     private val readSession: () -> DriveAccount?,
     private val readBinding: () -> String?,
+    private val readGeneration: () -> Long,
     private val bind: suspend (String) -> Unit,
     private val unbind: suspend (String) -> Unit,
     private val activate: (DriveAccount) -> Unit,
+    private val schedule: (String) -> Unit,
     private val clearSession: () -> Unit,
 ) {
     private val mutex = Mutex()
@@ -33,11 +35,28 @@ internal class DriveBindingTransition(
 
     suspend fun reconcile(): DriveAccount? = mutex.withLock { reconcileLocked() }
 
-    suspend fun connect(account: DriveAccount) = mutex.withLock {
+    suspend fun beginAuthorization(account: DriveAccount, attemptId: String): DriveConsentAttempt = mutex.withLock {
         val current = reconcileLocked()
-        check(current == null || current == account) { "Desconecte a conta atual antes de conectar outra." }
-        bind(account.id)
-        activate(account)
+        check(current == null || current.id == account.id) {
+            "Desconecte a conta atual antes de conectar outra."
+        }
+        DriveConsentAttempt(attemptId, account, current?.id, readGeneration())
+    }
+
+    suspend fun completeAuthorization(attempt: DriveConsentAttempt, callbackId: String): DriveAccount = mutex.withLock {
+        val current = reconcileLocked()
+        check(attempt.isCurrent(callbackId, current?.id, readGeneration())) {
+            "A sessão mudou durante a autorização. Inicie a conexão novamente."
+        }
+        if (current?.id == attempt.account.id) {
+            schedule(current.id)
+            current
+        } else {
+            check(current == null) { "A conta ativa mudou durante a autorização." }
+            bind(attempt.account.id)
+            activate(attempt.account)
+            attempt.account
+        }
     }
 
     suspend fun disconnect(accountId: String) = mutex.withLock {
@@ -56,9 +75,11 @@ internal object DriveBindingCoordinator {
         return DriveBindingTransition(
             readSession = { DriveSyncSession.read(app) },
             readBinding = repository::currentSyncAccount,
+            readGeneration = { DriveSyncSession.generation(app) },
             bind = repository::beginSync,
             unbind = repository::disconnectSync,
             activate = { DriveSyncSession.activate(app, it) },
+            schedule = { DriveSyncSession.schedule(app, it) },
             clearSession = { DriveSyncSession.disconnect(app) },
         )
     }
@@ -66,8 +87,17 @@ internal object DriveBindingCoordinator {
     suspend fun reconcile(context: Context, repository: ArticleRepository): DriveAccount? =
         withContext(Dispatchers.IO) { mutex.withLock { transition(context, repository).reconcile() } }
 
-    suspend fun connect(context: Context, repository: ArticleRepository, account: DriveAccount) =
-        withContext(Dispatchers.IO) { mutex.withLock { transition(context, repository).connect(account) } }
+    suspend fun beginAuthorization(
+        context: Context, repository: ArticleRepository, account: DriveAccount, attemptId: String,
+    ): DriveConsentAttempt = withContext(Dispatchers.IO) {
+        mutex.withLock { transition(context, repository).beginAuthorization(account, attemptId) }
+    }
+
+    suspend fun completeAuthorization(
+        context: Context, repository: ArticleRepository, attempt: DriveConsentAttempt, callbackId: String,
+    ): DriveAccount = withContext(Dispatchers.IO) {
+        mutex.withLock { transition(context, repository).completeAuthorization(attempt, callbackId) }
+    }
 
     suspend fun disconnect(context: Context, repository: ArticleRepository, accountId: String) =
         withContext(Dispatchers.IO) { mutex.withLock { transition(context, repository).disconnect(accountId) } }

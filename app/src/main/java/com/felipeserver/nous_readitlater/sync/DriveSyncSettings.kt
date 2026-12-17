@@ -42,6 +42,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
+import java.util.UUID
 
 @Composable
 internal fun DriveSyncSettings(repository: ArticleRepository) {
@@ -52,6 +53,11 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
     var candidateId by rememberSaveable { mutableStateOf<String?>(null) }
     var candidateEmail by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingConsent by rememberSaveable { mutableStateOf(false) }
+    var pendingAttemptId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingAccountId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingAccountEmail by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingExpectedActiveId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingExpectedGeneration by rememberSaveable { mutableStateOf(-1L) }
     var busy by remember { mutableStateOf(false) }
     var notice by rememberSaveable { mutableStateOf<String?>(null) }
     var lastSuccess by remember { mutableStateOf(0L) }
@@ -70,8 +76,9 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
     val candidate = candidateId?.let { id -> candidateEmail?.let { DriveAccount(id, it) } }
 
     fun launchAction(stage: String = "drive", action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
         scope.launch {
-            busy = true
             notice = null
             try {
                 action()
@@ -87,40 +94,84 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
         }
     }
 
-    suspend fun confirmConnection(account: DriveAccount) {
-        DriveBindingCoordinator.connect(app, repository, account)
-        active = account
-        candidateId = null
-        candidateEmail = null
-        notice = "Sincronização agendada."
+    fun pendingAttempt(): DriveConsentAttempt? {
+        val id = pendingAttemptId ?: return null
+        val accountId = pendingAccountId ?: return null
+        val email = pendingAccountEmail ?: return null
+        if (pendingExpectedGeneration < 0L) return null
+        return DriveConsentAttempt(
+            id, DriveAccount(accountId, email), pendingExpectedActiveId, pendingExpectedGeneration,
+        )
+    }
+
+    fun clearPendingAttempt() {
+        pendingConsent = false
+        pendingAttemptId = null
+        pendingAccountId = null
+        pendingAccountEmail = null
+        pendingExpectedActiveId = null
+        pendingExpectedGeneration = -1L
+    }
+
+    fun rememberPendingAttempt(attempt: DriveConsentAttempt) {
+        pendingAttemptId = attempt.id
+        pendingAccountId = attempt.account.id
+        pendingAccountEmail = attempt.account.email
+        pendingExpectedActiveId = attempt.expectedActiveAccountId
+        pendingExpectedGeneration = attempt.expectedGeneration
+        pendingConsent = true
     }
 
     val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        pendingConsent = false
-        val account = candidate ?: active
-        if (result.resultCode != Activity.RESULT_OK || result.data == null || account == null) {
-            notice = "Acesso ao Google Drive não concedido."
+        val attempt = pendingAttempt()
+        if (result.resultCode != Activity.RESULT_OK || result.data == null || attempt == null) {
+            clearPendingAttempt()
+            active = DriveSyncSession.read(app)
+            notice = if (attempt == null) "A autorização expirou. Inicie a conexão novamente."
+                else "Acesso ao Google Drive não concedido."
         } else {
             val data = requireNotNull(result.data)
             launchAction {
-                check(DriveAuthorization.authorizationResultFromIntent(context, data) is DriveAuthorizationResult.Granted)
-                if (account.id == active?.id) DriveSyncSession.schedule(app, account.id) else confirmConnection(account)
+                try {
+                    check(DriveAuthorization.authorizationResultFromIntent(context, data) is DriveAuthorizationResult.Granted)
+                    active = DriveBindingCoordinator.completeAuthorization(app, repository, attempt, attempt.id)
+                    candidateId = null
+                    candidateEmail = null
+                    notice = "Sincronização agendada."
+                } finally {
+                    clearPendingAttempt()
+                    active = DriveSyncSession.read(app)
+                }
             }
         }
     }
 
     fun authorize(account: DriveAccount) = launchAction {
-        when (val result = DriveAuthorization.authorize(context, account)) {
+        val attempt = DriveBindingCoordinator.beginAuthorization(app, repository, account, UUID.randomUUID().toString())
+        when (val authorization = DriveAuthorization.authorize(context, account)) {
             is DriveAuthorizationResult.Granted -> {
-                if (account.id == active?.id) {
-                    DriveSyncSession.schedule(app, account.id)
-                    notice = "Sincronização agendada."
-                } else confirmConnection(account)
+                active = DriveBindingCoordinator.completeAuthorization(app, repository, attempt, attempt.id)
+                candidateId = null
+                candidateEmail = null
+                notice = "Sincronização agendada."
             }
             is DriveAuthorizationResult.RequiresUserConsent -> {
-                pendingConsent = true
-                consentLauncher.launch(IntentSenderRequest.Builder(result.pendingIntent).build())
+                rememberPendingAttempt(attempt)
+                try {
+                    consentLauncher.launch(IntentSenderRequest.Builder(authorization.pendingIntent).build())
+                } catch (error: Exception) {
+                    clearPendingAttempt()
+                    throw error
+                }
             }
+        }
+    }
+
+    LaunchedEffect(pendingConsent, pendingAttemptId) {
+        if (pendingConsent && pendingAttempt() == null) {
+            clearPendingAttempt()
+            active = DriveSyncSession.read(app)
+            notice = "A autorização expirou. Inicie a conexão novamente."
         }
     }
 
@@ -141,7 +192,7 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
     LaunchedEffect(active?.id) {
         val account = active ?: return@LaunchedEffect
         while (true) {
-            val latestSuccess = DriveSyncEngine.lastSuccess(app, account.id)
+            val latestSuccess = DriveSyncEngine.lastSuccess(app, account.id, DriveSyncSession.generation(app))
             if (latestSuccess > lastSuccess && notice == "Sincronização agendada.") notice = null
             lastSuccess = latestSuccess
             syncState = DriveSyncSession.status(app, account.id).first

@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import java.util.UUID
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,12 +112,10 @@ fun GoogleFirstLaunchOnboarding(
 
     if (showOnboarding) {
         GoogleFirstLaunchScreen(
+            repository = repository,
             onFinished = {
                 GoogleFirstLaunchState.complete(app)
                 showOnboarding = false
-            },
-            onSyncGranted = { account ->
-                DriveBindingCoordinator.connect(app, repository, account)
             },
         )
     } else {
@@ -126,8 +125,8 @@ fun GoogleFirstLaunchOnboarding(
 
 @Composable
 private fun GoogleFirstLaunchScreen(
+    repository: ArticleRepository,
     onFinished: () -> Unit,
-    onSyncGranted: suspend (DriveAccount) -> Unit,
 ) {
     val context = LocalContext.current
     val app = remember(context) { context.applicationContext }
@@ -136,6 +135,11 @@ private fun GoogleFirstLaunchScreen(
     var profile by remember { mutableStateOf(GoogleIdentitySession.read(app)) }
     var busy by remember { mutableStateOf(false) }
     var pendingConsent by rememberSaveable { mutableStateOf(false) }
+    var pendingAttemptId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingAccountId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingAccountEmail by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingExpectedActiveId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingExpectedGeneration by rememberSaveable { mutableStateOf(-1L) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun continueOffline() {
@@ -145,8 +149,8 @@ private fun GoogleFirstLaunchScreen(
 
     fun launchAction(stage: String = "drive", action: suspend () -> Unit) {
         if (busy) return
+        busy = true
         scope.launch {
-            busy = true
             message = null
             try {
                 action()
@@ -162,20 +166,59 @@ private fun GoogleFirstLaunchScreen(
         }
     }
 
+    fun pendingAttempt(): DriveConsentAttempt? {
+        val id = pendingAttemptId ?: return null
+        val accountId = pendingAccountId ?: return null
+        val email = pendingAccountEmail ?: return null
+        if (pendingExpectedGeneration < 0L) return null
+        return DriveConsentAttempt(id, DriveAccount(accountId, email),
+            pendingExpectedActiveId, pendingExpectedGeneration)
+    }
+
+    fun clearPendingAttempt() {
+        pendingConsent = false
+        pendingAttemptId = null
+        pendingAccountId = null
+        pendingAccountEmail = null
+        pendingExpectedActiveId = null
+        pendingExpectedGeneration = -1L
+    }
+
+    fun rememberPendingAttempt(attempt: DriveConsentAttempt) {
+        pendingAttemptId = attempt.id
+        pendingAccountId = attempt.account.id
+        pendingAccountEmail = attempt.account.email
+        pendingExpectedActiveId = attempt.expectedActiveAccountId
+        pendingExpectedGeneration = attempt.expectedGeneration
+        pendingConsent = true
+    }
+
     val consentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
-        pendingConsent = false
-        val account = profile?.let { DriveAccount(it.subject, it.email) }
-        if (result.resultCode != Activity.RESULT_OK || result.data == null || account == null) {
-            message = "Acesso ao Drive não concedido. Sua biblioteca continua somente neste aparelho."
+        val attempt = pendingAttempt()
+        if (result.resultCode != Activity.RESULT_OK || result.data == null || attempt == null) {
+            clearPendingAttempt()
+            message = if (attempt == null) "A autorização expirou. Inicie novamente a conexão."
+                else "Acesso ao Drive não concedido. Sua biblioteca continua somente neste aparelho."
         } else {
             val data = requireNotNull(result.data)
             launchAction {
-                check(DriveAuthorization.authorizationResultFromIntent(context, data) is DriveAuthorizationResult.Granted)
-                onSyncGranted(account)
-                onFinished()
+                try {
+                    check(DriveAuthorization.authorizationResultFromIntent(context, data) is DriveAuthorizationResult.Granted)
+                    DriveBindingCoordinator.completeAuthorization(app, repository, attempt, attempt.id)
+                    onFinished()
+                } finally {
+                    clearPendingAttempt()
+                }
             }
+        }
+    }
+
+    LaunchedEffect(pendingConsent, pendingAttemptId) {
+        if (pendingConsent && pendingAttempt() == null) {
+            clearPendingAttempt()
+            message = "A autorização expirou. Inicie novamente a conexão."
         }
     }
 
@@ -188,15 +231,21 @@ private fun GoogleFirstLaunchScreen(
 
     fun enableDriveSync() = launchAction {
         val identity = checkNotNull(profile)
-        when (val result = DriveAuthorization.authorize(context, DriveAccount(identity.subject, identity.email))) {
+        val account = DriveAccount(identity.subject, identity.email)
+        val attempt = DriveBindingCoordinator.beginAuthorization(app, repository, account, UUID.randomUUID().toString())
+        when (val authorization = DriveAuthorization.authorize(context, account)) {
             is DriveAuthorizationResult.Granted -> {
-                val account = DriveAccount(identity.subject, identity.email)
-                onSyncGranted(account)
+                DriveBindingCoordinator.completeAuthorization(app, repository, attempt, attempt.id)
                 onFinished()
             }
             is DriveAuthorizationResult.RequiresUserConsent -> {
-                pendingConsent = true
-                consentLauncher.launch(IntentSenderRequest.Builder(result.pendingIntent).build())
+                rememberPendingAttempt(attempt)
+                try {
+                    consentLauncher.launch(IntentSenderRequest.Builder(authorization.pendingIntent).build())
+                } catch (error: Exception) {
+                    clearPendingAttempt()
+                    throw error
+                }
             }
         }
     }
