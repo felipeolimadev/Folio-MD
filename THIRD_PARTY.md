@@ -1,6 +1,6 @@
 # Atribuições de terceiros — Folio
 
-Branch `experiment/artefact-foundation`. Bibliotecas declaradas e transitivas identificadas no leitor Klead + Compose MP; créditos do Design System incluídos por sua distribuição no APK.
+Branch `main`. Bibliotecas declaradas e transitivas identificadas no leitor Klead + Compose MP e na captura/sincronização offline; créditos do Design System incluídos por sua distribuição no APK.
 
 | Componente | Autores / créditos | Licença |
 |---|---|---|
@@ -12,6 +12,7 @@ Branch `experiment/artefact-foundation`. Bibliotecas declaradas e transitivas id
 | [Fleeksoft IO / Charset](https://github.com/fleeksoft) | FLEEK SOFT e colaboradores (dependências de Ksoup) | Apache-2.0 |
 | [Stately concurrency](https://github.com/touchlab/Stately) | Touchlab e colaboradores (dependência de Ksoup) | Apache-2.0 |
 | [Coil 3.6.0](https://github.com/coil-kt/coil) | Coil contributors | Apache-2.0 |
+| [AndroidSVG 1.4](https://github.com/BigBadaboom/androidsvg) | Paul LeBeau / Cave Rock Software Ltd. | Apache-2.0 |
 | [OkHttp 4.12.0](https://github.com/square/okhttp) | Square / OkHttp contributors | Apache-2.0 |
 | [Okio](https://github.com/square/okio) | Square / Okio contributors (transitiva de OkHttp e Coil) | Apache-2.0 |
 | [Room 2.8.5](https://developer.android.com/jetpack/androidx/releases/room) | Android Open Source Project | Apache-2.0 |

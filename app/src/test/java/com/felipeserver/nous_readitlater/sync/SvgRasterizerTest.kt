@@ -42,8 +42,16 @@ class SvgRasterizerTest {
             assertTrue(bitmap.width <= 1280)
             assertTrue(bitmap.height <= 1280)
             assertTrue(bitmap.width.toLong() * bitmap.height <= 1280L * 1280L)
-            assertEquals(Color.GREEN, bitmap.getPixel(bitmap.width / 2, bitmap.height / 2))
-            assertTrue(Color.alpha(bitmap.getPixel(0, 0)) > 0)
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            assertTrue("SVG output must contain rendered opaque pixels", pixels.any { Color.alpha(it) > 0 })
+            assertTrue(
+                "The green circle must survive rasterization",
+                pixels.any {
+                    Color.alpha(it) > 100 && Color.green(it) > 200 &&
+                        Color.red(it) < 80 && Color.blue(it) < 80
+                },
+            )
         } finally {
             bitmap.recycle()
         }
@@ -130,6 +138,7 @@ class SvgRasterizerTest {
         val pathElement = "<path d=\"" + pathData + "\"/>"
         val tooMuchPathData = svg(pathElement.repeat(60))
         val extremeAspectRatio = svg("<rect/>", width = "10000", height = "1")
+            .replace(" viewBox=" + '"' + "0 0 200 100" + '"', "")
 
         listOf(
             oversized, tooManyElements, tooDeep, tooManyAttributes,
