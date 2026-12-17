@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-092] [main] **Testes:** Tipagem explícita do fixture de busca de biblioteca grande para compatibilidade com o compilador Kotlin 2.2. CI pendente.
+
 - [folio-reader-text-004] [main] **Leitor:** Adiciona pesquisa de definição e handoff de tradução ao dock de seleção, com envio explícito apenas do trecho, limites de tamanho e preservação do original. Validado no CI 50027100192 (4/4 JVM; previews claro/escuro).
 
 - [folio-capture-090] [main] **Busca:** Adiciona índice local SQLite FTS4 para artigos, notas e destaques, com migração 14→15, atualização transacional, snippets, ranking por relevância e reconstrução do índice. Validação CI pendente; interface global/navegação serão fase seguinte.

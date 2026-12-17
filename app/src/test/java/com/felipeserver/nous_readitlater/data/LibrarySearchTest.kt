@@ -176,7 +176,7 @@ class LibrarySearchTest {
             repeat(5_000) { index ->
                 db.execSQL(
                     sql,
-                    arrayOf(
+                    arrayOf<Any?>(
                         "bulk-$index", "https://example.com/bulk-$index",
                         if (index == 17) "Needle title" else "Article $index",
                         "NOUS", null, "link", null, "A shared needle phrase for search.",
