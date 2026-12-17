@@ -124,6 +124,12 @@ interface ArticleDao {
     @Query("SELECT * FROM articles WHERE id = :articleId LIMIT 1")
     fun observeArticle(articleId: String): Flow<ArticleEntity?>
 
+    @Query("SELECT DISTINCT snapshotFile FROM articles WHERE snapshotFile IS NOT NULL")
+    suspend fun snapshotNames(): List<String>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM articles WHERE snapshotFile = :name)")
+    suspend fun hasSnapshot(name: String): Boolean
+
     @Query("SELECT id FROM articles")
     suspend fun mediaArticleIds(): List<String>
 

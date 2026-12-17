@@ -206,3 +206,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-capture-026] [main] **Melhorias:** Exibe orientações de falha de captura no card, na adição manual e na fila de salvamentos. Usa ícone de texto para seleção literal. Validação visual pendente.
 
 - [folio-capture-027] [main] **Correções:** Reutiliza artigo salvo quando apenas a caixa da origem ou a porta HTTP(S) padrão difere; preserva caminho, consulta, fragmento, URL original e progresso de leitura. Não mescla duplicatas históricas. Validação pendente.
+
+- [folio-capture-028] [main] **Correções:** Limita a leitura de snapshots HTML comprimidos, trata arquivos ausentes ou corrompidos como indisponíveis e prepara limpeza periódica conservadora de arquivos órfãos, preservando capturas referenciadas. Validação pendente.

@@ -144,6 +144,7 @@ class CaptureQueueRepairWorker(context: Context, params: WorkerParameters) : Cor
         return try {
             CaptureQueueScheduler(applicationContext).repairPending()
             CaptureFailureAlerts.refresh(applicationContext)
+            (applicationContext as ReaderApplication).articleRepository.cleanupSnapshots()
             OfflineMediaScheduler(applicationContext).recover()
             com.felipeserver.nous_readitlater.sync.cleanupOfflineMedia(
                 ArticleDatabase.get(applicationContext),

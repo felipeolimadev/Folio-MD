@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.channels.awaitClose
 import org.json.JSONObject
 import org.json.JSONArray
-import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
@@ -39,8 +38,6 @@ import java.net.URI
 import java.net.URL
 import java.nio.charset.CharacterCodingException
 import java.util.UUID
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
 
 data class FetchedHtml(val html: String, val finalUrl: String)
 
@@ -538,6 +535,19 @@ class ArticleRepository(
         catch (_: Exception) { /* optional prewarming cannot invalidate a committed capture */ }
     }
 
+    /** Do not race the local capture's snapshot-write/Room-commit window. */
+    internal suspend fun cleanupSnapshots(): Int = withContext(Dispatchers.IO) {
+        captureMutex.withLock {
+            val referenced = dao.snapshotNames().toHashSet()
+            snapshotStore.cleanupOrphans(referenced) { name ->
+                database.withTransaction {
+                    if (dao.hasSnapshot(name.removeSuffix(".tmp")) || dao.hasSnapshot(name)) false
+                    else snapshotStore.deleteOrphan(name)
+                }
+            }
+        }
+    }
+
     suspend fun reprocess(articleId: String, processorId: ProcessorId) = withContext(Dispatchers.IO) {
         val article = dao.getArticle(articleId) ?: throw IllegalArgumentException("Artigo não encontrado.")
         val snapshot = article.snapshotFile?.let(snapshotStore::read)
@@ -581,7 +591,11 @@ class ArticleRepository(
             currentSyncAccount()?.let { enqueueSync(it, articleId, mapOf("deleted" to "true")) }
             dao.deleteArticle(articleId)
         }
-        article?.snapshotFile?.let(snapshotStore::delete)
+        article?.snapshotFile?.let { name ->
+            database.withTransaction {
+                if (!dao.hasSnapshot(name)) snapshotStore.delete(name)
+            }
+        }
         previewStore.delete(articleId)
     }
 
@@ -873,33 +887,6 @@ class HttpHtmlFetcher : HtmlFetcher {
         const val READ_TIMEOUT_MS = 20_000
         const val MAX_REDIRECTS = 5
         const val MAX_HTML_BYTES = 10 * 1024 * 1024
-    }
-}
-
-private class HtmlSnapshotStore(private val directory: File) {
-    fun write(articleId: String, html: String): String {
-        directory.mkdirs()
-        val fileName = "$articleId.html.gz"
-        val target = File(directory, fileName)
-        val temporary = File(directory, "$fileName.tmp")
-        try {
-            GZIPOutputStream(temporary.outputStream().buffered()).use { it.write(html.toByteArray(Charsets.UTF_8)) }
-            if (!temporary.renameTo(target)) throw IllegalStateException("Não foi possível salvar a captura local.")
-        } finally {
-            temporary.delete()
-        }
-        return fileName
-    }
-
-    fun read(fileName: String): String {
-        require(fileName.matches(Regex("[a-fA-F0-9-]+\\.html\\.gz"))) { "Caminho de captura inválido." }
-        val file = File(directory, fileName)
-        require(file.canonicalFile.parentFile == directory.canonicalFile) { "Caminho de captura inválido." }
-        return GZIPInputStream(BufferedInputStream(file.inputStream())).bufferedReader(Charsets.UTF_8).use { it.readText() }
-    }
-
-    fun delete(fileName: String) {
-        if (fileName.matches(Regex("[a-fA-F0-9-]+\\.html\\.gz"))) File(directory, fileName).delete()
     }
 }
 
