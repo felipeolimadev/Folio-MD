@@ -3,6 +3,9 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-061] [main] **Validação:** Captura HTML img/src e srcset, incluindo source em picture, validada com 249/249 testes JVM; parser ignora código e preserva descritores/atributos.
+- [folio-capture-062] [main] **Correções:** Corrige o cursor mutável do tokenizer HTML antes da validação JVM completa da captura HTML.
+
 - [folio-capture-060] [main] **Offline:** Captura imagens HTML img/src e srcset de img/source em picture, preservando descritores e atributos durante a substituição local. Validação pendente.
 
 - [folio-capture-059] [main] **Offline:** Suporta imagens Markdown reference-style (full/collapsed/shortcut), preservando definições compartilhadas com links e títulos na renderização local. Validado no CI 49978611076 (247/247 JVM).
