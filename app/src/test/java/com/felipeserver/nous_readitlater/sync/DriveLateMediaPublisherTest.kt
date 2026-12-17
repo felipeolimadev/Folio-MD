@@ -76,6 +76,72 @@ class DriveLateMediaPublisherTest {
         assertArrayEquals(image.bytes, descriptor.verifyImage(drive.get(descriptor.packId)))
     }
 
+    @Test fun conflictingReservedPackIdIsReplacedWithoutOverwritingRemoteObject() = runBlocking {
+        val drive = MemoryDrive()
+        val foreign = byteArrayOf(9, 8, 7)
+        drive.objects["reserved-1"] = "foreign-object" to foreign
+        val image = image()
+        val entry = lateMediaEntry("account-a", "article", 1L, "body", image)
+        val publisher = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { true }, { image })
+
+        assertEquals(LateMediaPublishResult.Published, publisher.publish(entry))
+        assertArrayEquals(foreign, drive.get("reserved-1"))
+        val pack = drive.objects.entries.single { it.value.first.startsWith("folio-v2-pack-") }
+        assertNotEquals("reserved-1", pack.key)
+        val descriptorWire = drive.objects.values.single { it.first.startsWith(DriveLateMedia.PREFIX) }
+        val descriptor = DriveLateMedia.decode(descriptorWire.first, descriptorWire.second)
+        assertEquals(pack.key, descriptor.packId)
+        assertEquals(4, drive.generated)
+        assertTrue(File(File(File(temporary.root, DriveV2Codec.hash("account-a".encodeToByteArray())), "receipts"), entry.id).isFile)
+    }
+
+    @Test fun conflictingReservedDescriptorIdIsReplacedWithoutOverwritingRemoteObject() = runBlocking {
+        val drive = MemoryDrive()
+        val foreign = byteArrayOf(4, 5, 6)
+        drive.objects["reserved-2"] = "foreign-object" to foreign
+        val image = image()
+        val entry = lateMediaEntry("account-a", "article", 1L, "body", image)
+        val publisher = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { true }, { image })
+
+        assertEquals(LateMediaPublishResult.Published, publisher.publish(entry))
+        assertArrayEquals(foreign, drive.get("reserved-2"))
+        assertTrue(drive.objects.containsKey("reserved-1"))
+        val descriptorEntry = drive.objects.entries.single { it.value.first.startsWith(DriveLateMedia.PREFIX) }
+        assertNotEquals("reserved-2", descriptorEntry.key)
+        val descriptor = DriveLateMedia.decode(descriptorEntry.value.first, descriptorEntry.value.second)
+        assertEquals("reserved-1", descriptor.packId)
+        assertEquals(3, drive.generated)
+    }
+
+    @Test fun repeatedReplacementPackConflictDefersWithRewrittenStageAndResumesSameIds() = runBlocking {
+        val drive = MemoryDrive()
+        val originalForeign = byteArrayOf(1, 2, 3)
+        val replacementForeign = byteArrayOf(4, 5, 6)
+        drive.objects["reserved-1"] = "original-foreign" to originalForeign
+        drive.objects["reserved-3"] = "replacement-foreign" to replacementForeign
+        val image = image()
+        val entry = lateMediaEntry("account-a", "article", 1L, "body", image)
+        var clock = 100_000L
+        fun publisher() = DriveLateMediaPublisher(temporary.root, "account-a", drive, {}, { true }, { image }, now = { clock })
+
+        assertEquals(LateMediaPublishResult.Deferred, publisher().publish(entry))
+        assertNull(publisher().pendingEntry())
+        assertArrayEquals(originalForeign, drive.get("reserved-1"))
+        assertArrayEquals(replacementForeign, drive.get("reserved-3"))
+        assertEquals(4, drive.generated)
+
+        clock += DriveLateMediaPublisher.RETRY_DELAY
+        drive.objects.remove("reserved-3")
+        assertEquals(LateMediaPublishResult.Published, publisher().publish(entry))
+        assertEquals(4, drive.generated)
+        assertArrayEquals(originalForeign, drive.get("reserved-1"))
+        val pack = drive.objects.entries.single { it.value.first.startsWith("folio-v2-pack-") }
+        assertEquals("reserved-3", pack.key)
+        val descriptorWire = drive.objects.values.single { it.first.startsWith(DriveLateMedia.PREFIX) }
+        val descriptor = DriveLateMedia.decode(descriptorWire.first, descriptorWire.second)
+        assertEquals("reserved-3", descriptor.packId)
+    }
+
     @Test fun bodyChangeDuringPackUploadDoesNotPublishDescriptor() = runBlocking {
         val drive = MemoryDrive()
         val image = image()

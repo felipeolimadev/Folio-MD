@@ -13,7 +13,8 @@ internal enum class LateMediaPublishResult { Published, AlreadyPublished, Stale,
 /**
  * One account-scoped, immutable outgoing stage. No network publication precedes
  * the durable stage. Caller serializes sessions as in DriveSyncWorker.
- * Remote conflicts are deferred independently; transient errors retain the active stage.
+ * Confirmed occupied generated IDs are replaced without overwriting remote bytes. Name/hash
+ * mismatches and unavailable IDs remain deferred; transient errors retain the active stage.
  */
 internal class DriveLateMediaPublisher(
     root: File,
@@ -103,6 +104,67 @@ internal class DriveLateMediaPublisher(
         }
     }
 
+    private fun persistStage(stage: Stage) {
+        val raw = JSONObject().put("account", accountId).put("entryId", stage.entry.id)
+            .put("descriptorId", stage.descriptorId).put("reusedPack", stage.reusedPack)
+            .put("descriptor", Base64.getEncoder().encodeToString(stage.descriptorBytes))
+            .put("pack", Base64.getEncoder().encodeToString(stage.pack)).toString().encodeToByteArray()
+        require(raw.size <= MAX_STAGE)
+        DriveV2Codec.atomicWrite(pending, raw)
+    }
+
+    /** A 409 is idempotent only when the reserved ID already contains these exact bytes. */
+    private suspend fun createOrVerifyStageObject(
+        id: String, name: String, mime: String, bytes: ByteArray,
+    ): Boolean {
+        active()
+        try {
+            drive.create(id, name, mime, bytes)
+            return true
+        } catch (conflict: DriveApiException) {
+            if (conflict.statusCode != 409) throw conflict
+            active()
+            return drive.get(id).contentEquals(bytes)
+        }
+    }
+
+    /**
+     * A reserved pack ID occupied by different bytes cannot be overwritten. Allocate a fresh pack
+     * and descriptor ID, then persist the rewritten immutable stage before any further upload.
+     */
+    private suspend fun replacePackId(stage: Stage): Stage {
+        active()
+        val packId = drive.generateId()
+        require(DriveV2Codec.validId(packId) &&
+            packId != stage.descriptor.packId && packId != stage.descriptorId)
+        active()
+        val descriptor = stage.descriptor.copy(packId = packId)
+        val descriptorBytes = descriptor.encode()
+        val descriptorId = drive.generateId()
+        require(DriveV2Codec.validId(descriptorId) &&
+            descriptorId != packId && descriptorId != stage.descriptorId &&
+            descriptorId != stage.descriptor.packId)
+        val replacement = stage.copy(
+            descriptorId = descriptorId,
+            descriptor = descriptor,
+            descriptorBytes = descriptorBytes,
+            reusedPack = false,
+        )
+        persistStage(replacement)
+        return replacement
+    }
+
+    /** A descriptor ID conflict changes no payload; only its reserved ID needs replacement. */
+    private suspend fun replaceDescriptorId(stage: Stage): Stage {
+        active()
+        val descriptorId = drive.generateId()
+        require(DriveV2Codec.validId(descriptorId) &&
+            descriptorId != stage.descriptorId && descriptorId != stage.descriptor.packId)
+        val replacement = stage.copy(descriptorId = descriptorId)
+        persistStage(replacement)
+        return replacement
+    }
+
     /** Resume this item before selecting another outbox row. */
     fun pendingEntry(): LateMediaOutboxEntry? = try {
         readStage()?.entry
@@ -146,13 +208,7 @@ internal class DriveLateMediaPublisher(
         require(DriveV2Codec.validId(descriptorId))
         active()
         if (!isCurrent(entry)) return null
-        val raw = JSONObject().put("account", accountId).put("entryId", entry.id)
-            .put("descriptorId", descriptorId).put("reusedPack", existing != null)
-            .put("descriptor", Base64.getEncoder().encodeToString(bytes))
-            .put("pack", Base64.getEncoder().encodeToString(pack)).toString().encodeToByteArray()
-        require(raw.size <= MAX_STAGE)
-        DriveV2Codec.atomicWrite(pending, raw)
-        return Stage(entry, descriptorId, descriptor, bytes, pack, existing != null)
+        return Stage(entry, descriptorId, descriptor, bytes, pack, existing != null).also(::persistStage)
     }
 
     private fun parked(entry: LateMediaOutboxEntry): File {
@@ -311,17 +367,32 @@ internal class DriveLateMediaPublisher(
             if (saved != null) check(pending.delete())
             return LateMediaPublishResult.Stale
         }
-        val staged = saved ?: stage(entry) ?: return LateMediaPublishResult.Missing
+        var staged = saved ?: stage(entry) ?: return LateMediaPublishResult.Missing
         active()
         if (!isCurrent(entry)) {
             check(pending.delete())
             return LateMediaPublishResult.Stale
         }
-        val descriptor = staged.descriptor
         if (staged.reusedPack) {
-            if (!drive.get(descriptor.packId).contentEquals(staged.pack)) throw RemoteMismatch()
+            if (!drive.get(staged.descriptor.packId).contentEquals(staged.pack)) throw RemoteMismatch()
         } else {
-            createOrVerify(drive, descriptor.packId, PACK_PREFIX + descriptor.packHash, "application/zip", staged.pack)
+            val packName = PACK_PREFIX + staged.descriptor.packHash
+            if (!createOrVerifyStageObject(
+                    staged.descriptor.packId, packName, "application/zip", staged.pack,
+                )
+            ) {
+                staged = replacePackId(staged)
+                active()
+                if (!isCurrent(entry)) {
+                    check(pending.delete())
+                    return LateMediaPublishResult.Stale
+                }
+                if (!createOrVerifyStageObject(
+                        staged.descriptor.packId, PACK_PREFIX + staged.descriptor.packHash,
+                        "application/zip", staged.pack,
+                    )
+                ) throw DriveApiException(409, "A replacement media pack ID is already occupied.")
+            }
         }
         active()
         // A body change during the pack upload must not publish a stale descriptor.
@@ -329,8 +400,22 @@ internal class DriveLateMediaPublisher(
             check(pending.delete())
             return LateMediaPublishResult.Stale
         }
-        createOrVerify(drive, staged.descriptorId, DriveLateMedia.PREFIX + DriveV2Codec.hash(staged.descriptorBytes),
-            "application/gzip", staged.descriptorBytes)
+        val descriptorName = DriveLateMedia.PREFIX + DriveV2Codec.hash(staged.descriptorBytes)
+        if (!createOrVerifyStageObject(
+                staged.descriptorId, descriptorName, "application/gzip", staged.descriptorBytes,
+            )
+        ) {
+            staged = replaceDescriptorId(staged)
+            active()
+            if (!isCurrent(entry)) {
+                check(pending.delete())
+                return LateMediaPublishResult.Stale
+            }
+            if (!createOrVerifyStageObject(
+                    staged.descriptorId, descriptorName, "application/gzip", staged.descriptorBytes,
+                )
+            ) throw DriveApiException(409, "A replacement media descriptor ID is already occupied.")
+        }
         active()
         // Receipt first: a crash before stage removal is safe to replay.
         DriveV2Codec.atomicWrite(receipt, entry.id.encodeToByteArray())
