@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [folio-capture-088] [main] **Leitor:** Adiciona presets tipográficos Editorial/Compacto/Relaxado e tema de leitura Sistema/Sépia persistido separadamente do tema global, com paleta adaptativa claro/escuro e controles acessíveis/roláveis. Validação pendente.
+
 - [folio-capture-087] [main] **Testes:** Reconstrói fixtures de migração Room v5–v11 removendo apenas colunas introduzidas depois da versão-alvo, preservando dados e mantendo migrations de produção estritas. Validado no CI 50012720023 (32/32) e na suíte completa 50013249544 (326/326 JVM).
 
 - [folio-capture-086] [main] **Biblioteca:** Persiste favoritos no Room (migração 12→13), sincroniza isFavorite como campo independente e substitui o estado efêmero no leitor. Validado na suíte completa 50013249544 (326/326 JVM).

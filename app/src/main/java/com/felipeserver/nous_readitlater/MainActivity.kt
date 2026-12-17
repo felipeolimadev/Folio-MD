@@ -197,6 +197,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -351,6 +352,9 @@ class MainActivity : ComponentActivity() {
                     ).storedValue,
                 )
             }
+            var readerTheme by rememberSaveable {
+                mutableStateOf(ReaderThemeStore.read(this@MainActivity))
+            }
             var reduceTransparency by rememberSaveable {
                 mutableStateOf(
                     getSharedPreferences("nous_preferences", MODE_PRIVATE)
@@ -412,6 +416,7 @@ class MainActivity : ComponentActivity() {
                             readerUseSerif = readerUseSerif,
                             readerFontSizeSp = readerFontSizeSp,
                             readerLineSpacing = ReaderLineSpacing.fromStoredValue(readerLineSpacingValue),
+                            readerTheme = readerTheme,
                             reduceTransparency = reduceTransparency,
                             onThemeChoice = { choice ->
                                 themeChoice = choice
@@ -440,6 +445,10 @@ class MainActivity : ComponentActivity() {
                                     .putInt("reader_font_size_sp", clampedFont)
                                     .putString("reader_line_spacing", lineSpacing.storedValue)
                                     .apply()
+                            },
+                            onReaderThemeChange = { selected ->
+                                readerTheme = selected
+                                ReaderThemeStore.save(this@MainActivity, selected)
                             },
                             onShareConsumed = { shareId -> if (pendingShare?.id == shareId) pendingShare = null },
                         )
@@ -510,12 +519,14 @@ private fun ReaderApp(
     readerUseSerif: Boolean,
     readerFontSizeSp: Int,
     readerLineSpacing: ReaderLineSpacing,
+    readerTheme: ReaderThemeChoice = ReaderThemeChoice.System,
     reduceTransparency: Boolean,
     onThemeChoice: (AppThemeChoice) -> Unit,
     onReduceTransparencyChange: (Boolean) -> Unit,
     onContourChange: (GlassContour) -> Unit,
     onPerformanceChange: (GlassPerformanceProfile) -> Unit,
     onReaderTypographyChange: (Boolean, Int, ReaderLineSpacing) -> Unit,
+    onReaderThemeChange: (ReaderThemeChoice) -> Unit = {},
     onShareConsumed: (String) -> Unit,
     captureDestination: String? = null,
     onCaptureDestinationConsumed: () -> Unit = {},
@@ -1176,7 +1187,9 @@ private fun ReaderApp(
                     useSerif = readerUseSerif,
                     fontSizeSp = readerFontSizeSp,
                     lineSpacing = readerLineSpacing,
+                    readerTheme = readerTheme,
                     onTypographyChange = onReaderTypographyChange,
+                    onReaderThemeChange = onReaderThemeChange,
                     onTypographySheetChange = { showReaderTypography = it },
                     onFavorite = { setArticleFavorite(currentArticle, currentArticle.saved?.isFavorite != true) },
                     onBack = { screen = previousScreen },
@@ -1935,7 +1948,9 @@ private fun ArticleScreen(
     useSerif: Boolean,
     fontSizeSp: Int,
     lineSpacing: ReaderLineSpacing,
+    readerTheme: ReaderThemeChoice = ReaderThemeChoice.System,
     onTypographyChange: (Boolean, Int, ReaderLineSpacing) -> Unit,
+    onReaderThemeChange: (ReaderThemeChoice) -> Unit = {},
     onTypographySheetChange: (Boolean) -> Unit = {},
     onBack: () -> Unit = {},
     onToggleRead: () -> Unit = {},
@@ -2188,26 +2203,29 @@ private fun ArticleScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(FolioPalette.Canvas).padding(top = statusBarInset)) {
-        MarkdownArticle(
-            markdown = contentMarkdown,
-            document = document,
-            managedDocument = true,
-            lazyListState = scrollState,
-            focusItem = focusItem,
-            savedHighlightFragments = savedHighlightFragments,
-            onQuoteSelected = onQuoteSelected,
-            onHighlightSelected = onHighlightSelected,
-            onSpeakSelected = onSpeakSelected,
-            selectionState = selectionState,
-            header = readerHeader,
-            articleId = article.saved?.id,
-            renderer = MarkdownRenderer.fromStoredValue(selectedMarkdownRenderer),
-            modifier = Modifier.fillMaxWidth().weight(1f).nestedScroll(readerControlsScroll),
-            useSerif = useSerif,
-            fontSizeSp = fontSizeSp,
-            lineSpacing = lineSpacing,
-        )
+    val readerColors = readerColorScheme(readerTheme, MaterialTheme.colorScheme)
+    Column(Modifier.fillMaxSize().background(readerColors.background).padding(top = statusBarInset)) {
+        ReaderContentTheme(readerTheme) {
+            MarkdownArticle(
+                markdown = contentMarkdown,
+                document = document,
+                managedDocument = true,
+                lazyListState = scrollState,
+                focusItem = focusItem,
+                savedHighlightFragments = savedHighlightFragments,
+                onQuoteSelected = onQuoteSelected,
+                onHighlightSelected = onHighlightSelected,
+                onSpeakSelected = onSpeakSelected,
+                selectionState = selectionState,
+                header = readerHeader,
+                articleId = article.saved?.id,
+                renderer = MarkdownRenderer.fromStoredValue(selectedMarkdownRenderer),
+                modifier = Modifier.fillMaxWidth().weight(1f).nestedScroll(readerControlsScroll),
+                useSerif = useSerif,
+                fontSizeSp = fontSizeSp,
+                lineSpacing = lineSpacing,
+            )
+        }
     }
 
     if (showTypographySheet) {
@@ -2216,7 +2234,9 @@ private fun ArticleScreen(
                 useSerif = useSerif,
                 fontSizeSp = fontSizeSp,
                 lineSpacing = lineSpacing,
+                readerTheme = readerTheme,
                 onTypographyChange = onTypographyChange,
+                onReaderThemeChange = onReaderThemeChange,
             )
         }
     }
@@ -2301,17 +2321,22 @@ internal fun ReaderTopActions(
 }
 
 @Composable
-private fun ReaderTypographySheetContent(
+internal fun ReaderTypographySheetContent(
     useSerif: Boolean,
     fontSizeSp: Int,
     lineSpacing: ReaderLineSpacing,
+    readerTheme: ReaderThemeChoice = ReaderThemeChoice.System,
     onTypographyChange: (Boolean, Int, ReaderLineSpacing) -> Unit,
+    onReaderThemeChange: (ReaderThemeChoice) -> Unit = {},
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(max = 560.dp)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp)
-            .padding(top = 8.dp, bottom = 28.dp),
+            .padding(top = 8.dp, bottom = 28.dp)
+            .testTag("reader-typography-sheet"),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
@@ -2324,7 +2349,69 @@ private fun ReaderTypographySheetContent(
                 style = MaterialTheme.typography.titleLarge,
                 color = FolioPalette.Ink,
             )
-            GlassTextAction("Redefinir", { onTypographyChange(true, 17, ReaderLineSpacing.Comfortable) }, accent = FolioPalette.Olive)
+            GlassTextAction("Redefinir", {
+                onTypographyChange(true, 17, ReaderLineSpacing.Comfortable)
+                onReaderThemeChange(ReaderThemeChoice.System)
+            }, accent = FolioPalette.Olive)
+        }
+
+        Text("Predefinições", style = MaterialTheme.typography.titleSmall, color = FolioPalette.Ink)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReaderTypographyPreset.entries.forEach { preset ->
+                val selected = useSerif == preset.useSerif &&
+                    fontSizeSp == preset.fontSizeSp && lineSpacing == preset.lineSpacing
+                FolioChoice(
+                    selected = selected,
+                    onClick = { onTypographyChange(preset.useSerif, preset.fontSizeSp, preset.lineSpacing) },
+                    modifier = Modifier.weight(1f).heightIn(min = 54.dp)
+                        .semantics { this.selected = selected }
+                        .testTag("reader-preset-" + preset.storedValue),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            preset.label,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = if (selected) FolioPalette.Ink else FolioPalette.Secondary,
+                            maxLines = 1,
+                        )
+                        Text(
+                            preset.fontSizeSp.toString() + " sp · " + preset.lineSpacing.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FolioPalette.Tertiary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
+        Text("Tema de leitura", style = MaterialTheme.typography.titleSmall, color = FolioPalette.Ink)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReaderThemeChoice.entries.forEach { option ->
+                val selected = readerTheme == option
+                FolioChoice(
+                    selected = selected,
+                    onClick = { onReaderThemeChange(option) },
+                    modifier = Modifier.weight(1f).heightIn(min = 42.dp)
+                        .semantics { this.selected = selected }
+                        .testTag("reader-theme-" + option.storedValue),
+                ) {
+                    Text(
+                        option.label,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = if (selected) FolioPalette.Ink else FolioPalette.Secondary,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
