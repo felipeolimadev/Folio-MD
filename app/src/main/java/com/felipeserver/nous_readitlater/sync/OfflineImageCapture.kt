@@ -50,6 +50,12 @@ internal object MarkdownMediaReferences {
     private val referenceDefinition = Regex(
         """^ {0,3}\[([^]]+)]\s*:\s*(<[^>]+>|(?:\\.|[^\s])+)(\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$""",
     )
+    private val referenceDefinitionLabel = Regex("""^ {0,3}\[([^]]+)]\s*:\s*$""")
+    private val referenceDestination = Regex(
+        """^ {0,3}(<[^>]+>|(?:\\.|[^\s])+)(\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$""",
+    )
+    private val referenceTitle = Regex("""(?:"[^"]*"|'[^']*'|\([^)]*\))""")
+    private val referenceQuotedTitle = Regex("""(?:"[^"]*"|'[^']*')""")
     private val srcsetDescriptor = Regex("""(?:\d+w|\d+(?:\.\d+)?x)""")
     private val ignoredHtmlTags = setOf("script", "style", "pre", "code")
 
@@ -293,42 +299,153 @@ internal object MarkdownMediaReferences {
         return references
     }
 
+    private data class ContainerLine(val content: String, val quoteDepth: Int)
+
+    /** Strip CommonMark blockquote markers while retaining the remaining indentation. */
+    private fun stripBlockQuotePrefix(line: String): ContainerLine {
+        var cursor = 0
+        var quoteDepth = 0
+        while (cursor < line.length) {
+            val start = cursor
+            while (cursor < line.length && line[cursor] == ' ' && cursor - start < 4) cursor++
+            val indent = cursor - start
+            if (indent > 3 || cursor >= line.length || line[cursor] != '>') {
+                cursor = start
+                break
+            }
+            quoteDepth++
+            cursor++
+            if (cursor < line.length && (line[cursor] == ' ' || line[cursor] == '\t')) cursor++
+        }
+        return ContainerLine(line.substring(cursor), quoteDepth)
+    }
+
+    private fun isFenceStart(content: String): Boolean {
+        val indent = content.takeWhile { it == ' ' }.length
+        if (indent > 3) return false
+        val candidate = content.drop(indent)
+        val marker = candidate.firstOrNull() ?: return false
+        return (marker == 96.toChar() || marker == '~') && candidate.takeWhile { it == marker }.length >= 3
+    }
+
     private fun referenceDefinitions(markdown: String): Map<String, Definition> {
         val definitions = linkedMapOf<String, Definition>()
+        val source = markdown.lineSequence().iterator()
+        val buffered = ArrayDeque<String>()
+        fun ensure(offset: Int): Boolean {
+            while (buffered.size <= offset && source.hasNext()) buffered.addLast(source.next())
+            return buffered.size > offset
+        }
+        fun peek(offset: Int): String? = if (ensure(offset)) buffered.elementAt(offset) else null
+        fun consume(count: Int) {
+            repeat(count) { if (buffered.isNotEmpty()) buffered.removeFirst() }
+        }
+
         var fenceCharacter: Char? = null
         var fenceLength = 0
-        for (line in markdown.lineSequence()) {
-            val indent = line.takeWhile { it == ' ' }.length
-            val content = line.drop(indent)
+        var fenceQuoteDepth = 0
+        while (ensure(0)) {
+            val container = stripBlockQuotePrefix(buffered.first())
+            val indent = container.content.takeWhile { it == ' ' }.length
+            val content = container.content
+
             if (fenceCharacter != null) {
-                if (indent <= 3) {
-                    val run = content.takeWhile { it == fenceCharacter }.length
-                    if (run >= fenceLength && content.drop(run).isBlank()) {
-                        fenceCharacter = null
-                        fenceLength = 0
+                // A fenced block inside a blockquote ends when the quote container ends.
+                if (container.quoteDepth < fenceQuoteDepth) {
+                    fenceCharacter = null
+                    fenceLength = 0
+                    fenceQuoteDepth = 0
+                } else {
+                    if (container.quoteDepth == fenceQuoteDepth && indent <= 3) {
+                        val fenceLine = content.drop(indent)
+                        val run = fenceLine.takeWhile { it == fenceCharacter }.length
+                        if (run >= fenceLength && fenceLine.drop(run).isBlank()) {
+                            fenceCharacter = null
+                            fenceLength = 0
+                            fenceQuoteDepth = 0
+                        }
                     }
+                    consume(1)
+                    continue
                 }
-                continue
             }
-            if (indent <= 3 && content.isNotEmpty()) {
-                val marker = content.first()
+
+            val fenceLine = content.drop(indent)
+            if (indent <= 3 && fenceLine.isNotEmpty()) {
+                val marker = fenceLine.first()
                 if (marker == 96.toChar() || marker == '~') {
-                    val run = content.takeWhile { it == marker }.length
+                    val run = fenceLine.takeWhile { it == marker }.length
                     if (run >= 3) {
                         fenceCharacter = marker
                         fenceLength = run
+                        fenceQuoteDepth = container.quoteDepth
+                        consume(1)
                         continue
                     }
                 }
             }
-            val match = referenceDefinition.matchEntire(line) ?: continue
-            val label = normalizeLabel(match.groupValues[1])
-            if (label.isEmpty() || definitions.containsKey(label)) continue
-            val rawDestination = match.groupValues[2]
-            val destination = if (rawDestination.startsWith("<") && rawDestination.endsWith(">")) {
-                rawDestination.substring(1, rawDestination.length - 1)
-            } else rawDestination
-            definitions[label] = Definition(destination, match.groups[3]?.value)
+
+            val sameLine = referenceDefinition.matchEntire(content)
+            val labelOnly = if (sameLine == null) referenceDefinitionLabel.matchEntire(content) else null
+            if (sameLine == null && labelOnly == null) {
+                consume(1)
+                continue
+            }
+
+            val label = normalizeLabel(sameLine?.groupValues?.get(1) ?: labelOnly!!.groupValues[1])
+            if (label.isEmpty()) {
+                consume(1)
+                continue
+            }
+
+            var rawDestination: String
+            var titleSuffix: String? = null
+            var consumed = 1
+            if (sameLine != null) {
+                rawDestination = sameLine.groupValues[2]
+                titleSuffix = sameLine.groups[3]?.value
+                if (titleSuffix == null && referenceQuotedTitle.matches(rawDestination)) {
+                    consume(1)
+                    continue
+                }
+            } else {
+                val destinationLine = peek(1)?.let(::stripBlockQuotePrefix)
+                if (destinationLine == null || destinationLine.quoteDepth != container.quoteDepth ||
+                    isFenceStart(destinationLine.content)
+                ) {
+                    consume(1)
+                    continue
+                }
+                val destinationMatch = referenceDestination.matchEntire(destinationLine.content)
+                if (destinationMatch == null || referenceQuotedTitle.matches(destinationMatch.groupValues[1])) {
+                    consume(1)
+                    continue
+                }
+                rawDestination = destinationMatch.groupValues[1]
+                titleSuffix = destinationMatch.groups[2]?.value
+                consumed = 2
+            }
+
+            // CommonMark permits the title on the line after the destination.
+            if (titleSuffix == null) {
+                val titleLine = peek(consumed)?.let(::stripBlockQuotePrefix)
+                if (titleLine != null && titleLine.quoteDepth == container.quoteDepth) {
+                    val titleIndent = titleLine.content.takeWhile { it == ' ' }.length
+                    val title = titleLine.content.drop(titleIndent)
+                    if (titleIndent <= 3 && referenceTitle.matches(title)) {
+                        titleSuffix = " $title"
+                        consumed++
+                    }
+                }
+            }
+
+            if (!definitions.containsKey(label)) {
+                val destination = if (rawDestination.startsWith("<") && rawDestination.endsWith(">")) {
+                    rawDestination.substring(1, rawDestination.length - 1)
+                } else rawDestination
+                if (destination.isNotBlank()) definitions[label] = Definition(destination, titleSuffix)
+            }
+            consume(consumed)
         }
         return definitions
     }

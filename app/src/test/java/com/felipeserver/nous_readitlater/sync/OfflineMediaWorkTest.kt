@@ -80,6 +80,31 @@ class OfflineMediaWorkTest {
         } finally { db.close() }
     }
 
+    @Test fun processorResolvesBlockquoteMultilineReferenceDefinitions() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
+        try {
+            val markdown = """
+                > ![Hero][hero]
+                >
+                > [hero]:
+                >   <../media/hero.png>
+                >   "Hero title"
+            """.trimIndent()
+            db.articleDao().upsertArticle(article("blockquote").copy(primaryMarkdown = markdown))
+            db.offlineMediaDao().insert(OfflineMediaJob("blockquote"))
+            val calls = mutableListOf<String>()
+            val processor = OfflineMediaProcessor(db, OfflineImageCapture(SyncMediaStore(context)) { url, _ ->
+                calls += url
+                null
+            })
+
+            assertTrue(processor.run("blockquote", 0))
+            assertEquals(listOf("https://example.com/media/hero.png"), calls)
+            assertEquals(1, db.offlineMediaDao().get("blockquote")?.eligible)
+            assertEquals(0, db.offlineMediaDao().get("blockquote")?.present)
+        } finally { db.close() }
+    }
+
     @Test fun exhaustedAttemptBudgetPreservesLastCountsWithoutNetwork() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, ArticleDatabase::class.java).build()
         try {

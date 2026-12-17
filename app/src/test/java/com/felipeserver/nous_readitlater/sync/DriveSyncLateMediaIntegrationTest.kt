@@ -67,9 +67,12 @@ class DriveSyncLateMediaIntegrationTest {
         val ref = "../images/${UUID.randomUUID()}.png?width=640&amp;format=webp"
         val markdown = """
             # Saved
-            ![Image][hero]
+            > ![Image][hero]
+            >
+            > [hero]:
+            >   <$ref>
+            >   "Image title"
 
-            [hero]: $ref "Image title"
             <video poster="$ref"></video>
             <img src="/placeholder.gif" data-src="$ref" alt="Lazy image">
         """.trimIndent()
@@ -114,6 +117,10 @@ class DriveSyncLateMediaIntegrationTest {
             drive.failPackReads = false
             engineB().sync()
             assertArrayEquals(image, mediaB.resolveFile(id, ref)?.readBytes())
+            val resolved = mediaB.resolveMarkdown(id, markdown)
+            assertTrue(resolved.contains("![Image](file:"))
+            assertTrue(resolved.contains("Image title"))
+            assertTrue(resolved.contains("> [hero]:"))
             assertEquals(markdown, b.articleDao().getArticle(id)?.primaryMarkdown)
             assertTrue(repoB.readPendingSync(account).isEmpty())
             engineA().sync()

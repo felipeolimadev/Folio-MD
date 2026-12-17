@@ -168,6 +168,77 @@ class OfflineImageCaptureTest {
         )
     }
 
+    @Test fun referenceStyleDefinitionsSupportBlockquotesMultilineDestinationsAndTitles() = runBlocking {
+        val article = UUID.randomUUID().toString()
+        val base = "https://example.com/articles/story"
+        val markdown = """
+            > ![Quoted][Quoted Hero]
+            >
+            > [quoted hero]:
+            >   <../images/quoted.png>
+            >   "Quoted title"
+            > [normal link][quoted hero]
+            >
+            > ~~~md
+            > [hidden]: https://example.com/hidden.png
+            > ~~~
+            > ![Hidden][hidden]
+            > [empty]:
+            > ~~~md
+            > [inside]: https://example.com/inside.png
+            > ~~~
+            > ![Inside][inside]
+
+            ![Multiline][multi]
+
+            [multi]:
+              ../images/multi.png
+              'Multiline title'
+
+            ![Title][title]
+
+            [title]: ../images/title.png
+              (Title on next line)
+
+            [missing]:
+              "A title without a destination"
+            ![Missing][missing]
+        """.trimIndent()
+        val expected = listOf(
+            "../images/quoted.png", "../images/multi.png", "../images/title.png",
+        )
+        val bytes = png()
+        val calls = mutableListOf<String>()
+        val store = SyncMediaStore(context)
+        val capture = OfflineImageCapture(store) { url, _ ->
+            calls += url
+            SyncLocalImage(url, "image/png", bytes)
+        }
+
+        assertEquals(expected, OfflineImagePolicy.references(markdown, base))
+        assertEquals(OfflineImageReport(3, 3, 3), capture.prepare(article, markdown, baseUrl = base))
+        assertEquals(
+            listOf(
+                "https://example.com/images/quoted.png",
+                "https://example.com/images/multi.png",
+                "https://example.com/images/title.png",
+            ),
+            calls,
+        )
+        val resolved = store.resolveMarkdown(article, markdown)
+        assertTrue(resolved.contains("![Quoted](file:"))
+        assertTrue(resolved.contains("Quoted title"))
+        assertTrue(resolved.contains("![Multiline](file:"))
+        assertTrue(resolved.contains("Multiline title"))
+        assertTrue(resolved.contains("![Title](file:"))
+        assertTrue(resolved.contains("Title on next line"))
+        assertTrue(resolved.contains("[normal link][quoted hero]"))
+        assertTrue(resolved.contains("[quoted hero]:"))
+        assertTrue(resolved.contains("![Hidden][hidden]"))
+        assertTrue(resolved.contains("https://example.com/hidden.png"))
+        assertEquals(expected, store.localImages(article, markdown, base).map { it.originalRef })
+    }
+
     @Test fun referenceStyleCaptureLocalizesOnlyImageAndPreservesSharedLinkDefinition() = runBlocking {
         val article = UUID.randomUUID().toString()
         val base = "https://example.com/articles/story"
