@@ -123,3 +123,12 @@ P0.4 fase 16 validada: CI 49984100555 SUCCESS 250/250 JVM. OfflineImagePolicy de
 
 
 P0.4 fase 17 validada: CI 49986018229 SUCCESS 251/251 JVM. HTML scanner captura somente video[poster] e ignora video[src], video[srcset] e source[src]/srcset dentro do vídeo; source[srcset] em picture permanece válido. O scanner consome o nó HTML completo e não percorre seus descendentes AST, evitando reprocessar fallback de vídeo. resolveMarkdown substitui apenas o token poster e mantém a raw key, atributos e texto restantes. Capture/worker/legacy pack/late-media entre duas bibliotecas passaram; sem schema/dependência/pin/UI/APK.
+
+
+P0.4 fase18 validada no CI full 49989492500 SUCCESS 261/261: img[data-src] é capturado como raw key; com src placeholder, substitui apenas o valor de src; sem src, promove data-src a src somente quando o arquivo local existe. Worker/legacy pack e duas bibliotecas passaram; data-srcset e SVG permanecem fora do escopo.
+
+P0.4 fase19 validada no CI full 49989492500 SUCCESS 261/261: retenção terminal remove somente recibos zero-byte de completed/ com idade superior a 30 dias, até 32 por sweep; preserva recibos saudáveis/comprimidos e stages ativos, revalida paths e não segue symlinks. Descriptor rediscover stale é reclassificado sem download do pack.
+
+P0.4 fase20 validada no CI full 49989492500 SUCCESS 261/261: conflitos 409 só são idempotentes com ID/nome/MIME/bytes esperados. Pack ID divergente realoca pack+descriptor; descriptor ID divergente realoca apenas descriptor; stage atômico permite retomar após crash e segunda colisão é deferred sem overwrite. Mismatch por nome/hash e 404/410 continuam fail-closed/deferred.
+
+P0.4 fase21 em validação (commit 1b5866c2): definições reference-style multiline e blockquotes com quote-depth-aware fences e streaming bounded; substituição somente do IMAGE node, mantendo links compartilhados. CI pendente.

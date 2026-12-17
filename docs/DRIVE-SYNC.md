@@ -118,3 +118,16 @@ CI 49984100555 SUCCESS (250/250 JVM, zero falhas/erros/skips) valida a decodific
 
 ### P0.4 — fase 17 validada: video poster
 CI 49986018229 SUCCESS (251/251 JVM, zero falhas/erros/skips) valida a captura de video[poster] como referência raster, sem baixar video[src], video[srcset] ou source[src]/srcset aninhados no vídeo. O scanner consome o bloco HTML como unidade e não reprocessa descendentes AST; source[srcset] em picture continua suportado. O token raw do poster é preservado para storage/sync e resolveMarkdown substitui somente seu valor por URI local quando a cópia existe. A URL usa o mesmo decode de character references, base HTTPS, DNS público, limites de bytes e MIME raster das imagens. Worker, legacy pack e late-media entre duas bibliotecas passaram. A primeira validação do hardening detectou reprocessamento de AST filho (CI 49985411923, 1/251); hotfix f3daf3e validado pelo CI final. Sem schema, dependência, pin, UI ou APK.
+
+
+### P0.4 — fase 18 validada: HTML img[data-src]
+CI full 49989492500 SUCCESS (261/261 JVM, zero falhas/erros/skips) valida captura de lazy images em img[data-src]. Quando há src placeholder, somente seu valor é substituído por URI local; sem src, o atributo data-src é promovido a src somente se a cópia local existir. Se não houver cópia, o HTML original permanece intacto. data-src é a raw key de fetch/storage/legacy pack/late-media; alt e demais atributos são preservados. A mesma policy HTTPS/base elegível/DNS público/MIME raster/limites é aplicada. data-src em source e video, data-srcset e SVG continuam fora do recorte.
+
+### P0.4 — fase 19 validada: retenção de recibos terminais
+CI full 49989492500 SUCCESS (261/261 JVM) valida a remoção limitada de recibos terminais: somente marcadores zero-byte em completed/, com mais de 30 dias, até 32 por varredura. Recibos saudáveis/comprimidos, stages ativos e arquivos recentes são preservados. A varredura é limitada por páginas e revalida o caminho antes de excluir; arquivos e diretórios symlink não são atravessados. Se um descritor antigo reaparece após a remoção do recibo, o receiver revalida o artigo e reclassifica stale sem baixar o pack.
+
+### P0.4 — fase 20 validada: conflitos permanentes de ID
+CI full 49989492500 SUCCESS (261/261 JVM) valida recuperação de colisões de IDs reservados sem sobrescrever objetos remotos. Um 409 só é idempotente quando ID, nome, MIME e bytes correspondem ao objeto esperado. Se um pack ID reservado contém objeto divergente, o publisher gera novo pack ID e descriptor ID, reescreve o stage atomicamente e tenta novamente; se somente o descriptor ID conflita, realoca apenas esse ID. Uma segunda colisão estaciona o stage com backoff e preserva bytes/estado. Objetos com mesmo nome/hash mas conteúdo divergente e respostas 404/410 continuam em defer conservador.
+
+### P0.4 — fase 21 em validação: definições reference-style multiline/blockquote
+Commit 1b5866c2 amplia definições Markdown para destino e título em linhas seguintes e dentro de blockquotes com profundidade variável, fences quote-depth-aware e leitura streaming com lookahead limitado. Mantém first-definition-wins, normalização de label e substituição apenas do nó IMAGE; hyperlinks/definições compartilhadas permanecem raw. CI pendente; não considerar a fase concluída até aprovação.
