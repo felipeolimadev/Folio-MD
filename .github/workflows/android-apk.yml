@@ -114,9 +114,10 @@ jobs:
         run: |
           if [[ -n "$WEB_CLIENT_ID" ]]; then
             printf 'NOUS_GOOGLE_WEB_CLIENT_ID=%s\n' "$WEB_CLIENT_ID" >> "$GITHUB_ENV"
-          else
-            echo "::warning::OAuth Web client ID not configured; this APK works offline only"
           fi
+      - name: Validate OAuth Web client ID format (value withheld)
+        shell: bash
+        run: python3 tools/validate_google_oauth_client_id.py
       - name: Verify exact experimental publication
         run: python3 tools/verify_artefact_package.py --verify-pinned --wait-seconds 600
       - name: Strict configuration cache probe (non-distributable)

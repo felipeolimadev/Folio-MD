@@ -3,7 +3,10 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
-- [folio-capture-051] [main] **Desempenho:** Compacta recibos de descritor com gzip somente quando reduz o tamanho; mantém leitura de JSON legado e limita a expansão na leitura. Validação pendente.
+- [folio-capture-053] [main] **Segurança:** Valida o formato do OAuth Web client ID antes da distribuição, sem revelar o segredo; configuração ausente permanece offline-only. Validação pendente.
+- [folio-capture-052] [main] **Validação:** Quarentena limitada de stages de mídia corrompidos aprovada no CI 49967360259 (235/235 JVM).
+
+- [folio-capture-051] [main] **Desempenho:** Compacta recibos de descritor com gzip somente quando reduz o tamanho; mantém leitura de JSON legado e limita a expansão na leitura. Validado no CI 49968524366 (237/237 JVM).
 
 - [folio-capture-049] [main] **Validação:** Limpeza de retry markers órfãos de mídia aprovada no CI 49966287614 (232/232 JVM).
 - [folio-capture-050] [main] **Recuperação:** Preserva stages de mídia corrompidos em quarentena limitada e permite reconstrução pelo outbox, sem descartar bytes. Validado no CI 49967360259 (235/235 JVM).

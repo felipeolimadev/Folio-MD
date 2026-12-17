@@ -91,3 +91,6 @@ Hotfix fase 6: CI 49960886163 compilou o app, mas cinco testes de GoogleIdTokenC
 
 ### P0.6 — fase 6 validada
 Hotfix 9d2cc36 removeu android.util.Base64 da fixture JVM; CI full 49961446475 SUCCESS: 215 testes, 0 falhas, 0 erros, 0 ignorados. Parser confere claims antes de persistir subject/email, mas não verifica assinatura JWT; fluxo OAuth real, configuração Google Cloud, pacote/SHA-1 e consentimento físico seguem pendentes.
+
+### P0.6 — fase 7 em validação
+O workflow distributivo android-apk.yml valida o formato de NOUS_GOOGLE_WEB_CLIENT_ID depois de recuperar o segredo: valor malformado bloqueia distribuição; valor ausente mantém explicitamente o modo offline-only; o valor nunca é impresso. A validação Python usa o mesmo formato aceito por GoogleAuthDiagnostics e tem sete testes locais. Isso verifica apenas sintaxe/presença, não confirma projeto OAuth, cliente Android, package/SHA-1, tela de consentimento ou autorização real. Nenhum APK foi disparado nesta rodada.
