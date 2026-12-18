@@ -213,7 +213,7 @@ Próxima ação concreta: executar ME-04 com subagente, preservando aparência e
 ### 2026-12-18 — execução ME-04 (leitor aprovado)
 
 Data / sessão: 18/12/2026
-HEAD inicial → HEAD de código final: f8fb982 → 460fffd (working tree, sem commit)
+HEAD inicial → HEAD de código final: f8fb982 → 5517bb0 (commit publicado na main)
 Objetivo / ME-ID: ME-04 — limpeza de legado Haze/glass/Artefact sem mudança visual; correção de separador Markdown (`___` exibido literal)
 
 Implementação e arquivos:
@@ -230,19 +230,22 @@ Decisões e motivos:
 - Correção do separador é defensiva: texto de 3+ caracteres `_`/`-`/`*` vira HorizontalDivider; underscores em palavras não são afetados
 
 Commits / CI / release / previews:
-- Nenhum commit (working tree). Build `:app:compileDebugKotlin` e `:app:compileDebugUnitTestKotlin` aprovados. `:app:lintRelease` aprovado.
-- APK release assinado: impossível localmente (sem `MATERIAL_SIGNING_B64`/keystore).
-- Previews via Roborazzi: não gerados (falha de ambiente `UnsatisfiedLinkError` em `RenderNode.java` sob Java 25, ocorre também no baseline).
+- Commit [5517bb0](https://github.com/felipeolimadev/Folio-MD/commit/5517bb0) publicado na `main` (31 arquivos, 222 inserções, 239 deleções + MarkdownSeparatorTest.kt novo)
+- Run [50352595690](https://github.com/felipeolimadev/Folio-MD/actions/runs/50352595690) (`publish=false`): `validate` success, `android-regression` success, `publish` skipped — CI aprovado na nuvem (compilação, testes JVM, lintRelease, previews Roborazzi, regressão Android instrumentada)
+- Run [50353899042](https://github.com/felipeolimadev/Folio-MD/actions/runs/50353899042) (`publish=true`): **concluído com sucesso** — `validate` success, `android-regression` success, `publish` success. Release `material-26-1` publicada com assets: `Material-Expressive.apk` (12.309.406 B), `Material-Expressive-Previews.zip` (1.000.549 B), `Material-Expressive-signing.txt` (1.039 B), `SHA256SUMS.txt` (287 B)
+- APK release assinado: gerado e publicado na nuvem pelo CI (keystore disponível); não gerado localmente
 
 Testes JVM / Android / lint / assinatura:
-- Testes de lógica pura aprovados: ReaderNavigationContentTest, ReaderToolsTest, ReaderAstDiskCacheTest, MarkdownSeparatorTest (novo, 6 testes: `___`, `---`, `***`, `<hr>` não separador, `\___` escape, underscores legítimos)
-- Testes de Compose UI (FolioActionBarTest, FolioMarkdownSelectionTest, MaterialNavigationTest): falham com `UnsatisfiedLinkError` no ambiente local (mesma falha do baseline, não regressão de código)
+- Testes de lógica pura aprovados localmente: ReaderNavigationContentTest, ReaderToolsTest, ReaderAstDiskCacheTest, MarkdownSeparatorTest (novo, 6 testes: `___`, `---`, `***`, `<hr>` não separador, `\___` escape, underscores legítimos)
+- Testes de Compose UI (FolioActionBarTest, FolioMarkdownSelectionTest, MaterialNavigationTest): falham com `UnsatisfiedLinkError` no ambiente local (mesma falha do baseline, não regressão de código); aprovados no CI via `validate`
+- `:app:lintRelease` aprovado no CI
 
 Smoke físico: não executado (sem dispositivo POCO conectado nesta sessão).
 
 Pendências e bloqueios:
-- Comparação visual de previews não pôde ser feita (Roborazzi falha no ambiente local)
-- Regressão Android instrumentada não executada (falha de infraestrutura do emulador no CI)
-- APK release não assinado localmente (sem keystore)
+- Comparação visual de previews: aprovada no CI (run 50352595690)
+- Regressão Android instrumentada: aprovada no CI (run 50352595690, `android-regression` success)
+- APK release assinado: aprovado na nuvem via CI run 50353899042 (release `material-26-1` publicada)
+- Smoke físico no POCO: não executado nesta sessão (dispositivo não conectado)
 
-Próxima ação concreta: publicar working tree na main, disparar CI `material-android.yml` com `publish=false` para validar compile/teste/lint/previews na nuvem; se passar, avaliar release com assinatura.
+Próxima ação concreta: quando o POCO estiver livre, executar smoke físico da Release `material-26-1` (instalar APK assinado sobre a Release 22 sem desinstalar, preservando dados; validar Biblioteca, Notas, Arquivo, busca full-screen, leitor com separador Markdown corrigido, tema claro/fonte 200%); depois atualizar docs/VALIDATION.md com o resultado.
