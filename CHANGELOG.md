@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [material-expressive-android-icu-20261218-02] [main] **CI Android:** Corrige a instalação do SDK no job instrumentado, deixando o `android-emulator-runner` gerenciar a imagem API 35 e instalando apenas `platform-tools` no setup base. Validação CI pendente.
+
 - [material-expressive-android-icu-20261218-01] [main] **Compatibilidade Android:** Escapa chaves literais na regex de âncoras explícitas Markdown para evitar falha do ICU Android e executa uma regressão instrumentada em emulador API 35 antes de publicar; o job limita o setup do SDK a `platform-tools` e deixa o runner instalar a imagem do emulador. Validação CI pendente.
 
 - [material-expressive-previews-20261218-01] [main] **Previews:** Gera uma galeria HTML a partir das capturas Robolectric e publica `Material-Expressive-Previews.zip` junto ao APK e aos fingerprints. Validação CI pendente.
