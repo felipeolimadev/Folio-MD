@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -62,6 +63,23 @@ class ReaderAppearancePreviewTest {
 
         assertTypographySheetNodes()
         capture("reader-appearance-light")
+
+        compose.onNodeWithTag("reader-font-sans", useUnmergedTree = true)
+            .performScrollTo().performClick().assertIsSelected()
+        compose.runOnIdle { assertEquals(false, useSerif) }
+        compose.onNodeWithTag("reader-font-serif", useUnmergedTree = true).assertIsNotSelected()
+        compose.onNodeWithTag("reader-line-spacing-wide", useUnmergedTree = true)
+            .performScrollTo().performClick().assertIsSelected()
+        compose.runOnIdle { assertEquals(ReaderLineSpacing.Wide, lineSpacing) }
+        compose.onNodeWithTag("reader-font-serif", useUnmergedTree = true)
+            .performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("reader-line-spacing-comfortable", useUnmergedTree = true)
+            .performScrollTo().performClick().assertIsSelected()
+        compose.runOnIdle {
+            assertEquals(true, useSerif)
+            assertEquals(ReaderLineSpacing.Comfortable, lineSpacing)
+        }
+
         applyCompactAndSepiaPreset(
             useSerif = { useSerif },
             fontSize = { fontSize },
@@ -93,6 +111,49 @@ class ReaderAppearancePreviewTest {
             lineSpacing = { lineSpacing },
             theme = { theme },
         )
+    }
+
+    @Test
+    fun typographyChoicesRemainReachableAt320DpAnd200PercentFontScale() {
+        compose.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides baseDensity.copy(fontScale = 2f)) {
+                FolioTheme(darkTheme = false, reduceMotion = true) {
+                    Box(
+                        Modifier.width(320.dp).height(700.dp)
+                            .background(FolioPalette.Canvas)
+                            .testTag("reader-appearance-compact-200"),
+                    ) {
+                        ReaderTypographySheetContent(
+                            useSerif = true,
+                            fontSizeSp = 17,
+                            lineSpacing = ReaderLineSpacing.Comfortable,
+                            readerTheme = ReaderThemeChoice.System,
+                            onTypographyChange = { _, _, _ -> },
+                        )
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithTag("reader-typography-sheet", useUnmergedTree = true).assertExists()
+        capture("reader-appearance-320dp-200", "reader-appearance-compact-200")
+        listOf(
+            "reader-preset-editorial",
+            "reader-preset-compact",
+            "reader-preset-relaxed",
+            "reader-theme-system",
+            "reader-theme-sepia",
+            "reader-font-serif",
+            "reader-font-sans",
+            "reader-line-spacing-compact",
+            "reader-line-spacing-comfortable",
+            "reader-line-spacing-wide",
+        ).forEach { tag ->
+            compose.onNodeWithTag(tag, useUnmergedTree = true)
+                .performScrollTo()
+                .assertIsDisplayed()
+        }
     }
 
     @Test
@@ -148,6 +209,12 @@ class ReaderAppearancePreviewTest {
             .assertIsSelected()
         compose.onNodeWithTag("reader-preset-compact", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("reader-theme-sepia", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("reader-font-serif", useUnmergedTree = true)
+            .assertExists().assertIsSelected()
+        compose.onNodeWithTag("reader-font-sans", useUnmergedTree = true)
+            .assertExists().assertIsNotSelected()
+        compose.onNodeWithTag("reader-line-spacing-comfortable", useUnmergedTree = true)
+            .assertExists().assertIsSelected()
     }
 
     private fun applyCompactAndSepiaPreset(
@@ -165,6 +232,8 @@ class ReaderAppearancePreviewTest {
             assertEquals(16, fontSize())
             assertEquals(ReaderLineSpacing.Compact, lineSpacing())
         }
+        compose.onNodeWithTag("reader-font-sans", useUnmergedTree = true).assertIsSelected()
+        compose.onNodeWithTag("reader-line-spacing-compact", useUnmergedTree = true).assertIsSelected()
         compose.onNodeWithTag("reader-theme-sepia", useUnmergedTree = true)
             .performScrollTo()
             .performClick()
@@ -195,12 +264,13 @@ class ReaderAppearancePreviewTest {
         compose.onNodeWithText("Tokens alinhados").assertExists()
     }
 
-    private fun capture(name: String) {
+    private fun capture(
+        name: String,
+        tag: String = if (name.startsWith("reader-sepia-content")) "reader-sepia-preview" else "reader-appearance-preview",
+    ) {
         val file = File("build/outputs/roborazzi/previews/$name.png").absoluteFile
         file.parentFile.mkdirs()
-        compose.onNodeWithTag(
-            if (name.startsWith("reader-sepia-content")) "reader-sepia-preview" else "reader-appearance-preview",
-        ).captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
+        compose.onNodeWithTag(tag).captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 }
 
