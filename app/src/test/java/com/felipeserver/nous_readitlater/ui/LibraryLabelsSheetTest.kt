@@ -88,7 +88,7 @@ class LibraryLabelsSheetTest {
 
     @Test fun filterSheetDarkPreview() {
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceMotion = true) {
+            FolioTheme(darkTheme = true, reduceMotion = true) {
                 LibraryFilterSheetContent(
                     articles = emptyList(),
                     filter = ReadingFilter.Unread,
@@ -109,7 +109,7 @@ class LibraryLabelsSheetTest {
 
     @Test fun labelManagerDarkPreview() {
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceMotion = true) {
+            FolioTheme(darkTheme = true, reduceMotion = true) {
                 LibraryLabelManagerSheetContent(
                     articleId = "article-1",
                     collections = collections,
