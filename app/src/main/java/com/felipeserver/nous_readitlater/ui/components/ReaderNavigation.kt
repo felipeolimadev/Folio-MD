@@ -142,12 +142,12 @@ fun ReaderFloatingNavigationBar(
     val backIcon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ArrowBack
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth()
-            .height(height + 44.dp)
+            .height(height + 56.dp)
             .background(
                 Brush.verticalGradient(
                     colorStops = arrayOf(
                         0f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
-                        .42f to MaterialTheme.colorScheme.background.copy(alpha = .72f),
+                        .38f to MaterialTheme.colorScheme.background.copy(alpha = .92f),
                         1f to MaterialTheme.colorScheme.background,
                     ),
                 ),
