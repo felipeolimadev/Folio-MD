@@ -93,7 +93,7 @@ class FolioActionBarTest {
         val previewFrame = mutableStateOf<Float?>(null)
         val selected = mutableStateOf(ReaderScreen.Library)
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceMotion = false) {
+            FolioTheme(darkTheme = dark, reduceMotion = false) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("screen-morph-root")) {
                     CompositionLocalProvider(LocalReaderDockPreviewFrame provides previewFrame.value) {
                     ReaderFloatingToolbar(selected.value, 0.dp, { selected.value = it },
@@ -150,7 +150,7 @@ class FolioActionBarTest {
             var typography by remember { mutableStateOf(false) }
             var expanded by remember { mutableStateOf(false) }
             var speaking by remember { mutableStateOf(false) }
-            FolioTheme(darkTheme = false, reduceMotion = true) {
+            FolioTheme(darkTheme = dark, reduceMotion = true) {
                 androidx.compose.foundation.layout.Column(Modifier.width(393.dp).background(FolioPalette.Canvas)) {
                     Box(Modifier.testTag("top-actions")) {
                         ReaderTopActions(
