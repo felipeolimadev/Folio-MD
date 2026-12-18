@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -139,10 +140,23 @@ fun ReaderFloatingNavigationBar(
     val closeIcon = androidx.compose.material.icons.Icons.Outlined.Close
     val backIcon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ArrowBack
     BoxWithConstraints(
-        modifier = modifier.fillMaxWidth().padding(
-            start = (16f + 4f * morph).dp, end = (16f + 4f * morph).dp, bottom = maxOf(12.dp, bottomInset, ime),
-        ),
-        contentAlignment = Alignment.Center,
+        modifier = modifier.fillMaxWidth()
+            .height(height + 44.dp)
+            .background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
+                        .42f to MaterialTheme.colorScheme.background.copy(alpha = .72f),
+                        1f to MaterialTheme.colorScheme.background,
+                    ),
+                ),
+            )
+            .padding(
+                start = (16f + 4f * morph).dp,
+                end = (16f + 4f * morph).dp,
+                bottom = maxOf(12.dp, bottomInset, ime),
+            ),
+        contentAlignment = Alignment.BottomCenter,
     ) {
         val gap = (12f * (1f - morph)).dp
         val available = (maxWidth - gap).coerceAtLeast(0.dp)
