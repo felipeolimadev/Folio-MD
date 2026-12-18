@@ -1,4 +1,4 @@
-# Material Expressive — Contexto Mestre Vivo
+# Folio - MD — Contexto Mestre Vivo
 
 > Memória operacional compartilhada entre agentes. Criado em 18/12/2026. Atualizar a cada etapa relevante, antes de encerrar uma sessão ou transferir trabalho. Não é necessário criar handoffs separados.
 >
@@ -7,8 +7,8 @@
 ## 1. Retomada em menos de um minuto
 
 - **Decisão expressa de Felipe, 18/12/2026:** o fork deve manter a composição e interações do Folio original, substituindo os componentes visuais por Material 3 Expressive oficial. O leitor atual da Release 20 foi aprovado; cancelar seu redesign (ME-04), limitar mudanças a bugs, limpeza de legado e validação. Não usar o plano de redesign anterior como instrução.
-- Trabalhar exclusivamente em [felipeolimadev/material-expressive](https://github.com/felipeolimadev/material-expressive), branch main. Não tocar no Folio upstream.
-- Última release confirmada antes desta alteração: [material-20-1](https://github.com/felipeolimadev/material-expressive/releases/tag/material-20-1), instalada no POCO; clipping e busca por autor/domínio validados. CI validate/publish aprovados, regressão instrumentada falhou.
+- Trabalhar exclusivamente em [felipeolimadev/Folio-MD](https://github.com/felipeolimadev/Folio-MD), branch main. Não tocar no Folio upstream.
+- Última release confirmada antes desta alteração: [material-20-1](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-20-1), instalada no POCO; clipping e busca por autor/domínio validados. CI validate/publish aprovados, regressão instrumentada falhou.
 - ME-02/03 revisados: commits bd99927, 7292862, 225e753 e 9958763 restauram o cabeçalho compacto Folio, filtros/ordenação em uma linha, cards com títulos à esquerda e miniatura à direita, dock flutuante Material com busca oficial full-screen acionada pelo dock e morphing existente para o progresso. Espaço inferior da lista de notas/arquivo reservado; testes/previews atualizados. Não houve redesign de ArticleScreen/ReaderTopActions/ReadingProgressIndicator. Mudanças no shell precisam de verificação física da transição.
 - Próxima ação: confirmar HEAD e CI mais recentes, compilar/testar a revisão de restauração; verificar previews reais e instalar APK assinado no POCO preservando dados. Testar navegação, compactação, IME/Back, filtros, ordem, último item acessível, notas/arquivo, leitor sem regressão, status e metadados em 320dp/200% de fonte. Comparar com composição anterior ao commit 4178db4 (baseline Material 3ab83ad) e upstream histórico b222a498. Não repetir testes de revisão anterior como se fossem novos.
 - Após validar esta restauração, limpar legado do leitor sem redesign. Próximas fases conforme TODO atualizado. Busca global full-screen foi preservada por já ter sido validada; é escolha desta implementação e não restauração do campo inline antigo.
@@ -65,13 +65,13 @@ Não tratar o número de itens concluídos como porcentagem de esforço. Não cr
 
 - Release 9 passou JVM/previews/lint, mas apresentou PatternSyntaxException do ICU Android real. Correção `e3d4716`, regressão adicionada `c810835`. Release 12 publicada manualmente após HTTP 403, e artigo Neuralink abriu sem reproduzir o crash no POCO; isso não equivale ao teste instrumentado.
 - Release 16: 456/456 JVM/Robolectric, lint e assinatura aprovados, 75 PNGs na galeria. Independência visual, créditos offline e validação OAuth; cliente OAuth do fork ainda não confirmado em login real.
-- ME-01, release [17](https://github.com/felipeolimadev/material-expressive/releases/tag/material-17-1), [CI 17](https://github.com/felipeolimadev/material-expressive/actions/runs/50305044709): tema MaterialExpressiveTheme, dynamic color/fallback, tokens semânticos, sépia separado, tipografia/shapes e MotionScheme centralizados. 460 testes aprovados, 77 previews, lint e APK assinado aprovados. Registros anteriores em CHANGELOG e VALIDATION preservados.
+- ME-01, release [17](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-17-1), [CI 17](https://github.com/felipeolimadev/Folio-MD/actions/runs/50305044709): tema MaterialExpressiveTheme, dynamic color/fallback, tokens semânticos, sépia separado, tipografia/shapes e MotionScheme centralizados. 460 testes aprovados, 77 previews, lint e APK assinado aprovados. Registros anteriores em CHANGELOG e VALIDATION preservados.
 
 ### ME-02/03 — navegação e biblioteca
 
 - Commit `4178db4b151266ac6778dcb3319c0ec2c937dd6d`: TopAppBar por destino, NavigationBar oficial (Biblioteca, Notas, Arquivo), busca state-based com ExpandedFullScreenSearchBar, filtros e retorno à origem. ListItem Expressive, contagens, FilterChip/AssistChip, organização por coleções/tags, ordenação, teste de navegação a 200%/320dp e atualização de previews.
-- [CI 18](https://github.com/felipeolimadev/material-expressive/actions/runs/50317195699): validate e publish aprovados; 461/461 testes JVM, lint, assinatura, pacote, galeria HTML. Job android-regression falhou por timeout de boot do emulador (emulator-5554 not found), sem executar regressão; status global failure apesar do APK publicado.
-- [Release 18](https://github.com/felipeolimadev/material-expressive/releases/tag/material-18-1): 1.0.19-ci.18.1, ~12,4 MB. SHA-1 do certificado `1dba0d71f2a48fb747a7a1821e0d383181296994`. Instalada por atualização sobre a anterior no POCO.
+- [CI 18](https://github.com/felipeolimadev/Folio-MD/actions/runs/50317195699): validate e publish aprovados; 461/461 testes JVM, lint, assinatura, pacote, galeria HTML. Job android-regression falhou por timeout de boot do emulador (emulator-5554 not found), sem executar regressão; status global failure apesar do APK publicado.
+- [Release 18](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-18-1): 1.0.19-ci.18.1, ~12,4 MB. SHA-1 do certificado `1dba0d71f2a48fb747a7a1821e0d383181296994`. Instalada por atualização sobre a anterior no POCO.
 - Smoke físico 18: Biblioteca com cinco artigos preservados, troca Biblioteca/Notas/Arquivo, busca em tela cheia, digitar Neuralink retorna um resultado, Back fecha IME depois fecha busca, abrir artigo e retornar mantém consulta, filtros de estado (Lidos 0 exibe vazio; Todos restaura lista), sheet de coleções/tags, ordenação A-Z e retorno a Recentes. Artigo Neuralink abriu e renderizou. Não houve crash visível. Consulta logcat pelo backend app retornou vazio, logo não prova ausência global de ANR/crash. Tema claro, notas com conteúdo, exclusão, login, captura e demais fluxos não foram cobertos integralmente neste smoke.
 - Defeito encontrado: metadados site + autor na mesma linha comprimiam e cortavam LIDO/NÃO LIDO (especialmente theguardian.com e ourworldindata.org).
 - Commit `2818278c8f7b9f4d0508382ddb3cfe0cf05711e0`: separa host em Article.source e autor em Article.detail, concede weight(1f) ao site, preserva autor na busca Tudo e status na linha. Revisão publicada na release 20; clipping confirmado na Biblioteca em tema escuro no POCO (ver diário). Em filtro Sites, só host é pesquisado; Tudo inclui título, site e autor.
@@ -81,9 +81,9 @@ Não tratar o número de itens concluídos como porcentagem de esforço. Não cr
 
 - Workflow manual (`workflow_dispatch`), jobs validate, android-regression e publish; publish depende de validate, não do job de emulador. Não alterar essa política silenciosamente.
 - CI 17 e 18: regressão falhou ao iniciar emulador API 35, timeout esperando boot. Não atribuir automaticamente a código Kotlin.
-- `94300f8652008e3deecc97456d4bb48339ead7f8`: adiciona pacotes do emulador/SDK e verificação explícita. [CI 19](https://github.com/felipeolimadev/material-expressive/actions/runs/50320392134): validate aprovado, regressão falhou no setup (a lista YAML multilinha foi passada como um único argumento), publish falhou; não considerar release 19 existente sem consultar.
-- `a69e1ad5df3ed84f01a80345aae2a6c1fd52e160`: lista de packages separada por espaços para setup-android. [CI 20](https://github.com/felipeolimadev/material-expressive/actions/runs/50321058454): validate e publish aprovados; setup e verificação do SDK no job instrumentado aprovados, regressão inicialmente in_progress; posteriormente terminou com falha na etapa instrumentada. Consultar logs finais para confirmar a causa.
-- Última release confirmada [20](https://github.com/felipeolimadev/material-expressive/releases/tag/material-20-1), com APK, assinatura, SHA256SUMS.txt e ZIP de previews. [APK 20](https://github.com/felipeolimadev/material-expressive/releases/download/material-20-1/Material-Expressive.apk).
+- `94300f8652008e3deecc97456d4bb48339ead7f8`: adiciona pacotes do emulador/SDK e verificação explícita. [CI 19](https://github.com/felipeolimadev/Folio-MD/actions/runs/50320392134): validate aprovado, regressão falhou no setup (a lista YAML multilinha foi passada como um único argumento), publish falhou; não considerar release 19 existente sem consultar.
+- `a69e1ad5df3ed84f01a80345aae2a6c1fd52e160`: lista de packages separada por espaços para setup-android. [CI 20](https://github.com/felipeolimadev/Folio-MD/actions/runs/50321058454): validate e publish aprovados; setup e verificação do SDK no job instrumentado aprovados, regressão inicialmente in_progress; posteriormente terminou com falha na etapa instrumentada. Consultar logs finais para confirmar a causa.
+- Última release confirmada [20](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-20-1), com APK, assinatura, SHA256SUMS.txt e ZIP de previews. [APK 20](https://github.com/felipeolimadev/Folio-MD/releases/download/material-20-1/Material-Expressive.apk).
 - HEAD de código posterior às releases: 6972b9e. Nenhum APK validado para essas três alterações de preview foi verificado neste checkpoint.
 
 ## 6. Como executar, testar e publicar
@@ -94,7 +94,7 @@ Não tratar o número de itens concluídos como porcentagem de esforço. Não cr
 4. Testar e gerar capturas com `bash gradlew --no-configuration-cache --rerun-tasks :app:recordRoborazziDebug`. Galeria via script oficial do repo. Validar claro/escuro, telas compactas, texto longo e acessibilidade.
 5. Regresso Android: `bash gradlew --no-configuration-cache :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.felipeserver.nous_readitlater.ReaderAnchorAndroidTest`. Requer emulador ou dispositivo conectado e autorizado. Registrar resultado separado de JVM.
 6. Distribuição: `bash gradlew --no-configuration-cache :app:lintRelease :app:assembleRelease` com assinatura própria configurada pelo CI; conferir apksigner e applicationId. Não solicitar/expor valores de segredos, não gerar nova chave incompatível.
-7. CI pelo SentinelX, se o conector e gh autenticado estiverem disponíveis: `gh workflow run material-android.yml --repo felipeolimadev/material-expressive --ref main`. Verificar URL e SHA retornado; consultar jobs individualmente. Nunca marcar teste aprovado por mera execução. Não disparar build para alteração exclusivamente documental.
+7. CI pelo SentinelX, se o conector e gh autenticado estiverem disponíveis: `gh workflow run material-android.yml --repo felipeolimadev/Folio-MD --ref main`. Verificar URL e SHA retornado; consultar jobs individualmente. Nunca marcar teste aprovado por mera execução. Não disparar build para alteração exclusivamente documental.
 8. Releases: APK direto, fingerprints, SHA256 e ZIP da galeria HTML. Smoke no POCO por MCP quando possível. Se assinatura incompatível, parar e investigar sem desinstalar. Se o logcat estiver limitado, registrar limitação. Não tocar em dados reais sem necessidade; testes destrutivos só com fixtures/ambiente isolado.
 9. Atualizar TODO/CHANGELOG/VALIDATION conforme necessário e ESTE ARQUIVO, preservando histórico. Não repetir execução já aprovada para o mesmo código sem justificativa.
 
@@ -167,3 +167,6 @@ Smoke físico (versão, casos, resultado):
 Pendências e bloqueios:
 Próxima ação concreta:
 ```
+
+### 2026-12-18 — renomeação
+- Repositório renomeado para Folio-MD por solicitação de Felipe, preservando ID 1501419299, histórico e pacote Android. Nome do aplicativo ainda não alterado nesta etapa.
