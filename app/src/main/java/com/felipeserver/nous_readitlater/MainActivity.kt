@@ -4062,9 +4062,10 @@ private fun RowScope.ToolbarDestination(label: String, icon: ReaderIcon, selecte
 
 @Composable
 private fun IconAction(label: String, icon: ReaderIcon, onClick: () -> Unit) {
+    val reduceMotion = LocalReduceMotion.current
     val tint by animateColorAsState(
         targetValue = if (icon == ReaderIcon.FavoriteFilled) FolioPalette.Clay else FolioPalette.Ink,
-        animationSpec = FolioMotion.spatial<Color>(LocalReduceMotion.current),
+        animationSpec = FolioMotion.spatial<Color>(reduceMotion),
         label = "reader-action-tint",
     )
     Box(
@@ -4073,7 +4074,7 @@ private fun IconAction(label: String, icon: ReaderIcon, onClick: () -> Unit) {
     ) {
         AnimatedContent(
             targetState = icon,
-            transitionSpec = { FolioMotion.crossfade(LocalReduceMotion.current) },
+            transitionSpec = { FolioMotion.crossfade(reduceMotion) },
             label = "reader-action-icon",
         ) { visibleIcon -> ReaderIconView(visibleIcon, Modifier.size(24.dp), tint) }
     }
