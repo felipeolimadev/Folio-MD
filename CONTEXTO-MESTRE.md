@@ -8,10 +8,10 @@
 
 - Repositório: [felipeolimadev/material-expressive](https://github.com/felipeolimadev/material-expressive), exclusivamente branch `main`.
 - Objetivo: edição independente do Folio, reconstruída visualmente com Material 3 Expressive oficial, sem NOUS Design System nem bibliotecas de componentes externas.
-- ME-01 publicado; ME-02/03 implementados, publicados e smoke test físico executado na release 18. Correção de clipping publicada na release 20, mas ainda sem teste físico dessa revisão.
+- ME-01 publicado; ME-02/03 implementados, publicados e smoke test físico executado na release 18. Correção de clipping publicada na release 20 e confirmada fisicamente na Biblioteca em tema escuro; demais cenários pendentes.
 - Último APK publicado confirmado: [material-20-1](https://github.com/felipeolimadev/material-expressive/releases/tag/material-20-1), código `a69e1ad5df3ed84f01a80345aae2a6c1fd52e160`.
 - Código posterior à release 20 contém duas previews de biblioteca e seus testes (commits a12da6d, cb081d6, 6972b9e). Ainda não validados pelo CI no instante deste registro.
-- Próxima ação: consultar HEAD, releases e workflows atuais; validar os commits de preview ainda não cobertos, examinar as capturas claras/escuras, instalar atualização assinada no POCO preservando dados e conferir clipping, busca por autor e layout compacto. Não repetir se já houver evidência posterior no Git/CI.
+- Próxima ação: consultar HEAD, releases e workflows atuais; validar os commits de preview ainda não cobertos, examinar as capturas claras/escuras, conferir busca por autor e layout compacto no POCO (release 20 já instalada; clipping validado em tema escuro). Não repetir se já houver evidência posterior no Git/CI.
 - Próxima entrega funcional: ME-04 (redesign do leitor). Começar após registrar a validação ME-02/03; regressão instrumentada deve permanecer explicitamente pendente se o runner falhar, sem ocultar o problema.
 
 ## 2. Missão, escopo e decisões permanentes
@@ -49,7 +49,7 @@ Ler `AGENTS.md` e este arquivo em toda retomada. `TODO.md` define prioridades; `
 |---|---|---|
 | ME-01 | Fundação Material Expressive | Publicada na 17; regressão Android não comprovada |
 | ME-02 | Scaffold, TopAppBar, NavigationBar, busca global | Publicada na 18; smoke físico aprovado nos fluxos testados; regressão Android pendente |
-| ME-03 | Biblioteca Material ListItem, filtros, ordenação, organização | Publicada na 18; clipping corrigido e publicado na 20; revisão física 20 e novas previews pendentes |
+| ME-03 | Biblioteca Material ListItem, filtros, ordenação, organização | Publicada na 18; clipping corrigido e publicado na 20; clipping verificado fisicamente na 20 em tema escuro; novas previews e cenários adicionais pendentes |
 | ME-04 | Leitor | Próxima entrega funcional |
 | ME-05 | Tipografia e seleção | Pendente |
 | ME-06 | Notas e Arquivo | Redesign específico pendente (navegação básica já funcional) |
@@ -75,7 +75,7 @@ Não tratar o número de itens concluídos como porcentagem de esforço. Não cr
 - [Release 18](https://github.com/felipeolimadev/material-expressive/releases/tag/material-18-1): 1.0.19-ci.18.1, ~12,4 MB. SHA-1 do certificado `1dba0d71f2a48fb747a7a1821e0d383181296994`. Instalada por atualização sobre a anterior no POCO.
 - Smoke físico 18: Biblioteca com cinco artigos preservados, troca Biblioteca/Notas/Arquivo, busca em tela cheia, digitar Neuralink retorna um resultado, Back fecha IME depois fecha busca, abrir artigo e retornar mantém consulta, filtros de estado (Lidos 0 exibe vazio; Todos restaura lista), sheet de coleções/tags, ordenação A-Z e retorno a Recentes. Artigo Neuralink abriu e renderizou. Não houve crash visível. Consulta logcat pelo backend app retornou vazio, logo não prova ausência global de ANR/crash. Tema claro, notas com conteúdo, exclusão, login, captura e demais fluxos não foram cobertos integralmente neste smoke.
 - Defeito encontrado: metadados site + autor na mesma linha comprimiam e cortavam LIDO/NÃO LIDO (especialmente theguardian.com e ourworldindata.org).
-- Commit `2818278c8f7b9f4d0508382ddb3cfe0cf05711e0`: separa host em Article.source e autor em Article.detail, concede weight(1f) ao site, preserva autor na busca Tudo e status na linha. Revisão publicada na release 20; não declarar clipping resolvido fisicamente antes de testar. Em filtro Sites, só host é pesquisado; Tudo inclui título, site e autor.
+- Commit `2818278c8f7b9f4d0508382ddb3cfe0cf05711e0`: separa host em Article.source e autor em Article.detail, concede weight(1f) ao site, preserva autor na busca Tudo e status na linha. Revisão publicada na release 20; clipping confirmado na Biblioteca em tema escuro no POCO (ver diário). Em filtro Sites, só host é pesquisado; Tudo inclui título, site e autor.
 - Commits posteriores `a12da6ddfc373ada3f89e7b63d9cb6f4cc4a53f7` (MaterialLibraryDestinationPreview), `cb081d6154412e5486ecf17661dc93cd4f1e135f` (testes claros/escuros de biblioteca), `6972b9e3baa48f62aa85f6bb1e41442fdd5c8aca` (corrige quebras de linha do fixture). Usam cinco artigos de demonstração, um lido, fallback cromático determinístico e a composição real. Testes ainda não confirmados no CI. Possível ponto de atenção: assertExists() para vários nós com o mesmo texto NÃO LIDO pode exigir assertCountEquals/onAllNodes, e itens LazyColumn podem não estar compostos fora da viewport; investigar se falhar, não suprimir teste para publicar. Verificar também as imports e manter fixtures fora do fluxo produtivo.
 
 ### CI Android — diagnóstico atual
@@ -83,7 +83,7 @@ Não tratar o número de itens concluídos como porcentagem de esforço. Não cr
 - Workflow manual (`workflow_dispatch`), jobs validate, android-regression e publish; publish depende de validate, não do job de emulador. Não alterar essa política silenciosamente.
 - CI 17 e 18: regressão falhou ao iniciar emulador API 35, timeout esperando boot. Não atribuir automaticamente a código Kotlin.
 - `94300f8652008e3deecc97456d4bb48339ead7f8`: adiciona pacotes do emulador/SDK e verificação explícita. [CI 19](https://github.com/felipeolimadev/material-expressive/actions/runs/50320392134): validate aprovado, regressão falhou no setup (a lista YAML multilinha foi passada como um único argumento), publish falhou; não considerar release 19 existente sem consultar.
-- `a69e1ad5df3ed84f01a80345aae2a6c1fd52e160`: lista de packages separada por espaços para setup-android. [CI 20](https://github.com/felipeolimadev/material-expressive/actions/runs/50321058454): validate e publish aprovados; setup e verificação do SDK no job instrumentado aprovados, regressão ainda in_progress na criação deste arquivo. Ainda não comprova boot completo nem execução/aprovação do teste. Consultar logs ao finalizar.
+- `a69e1ad5df3ed84f01a80345aae2a6c1fd52e160`: lista de packages separada por espaços para setup-android. [CI 20](https://github.com/felipeolimadev/material-expressive/actions/runs/50321058454): validate e publish aprovados; setup e verificação do SDK no job instrumentado aprovados, regressão inicialmente in_progress; posteriormente terminou com falha na etapa instrumentada. Consultar logs finais para confirmar a causa.
 - Última release confirmada [20](https://github.com/felipeolimadev/material-expressive/releases/tag/material-20-1), com APK, assinatura, SHA256SUMS.txt e ZIP de previews. [APK 20](https://github.com/felipeolimadev/material-expressive/releases/download/material-20-1/Material-Expressive.apk).
 - HEAD de código posterior às releases: 6972b9e. Nenhum APK validado para essas três alterações de preview foi verificado neste checkpoint.
 
@@ -140,6 +140,11 @@ Ao encerrar uma unidade de trabalho ou interromper:
 - Contexto recuperado e HEAD 4178db4 preservado. CI 18 validado e release 18 instalada; smoke conforme seção 5.
 - Correção clipping em 2818278; preparação CI em 94300f8 e a69e1ad; release 20 publicada e regressão em execução no último check. Previews/testes novos a12da6d, cb081d6, 6972b9e sem validação confirmada.
 - Próximo agente deve iniciar na seção 7 e atualizar este registro. Não há necessidade de handoff separado.
+
+### 2026-12-18 — validação física da Release 20
+- CI 20 terminou: validate e publish aprovados; android-regression falhou na etapa Run Android ICU anchor regression on emulator. Causa específica deve ser confirmada nos logs finais.
+- POCO X8 Pro: versão instalada 1.0.19-ci.20.1 (versionCode 20001), confirmada via lista de apps. Abertura da Biblioteca aprovada em tema escuro; cinco artigos preservados, nomes dos autores abaixo dos títulos, indicadores NÃO LIDO completos nos quatro itens visíveis, inclusive domínios longos. Correção de clipping confirmada nesse cenário. Não foram testados tema claro, fonte ampliada, busca por autor ou indicador LIDO nesta versão; o MCP voltou à própria tela antes de prosseguir.
+- Observação visual: linha adicional de autor aumenta a altura dos cards; verificar densidade em ME-03/ME-09. Próximo gate: novas previews pós-release 20 e diagnóstico da regressão Android.
 
 ### Modelo de próxima entrada
 
