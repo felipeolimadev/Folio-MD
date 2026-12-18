@@ -1,9 +1,6 @@
 package com.felipeserver.nous_readitlater.ui.components
 
 import com.felipeserver.nous_readitlater.*
-import com.nous.designsystem.ui.glass.*
-import com.nous.designsystem.ui.theme.clear
-import com.nous.designsystem.ui.theme.Candy
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -134,12 +131,12 @@ fun ReaderFloatingNavigationBar(
     val morph = (LocalReaderDockPreviewFrame.current ?: morphState.value).coerceIn(0f, 1f)
     val navigationHeight = (64f - 12f * compactProgress).dp
     val height = (navigationHeight.value * (1f - morph) + 48f * morph).dp
-    GlassPerformanceMotion { kotlin.math.abs(morphState.value - if (readerMode) 1f else 0f) > .001f }
-    GlassPerformanceMotion { kotlin.math.abs(compactAnimation.value - if (compact && !searchExpanded) 1f else 0f) > 0.001f }
+
+
     val ime = if (imeAlreadyConsumed) 0.dp else with(density) { WindowInsets.ime.getBottom(this).toDp() }
     val expansion by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (searchExpanded) 1f else 0f,
-        animationSpec = if (LocalReaderReduceMotion.current || inspection) snap() else if (searchExpanded) GlassMotion.shape() else GlassMotion.shapeBack(),
+        animationSpec = if (LocalReaderReduceMotion.current || inspection) snap() else if (searchExpanded) androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy) else androidx.compose.animation.core.tween(180),
         label = "ArtefactSearchMorph",
     )
     val fraction = expansion.coerceIn(0f, 1f)
@@ -166,14 +163,14 @@ fun ReaderFloatingNavigationBar(
                     readingContent(Modifier.width(left), height, ((morph - .5f) * 2f).coerceIn(0f, 1f))
                 } else if (searchExpanded || fraction > 0.12f) {
                     Box(Modifier.width((available - right).coerceAtLeast(0.dp)).height(height), contentAlignment = Alignment.Center) {
-                        GlassCircle(onClick = onSearchCollapseToTabs, size = minOf(height, (available - right).coerceAtLeast(0.dp)),
-                            label = searchLabels.backToTabs, surface = clear.glass) {
+                        FolioIconButton(onClick = onSearchCollapseToTabs, size = minOf(height, (available - right).coerceAtLeast(0.dp)),
+                            label = searchLabels.backToTabs, surface = MaterialTheme.colorScheme.surfaceContainerHigh) {
                             Icon(backIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
                         }
                     }
                 } else if (items.isNotEmpty()) {
-                    GlassTabs(
-                        tabs = items.map { item -> GlassTab(item.label,
+                    FolioNavigationBar(
+                        tabs = items.map { item -> FolioNavItem(item.label,
                             if (item.id == selectedId) item.selectedIcon else item.icon, accent, item.label) },
                         selected = selected, onSelect = { index -> if (!readerMode) items.getOrNull(index)?.let { onSelect(it.id) } },
                         modifier = Modifier.width((available - right).coerceAtLeast(0.dp)),
@@ -189,11 +186,11 @@ fun ReaderFloatingNavigationBar(
             if (right >= 1.dp) {
                 if (searchExpanded || fraction > 0.01f) {
                     Row(
-                        Modifier.width(right).height(height).glassBar(surface = clear.glass).padding(horizontal = 6.dp),
+                        Modifier.width(right).height(height).materialBar(surface = MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (searchExpanded && right >= 100.dp) {
-                            GlassTextField(
+                            FolioTextField(
                                 value = query, onValueChange = onQueryChange,
                                 placeholder = searchLabels.placeholder,
                                 modifier = Modifier.weight(1f).semantics { contentDescription = searchLabels.search },
@@ -203,11 +200,11 @@ fun ReaderFloatingNavigationBar(
                                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSearchSubmit(query) }),
                             )
                             if (query.isNotEmpty() && right >= 180.dp) {
-                                BarGlyphButton({ onQueryChange("") }, searchLabels.clear, size = 48.dp) {
+                                FolioToolbarIconButton({ onQueryChange("") }, searchLabels.clear, size = 48.dp) {
                                     Icon(closeIcon, null, tint = FolioPalette.Secondary, modifier = Modifier.size(18.dp))
                                 }
                             }
-                            BarGlyphButton(onSearchClose, searchLabels.close, size = 48.dp) {
+                            FolioToolbarIconButton(onSearchClose, searchLabels.close, size = 48.dp) {
                                 Icon(closeIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
                             }
                         } else {
@@ -227,12 +224,12 @@ fun ReaderFloatingNavigationBar(
                 } else {
                     // The detached search capsule contracts into the dock's right edge.
                     Box(Modifier.width(right).height(height), contentAlignment = Alignment.Center) {
-                        GlassCircle(onClick = { if (!readerMode) onSearchOpen() }, modifier = Modifier
+                        FolioIconButton(onClick = { if (!readerMode) onSearchOpen() }, modifier = Modifier
                                     .focusRequester(buttonFocus)
                                     .focusable(enabled = !readerMode)
                                     .readerFocusOutline(CircleShape)
                                     .readerKeyboardActivate(enabled = !readerMode) { onSearchOpen() },
-                            size = minOf(height, right), label = if (readerMode) null else searchLabels.search, surface = clear.glass) {
+                            size = minOf(height, right), label = if (readerMode) null else searchLabels.search, surface = MaterialTheme.colorScheme.surfaceContainerHigh) {
                             if (right >= 22.dp) Icon(searchIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
                         }
                     }

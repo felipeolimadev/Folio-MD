@@ -1,6 +1,6 @@
 package com.felipeserver.nous_readitlater
 
-import com.mikepenz.markdown.model.State
+import com.felipeserver.nous_readitlater.markdown.State
 import org.intellij.markdown.MarkdownElementTypes as E
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.MarkdownTokenTypes.Companion.HORIZONTAL_RULE

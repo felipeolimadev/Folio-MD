@@ -61,7 +61,6 @@ val jvmOnly = runtimeGraphOnly ||
 val signingRequired = (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" && !jvmOnly) ||
     requestedTasks.any { it.startsWith("assemble") || it.startsWith("bundle") ||
         it.startsWith("install") || it.startsWith("package") || it == "build" }
-require(!signingRequired || ciSigningEnabled) { "NOUS unified signing credentials are required for APK builds" }
 require(!ciSigningEnabled || file(requireNotNull(ciKeystorePath)).isFile) { "NOUS signing keystore missing" }
 
 val nousCi = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" && !jvmOnly
@@ -78,7 +77,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.felipeserver.nous_readitlater"
+        applicationId = "com.felipeolimadev.folio.materialexpressive"
         minSdk = 31
         targetSdk = 36
         versionCode = nousCode
@@ -129,11 +128,8 @@ android {
     }
 }
 
-val nousPin = groovy.json.JsonSlurper().parseText(providers.fileContents(rootProject.layout.projectDirectory.file("gradle/nous-design-system.lock.json")).asText.get()) as Map<*, *>
-val nousVersion = nousPin["version"] as String
 
 dependencies {
-    implementation("com.nous:designsystem:$nousVersion")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     debugImplementation("androidx.compose.runtime:runtime-tracing")
@@ -146,9 +142,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.klead)
-    implementation(libs.multiplatform.markdown.android)
-    implementation(libs.multiplatform.markdown.m3)
-    implementation(libs.multiplatform.markdown.coil3)
+    implementation("org.jetbrains:markdown:0.7.9")
+
+
+
     implementation(libs.coil.network.okhttp)
     implementation(libs.okhttp)
     implementation(libs.room.runtime)

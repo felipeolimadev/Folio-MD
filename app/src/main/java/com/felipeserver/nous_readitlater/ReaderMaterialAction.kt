@@ -1,9 +1,6 @@
 package com.felipeserver.nous_readitlater
 
 import com.felipeserver.nous_readitlater.*
-import com.nous.designsystem.ui.glass.*
-import com.nous.designsystem.ui.theme.clear
-import com.nous.designsystem.ui.theme.Candy
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -29,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.isSystemInDarkTheme
 
 @Composable
-internal fun ReaderGlassAction(
+internal fun ReaderMaterialAction(
     label: String,
     active: Boolean = false,
     useRealGlass: Boolean = false,
@@ -38,7 +35,7 @@ internal fun ReaderGlassAction(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    GlassCircle(
+    FolioIconButton(
         onClick = onClick,
         size = 48.dp,
         tint = if (active) FolioPalette.Olive else Color.Unspecified,

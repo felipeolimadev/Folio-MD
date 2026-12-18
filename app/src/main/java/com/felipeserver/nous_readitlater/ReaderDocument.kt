@@ -9,8 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.felipeserver.nous_readitlater.sync.SyncMediaStore
-import com.mikepenz.markdown.model.State
-import com.mikepenz.markdown.model.parseMarkdown
+import com.felipeserver.nous_readitlater.markdown.State
+import com.felipeserver.nous_readitlater.markdown.parseMarkdown
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

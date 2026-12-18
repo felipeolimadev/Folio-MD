@@ -1,9 +1,6 @@
 package com.felipeserver.nous_readitlater
 
 import com.felipeserver.nous_readitlater.*
-import com.nous.designsystem.ui.glass.*
-import com.nous.designsystem.ui.theme.clear
-import com.nous.designsystem.ui.theme.Candy
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -137,7 +134,7 @@ private fun ManualLinkSheetSurface(
     onSave: () -> Unit,
 ) {
     val focus = LocalFocusManager.current
-    GlassSheet(onDismiss = onDismissRequest, dismissible = !saving) {
+    FolioBottomSheet(onDismiss = onDismissRequest, dismissible = !saving) {
         ManualLinkSheetContent(input, onInputChange, error, saving, onPaste, onSave)
     }
 }
@@ -155,7 +152,7 @@ internal fun ManualLinkSheetContent(
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Adicionar links", style = MaterialTheme.typography.headlineSmall, color = FolioPalette.Ink)
         Text("Um link ou até 20 URLs, uma por linha.", style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
-        GlassTextField(value = input, onValueChange = onInputChange,
+        FolioTextField(value = input, onValueChange = onInputChange,
             placeholder = "https://exemplo.com/artigo", modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp),
             singleLine = false,
             enabled = !saving, error = error != null, accent = FolioPalette.Olive, errorColor = FolioPalette.Clay,
@@ -163,14 +160,14 @@ internal fun ManualLinkSheetContent(
             keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassTextAction("Colar", onPaste, enabled = !saving, accent = FolioPalette.Olive)
+            FolioTextButton("Colar", onPaste, enabled = !saving, accent = FolioPalette.Olive)
             FolioPrimaryAction(
                 onClick = onSave,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 enabled = validateManualEntry(input) == null && !saving,
             ) {
                 if (saving) {
-                    GlassLoader(size = 28.dp, color = FolioPalette.Olive, label = "Salvando")
+                    FolioLoadingIndicator(size = 28.dp, color = FolioPalette.Olive, label = "Salvando")
                 } else {
                     Text(if (isBatchEntry(input)) "Registrar lote" else "Salvar")
                 }

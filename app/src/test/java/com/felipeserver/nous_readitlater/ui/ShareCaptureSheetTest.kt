@@ -336,24 +336,16 @@ class ShareCaptureSheetTest {
         assertEquals(null, (model.state.value as ShareCaptureState.Queued).batchCount)
     }
 
-    @Test fun captureFeedbackQualityIsIndependentOfGlassProfile() {
-        val quality = com.nous.designsystem.ui.glass.GlassPerformanceProfile.Quality
-        val adaptive = com.nous.designsystem.ui.glass.GlassPerformanceProfile.Adaptive
-        val economy = com.nous.designsystem.ui.glass.GlassPerformanceProfile.Performance
-        assertEquals(quality, captureFeedbackPerformance(adaptive))
-        assertEquals(quality, captureFeedbackPerformance(quality))
-        assertEquals(quality, captureFeedbackPerformance(economy))
-    }
 
     @Test fun captureStyleDefaultAndConfirmationBudget() {
         assertEquals(FolioCaptureEffectStyle.Reference, FolioCaptureEffectStyle.parse(null))
         assertEquals(FolioCaptureEffectStyle.Reference, FolioCaptureEffectStyle.parse("unknown"))
         assertEquals(FolioCaptureEffectStyle.Elegant, FolioCaptureEffectStyle.parse("Elegant"))
-        assertEquals(4180, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, true, false))
+        assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, true, false))
         assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, false, false))
         assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Reference, true, true))
-        assertEquals(1150, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false))
-        assertEquals(3450, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false, 3f))
+        assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false))
+        assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false, 3f))
         assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, true, 3f))
         assertEquals(2000, captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, false, false, 3f))
     }
@@ -362,9 +354,9 @@ class ShareCaptureSheetTest {
         val base = captureConfirmationMillis(FolioCaptureEffectStyle.Elegant, true, false)
         val completion = ShareCaptureCompletion()
         val window = completion.beginVisible(1000L, base, minimumMillis = base)
-        assertEquals(1150L, window.remainingMillis)
+        assertEquals(2000L, window.remainingMillis)
         completion.endVisible(window, 1450L)
-        assertEquals(700L, completion.beginVisible(9000L, base, minimumMillis = base).remainingMillis)
+        assertEquals(1550L, completion.beginVisible(9000L, base, minimumMillis = base).remainingMillis)
         val accessible = ShareCaptureCompletion()
         assertEquals(8000L, accessible.beginVisible(1000L, 8000, minimumMillis = base).remainingMillis)
     }

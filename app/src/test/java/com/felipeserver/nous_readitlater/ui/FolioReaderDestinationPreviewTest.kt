@@ -13,7 +13,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.felipeserver.nous_readitlater.*
 import com.felipeserver.nous_readitlater.data.ReaderAnnotationEntity
-import com.nous.designsystem.ui.glass.GlassSheet
 import com.github.takahirom.roborazzi.*
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -65,7 +64,7 @@ class FolioReaderDestinationPreviewTest {
                             }
                         },
                         content = {
-                            GlassSheet(onDismiss = {}, title = "Anotações", subtitle = article.title) {
+                            FolioBottomSheet(onDismiss = {}, title = "Anotações", subtitle = article.title) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -145,7 +144,7 @@ class FolioReaderDestinationPreviewTest {
                                 }
                             },
                             content = {
-                                GlassSheet(onDismiss = {}, title = "Índice", subtitle = article.title) {
+                                FolioBottomSheet(onDismiss = {}, title = "Índice", subtitle = article.title) {
                                     ReaderIndexContent(navigation, 35) { jump = it }
                                 }
                             },

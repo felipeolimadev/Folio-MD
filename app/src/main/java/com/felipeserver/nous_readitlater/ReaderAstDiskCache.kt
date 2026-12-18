@@ -1,7 +1,7 @@
 package com.felipeserver.nous_readitlater
 
-import com.mikepenz.markdown.model.ReferenceLinkHandler
-import com.mikepenz.markdown.model.State
+import com.felipeserver.nous_readitlater.markdown.ReferenceLinkHandler
+import com.felipeserver.nous_readitlater.markdown.State
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode

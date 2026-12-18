@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import com.mikepenz.markdown.compose.MarkdownElement
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,16 +35,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
-import com.mikepenz.markdown.m3.Markdown
-import com.mikepenz.markdown.m3.markdownTypography
-import com.mikepenz.markdown.m3.markdownColor
-import com.mikepenz.markdown.model.markdownPadding
-import com.mikepenz.markdown.model.markdownDimens
-import com.mikepenz.markdown.model.markdownAnimations
-import com.mikepenz.markdown.model.ImageData
-import com.mikepenz.markdown.model.ImageTransformer
-import com.mikepenz.markdown.model.State
+import com.felipeserver.nous_readitlater.markdown.State
+import com.felipeserver.nous_readitlater.markdown.MaterialMarkdownBlock
+import com.felipeserver.nous_readitlater.markdown.ReaderMarkdownStyle
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.foundation.text.selection.SelectionState
@@ -57,16 +49,13 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontFamily
-import com.nous.designsystem.ui.theme.FrauncesText
-import com.nous.designsystem.ui.theme.FrauncesDisplay
-import com.nous.designsystem.ui.theme.Outfit
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal enum class MarkdownRenderer(val storedValue: String, val label: String) {
-    MIKEPENZ("mikepenz", "Compose MP");
+    MIKEPENZ("mikepenz", "Material Compose");
 
     companion object {
         fun fromStoredValue(value: String): MarkdownRenderer =
@@ -222,15 +211,12 @@ internal fun MarkdownArticle(
 ) {
     val context = LocalContext.current
     var imageViewerUri by rememberSaveable(articleId) { mutableStateOf<String?>(null) }
-    val imageTransformer = remember(articleId) {
-        FolioArticleImageTransformer { imageViewerUri = it }
-    }
     val loadedDocument = if (managedDocument) document else rememberReaderDocument(markdown, articleId)
     val parsed = loadedDocument?.state ?: remember { State.Loading() }
     val colorScheme = MaterialTheme.colorScheme
     val codeSurface = colorScheme.surfaceVariant
-    val activeFontFamily = if (useSerif) FrauncesText else Outfit
-    val headingFontFamily = if (useSerif) FrauncesDisplay else Outfit
+    val activeFontFamily = if (useSerif) ReaderSerifFont else ReaderSansFont
+    val headingFontFamily = if (useSerif) ReaderHeadingFont else ReaderSansFont
     val clampedFontSize = fontSizeSp.coerceIn(14, 22)
     val computedLineHeight = (clampedFontSize * lineSpacing.multiplier).sp
     val typography = MaterialTheme.typography
@@ -327,95 +313,40 @@ internal fun MarkdownArticle(
         }
         val articleContent: @Composable () -> Unit = {
             SelectionContainer(state = selection, modifier = if (selectionState == null) menuModifier else modifier) {
-                Markdown(
-                    state = parsed,
-                    typography = markdownTypography(
-                        h1 = headingOneTypography,
-                        h2 = headingTwoTypography,
-                        h3 = headingThreeTypography,
-                        h4 = headingFourTypography,
-                        h5 = headingFiveTypography,
-                        h6 = headingSixTypography,
-                        text = bodyTypography,
-                        paragraph = bodyTypography,
-                        ordered = bodyTypography,
-                        bullet = bodyTypography,
-                        list = bodyTypography,
-                        table = bodyTypography,
-                        quote = bodyTypography.copy(fontStyle = FontStyle.Italic, color = colorScheme.onSurfaceVariant),
-                        code = bodyTypography.copy(fontFamily = FontFamily.Monospace, fontSize = (clampedFontSize - 2).sp),
-                        textLink = TextLinkStyles(style = SpanStyle(color = colorScheme.primary, textDecoration = TextDecoration.Underline)),
-                    ),
-                    colors = markdownColor(
-                        text = colorScheme.onSurface,
-                        codeBackground = codeSurface,
-                        inlineCodeBackground = codeSurface,
-                        dividerColor = colorScheme.outlineVariant,
-                        tableBackground = colorScheme.surfaceVariant,
-                    ),
-                    padding = markdownPadding(
-                        block = 8.dp,
-                        listIndent = 16.dp,
-                        codeBlock = PaddingValues(12.dp),
-                        blockQuote = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    ),
-                    dimens = markdownDimens(
-                        dividerThickness = 1.dp,
-                        blockQuoteThickness = 3.dp,
-                        tableCellPadding = 10.dp,
-                        tableCornerSize = 8.dp,
-                        codeBackgroundCornerSize = 8.dp,
-                    ),
-                    animations = markdownAnimations(animateTextSize = { this }),
-                    modifier = (if (lazyListState != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
-                        .testTag("markdown-renderer-mikepenz"),
-                    imageTransformer = imageTransformer,
-                    success = { state, components, contentModifier ->
-                        if (lazyListState == null) {
-                            Column(contentModifier) {
-                                state.node.children.forEachIndexed { index, node ->
+                val style = ReaderMarkdownStyle(bodyTypography,
+                    listOf(headingOneTypography, headingTwoTypography, headingThreeTypography, headingFourTypography, headingFiveTypography, headingSixTypography),
+                    bodyTypography.copy(fontFamily = FontFamily.Monospace, fontSize = (clampedFontSize - 2).sp),
+                    bodyTypography.copy(fontStyle = FontStyle.Italic, color = colorScheme.onSurfaceVariant))
+                val contentModifier = (if (lazyListState != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                    .testTag("markdown-renderer-material")
+                when (parsed) {
+                    is State.Success -> {
+                        if (lazyListState == null) Column(contentModifier) {
+                            parsed.node.children.forEachIndexed { index, node ->
+                                FolioHighlightBlock(index + 1, savedHighlightFragments[index + 1].orEmpty()) {
+                                    MaterialMarkdownBlock(node, parsed, style) { imageViewerUri = it }
+                                }
+                            }
+                        } else LazyColumn(contentModifier, state = lazyListState, horizontalAlignment = Alignment.CenterHorizontally) {
+                            item(key = "reader-header", contentType = "header") { header() }
+                            itemsIndexed(parsed.node.children, key = { index, node -> "body:$index:${node.startOffset}" }, contentType = { _, node -> node.type }) { index, node ->
+                                Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 24.dp)
+                                    .then(if (focusItem == index + 1) Modifier.background(colorScheme.primary.copy(alpha = .20f), RoundedCornerShape(8.dp)) else Modifier)) {
                                     FolioHighlightBlock(index + 1, savedHighlightFragments[index + 1].orEmpty()) {
-                                        MarkdownElement(node, components, state.content)
+                                        MaterialMarkdownBlock(node, parsed, style) { imageViewerUri = it }
                                     }
                                 }
                             }
-                        } else {
-                            LazyColumn(
-                                modifier = contentModifier,
-                                state = lazyListState,
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                item(key = "reader-header", contentType = "header") { header() }
-                                itemsIndexed(
-                                    items = state.node.children,
-                                    key = { index, node -> "body:$index:${node.startOffset}" },
-                                    contentType = { _, node -> node.type },
-                                ) { index, node ->
-                                    val highlighted = focusItem == index + 1
-                                    Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 24.dp)
-                                        .then(if (highlighted) Modifier.background(colorScheme.primary.copy(alpha = .20f), RoundedCornerShape(8.dp)) else Modifier)) {
-                                        FolioHighlightBlock(index + 1, savedHighlightFragments[index + 1].orEmpty()) {
-                                            MarkdownElement(node, components, state.content)
-                                        }
-                                    }
-                                }
-                                item(key = "reader-bottom", contentType = "reserve") { Spacer(Modifier.height(108.dp)) }
-                            }
+                            item(key = "reader-bottom", contentType = "reserve") { Spacer(Modifier.height(108.dp)) }
                         }
-                    },
-                    loading = { loadingModifier ->
-                        Column(loadingModifier) {
-                            if (lazyListState != null) header()
-                            Text("Preparando artigo…", modifier = Modifier.padding(24.dp), style = bodyTypography)
-                        }
-                    },
-                    error = { errorModifier ->
-                        Column(errorModifier) {
-                            if (lazyListState != null) header()
-                            Text("Não foi possível interpretar este artigo.", modifier = Modifier.padding(24.dp), style = bodyTypography)
-                        }
-                    },
-                )
+                    }
+                    else -> Column(contentModifier) {
+                        if (lazyListState != null) header()
+                        Text(if (parsed is State.Loading) "Preparando artigo…" else "Não foi possível interpretar este artigo.",
+                            modifier = Modifier.padding(24.dp), style = bodyTypography)
+                    }
+                }
+
             }
         }
         if (selectionState == null) {
@@ -426,23 +357,6 @@ internal fun MarkdownArticle(
         imageViewerUri?.let { imageUri ->
             FolioImageViewer(imageUri = imageUri, onDismiss = { imageViewerUri = null })
         }
-    }
-}
-
-private class FolioArticleImageTransformer(
-    private val onImageClick: (String) -> Unit,
-) : ImageTransformer by Coil3ImageTransformerImpl {
-    @Composable
-    override fun transform(link: String): ImageData = Coil3ImageTransformerImpl.transform(link).let {
-        it.copy(
-            modifier = it.modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = "Abrir imagem em tela cheia",
-                ) { onImageClick(link) }
-                .testTag("folio-markdown-image"),
-        )
     }
 }
 

@@ -27,7 +27,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.mikepenz.markdown.model.parseMarkdown
+import com.felipeserver.nous_readitlater.markdown.parseMarkdown
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -201,7 +201,7 @@ class FolioImageViewerTest {
             assertEquals(before, readerState.firstVisibleItemIndex)
             assertEquals(beforeOffset, readerState.firstVisibleItemScrollOffset)
         }
-        compose.onNodeWithTag("markdown-renderer-mikepenz").assertExists()
+        compose.onNodeWithTag("markdown-renderer-material").assertExists()
     }
 
     @Test fun internalFragmentLinkNavigatesToHeading() {
@@ -215,7 +215,7 @@ class FolioImageViewerTest {
             Details content.
         """.trimIndent()
         val rendered = ReaderInternalLinks.promoteFragmentLinks(markdown)
-        val parsed = parseMarkdown(rendered) as com.mikepenz.markdown.model.State.Success
+        val parsed = parseMarkdown(rendered) as com.felipeserver.nous_readitlater.markdown.State.Success
         val navigation = readerNavigationContent(parsed)
         val document = ReaderDocument(parsed, null, navigation)
         lateinit var readerState: LazyListState
@@ -255,7 +255,7 @@ class FolioImageViewerTest {
             [^source]: Footnote explanation.
         """.trimIndent()
         val rendered = ReaderInternalLinks.promoteFragmentLinks(ReaderFootnotes.expand(markdown))
-        val parsed = parseMarkdown(rendered) as com.mikepenz.markdown.model.State.Success
+        val parsed = parseMarkdown(rendered) as com.felipeserver.nous_readitlater.markdown.State.Success
         val navigation = readerNavigationContent(parsed)
         val document = ReaderDocument(parsed, null, navigation)
         lateinit var readerState: LazyListState

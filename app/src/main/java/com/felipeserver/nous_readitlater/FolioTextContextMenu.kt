@@ -1,5 +1,11 @@
 package com.felipeserver.nous_readitlater
 
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Highlight
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -37,9 +43,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.nous.designsystem.ui.LucideIcons
-import com.nous.designsystem.ui.glass.GlassCard
-import com.nous.designsystem.ui.glass.pressable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlin.math.roundToInt
@@ -98,11 +101,11 @@ internal fun FolioTextContextMenuHost(
             val actions = session.data.data().components.filterIsInstance<TextContextMenuItem>()
             val byKey = actions.associateBy { it.key }
             val primary = listOfNotNull(
-                byKey[TextContextMenuKeys.CopyKey]?.let { FolioMenuAction("Copiar", "Copiar", LucideIcons.Copy) { it.onClick(session) } },
-                byKey[HighlightReaderQuoteMenuKey]?.let { FolioMenuAction("Destacar", "Salvar destaque", LucideIcons.Highlighter) { it.onClick(session) } },
-                byKey[SaveReaderQuoteMenuKey]?.let { FolioMenuAction("Nota", "Salvar como nota", LucideIcons.FilePenLine) { it.onClick(session) } },
-                byKey[SpeakReaderQuoteMenuKey]?.let { FolioMenuAction("Ouvir", "Ouvir trecho", LucideIcons.Volume2) { it.onClick(session) } },
-                byKey[TextContextMenuKeys.SelectAllKey]?.let { FolioMenuAction("Tudo", "Selecionar tudo", LucideIcons.TextCursorInput) { it.onClick(session) } },
+                byKey[TextContextMenuKeys.CopyKey]?.let { FolioMenuAction("Copiar", "Copiar", Icons.Outlined.ContentCopy) { it.onClick(session) } },
+                byKey[HighlightReaderQuoteMenuKey]?.let { FolioMenuAction("Destacar", "Salvar destaque", Icons.Outlined.Highlight) { it.onClick(session) } },
+                byKey[SaveReaderQuoteMenuKey]?.let { FolioMenuAction("Nota", "Salvar como nota", Icons.Outlined.EditNote) { it.onClick(session) } },
+                byKey[SpeakReaderQuoteMenuKey]?.let { FolioMenuAction("Ouvir", "Ouvir trecho", Icons.Outlined.VolumeUp) { it.onClick(session) } },
+                byKey[TextContextMenuKeys.SelectAllKey]?.let { FolioMenuAction("Tudo", "Selecionar tudo", Icons.Outlined.SelectAll) { it.onClick(session) } },
             )
             if (primary.isNotEmpty()) {
                 // Same Compose window: do not steal focus or create an Android
@@ -192,13 +195,13 @@ internal fun FolioSelectionMenu(actions: List<FolioMenuAction>) {
     LaunchedEffect(Unit) { appeared = true }
     val progress by animateFloatAsState(if (appeared || reduceMotion) 1f else 0f,
         animationSpec = tween(if (reduceMotion) 0 else 140), label = "selection menu")
-    GlassCard(
+    FolioCard(
         modifier = Modifier.widthIn(max = 340.dp).graphicsLayer {
             alpha = progress
             scaleX = .96f + .04f * progress
             scaleY = scaleX
         }.testTag("folio-selection-menu"),
-        shape = FolioCardShape, wash = FolioPalette.GlassVeilDense, blur = 24.dp,
+        shape = FolioCardShape, wash = FolioPalette.ContainerHigh, blur = 24.dp,
         solidSurface = FolioPalette.Surface,
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -211,7 +214,7 @@ internal fun FolioSelectionMenu(actions: List<FolioMenuAction>) {
                             Column(
                                 Modifier.weight(1f).heightIn(min = 56.dp)
                                     .semantics { contentDescription = action.accessibilityLabel }
-                                    .pressable(onClick = action.onClick),
+                                    .folioClick(onClick = action.onClick),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
@@ -234,11 +237,11 @@ internal fun FolioSelectionMenu(actions: List<FolioMenuAction>) {
 private fun FolioSelectionMenuPreview() {
     FolioTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme(), reduceTransparency = true, reduceMotion = true) {
         FolioSelectionMenu(listOf(
-            FolioMenuAction("Copiar", "Copiar", LucideIcons.Copy) {},
-            FolioMenuAction("Destacar", "Salvar destaque", LucideIcons.Highlighter) {},
-            FolioMenuAction("Nota", "Salvar como nota", LucideIcons.FilePenLine) {},
-            FolioMenuAction("Ouvir", "Ouvir trecho", LucideIcons.Volume2) {},
-            FolioMenuAction("Tudo", "Selecionar tudo", LucideIcons.TextCursorInput) {},
+            FolioMenuAction("Copiar", "Copiar", Icons.Outlined.ContentCopy) {},
+            FolioMenuAction("Destacar", "Salvar destaque", Icons.Outlined.Highlight) {},
+            FolioMenuAction("Nota", "Salvar como nota", Icons.Outlined.EditNote) {},
+            FolioMenuAction("Ouvir", "Ouvir trecho", Icons.Outlined.VolumeUp) {},
+            FolioMenuAction("Tudo", "Selecionar tudo", Icons.Outlined.SelectAll) {},
         ))
     }
 }
@@ -294,7 +297,7 @@ internal fun rememberFolioDockSelectionActions(
         }
     }
     return listOf(
-        FolioMenuAction("Copiar", "Copiar", LucideIcons.Copy) {
+        FolioMenuAction("Copiar", "Copiar", Icons.Outlined.ContentCopy) {
             val text = androidx.compose.ui.text.buildAnnotatedString {
                 selection.selectedTexts.forEachIndexed { index, part ->
                     if (index > 0) append("\n")
@@ -304,21 +307,21 @@ internal fun rememberFolioDockSelectionActions(
             if (text.isNotEmpty()) clipboard.setText(text)
             selection.clear()
         },
-        if (removing) FolioMenuAction("Remover", "Remover destaque", LucideIcons.X) {
+        if (removing) FolioMenuAction("Remover", "Remover destaque", Icons.Outlined.Close) {
             withQuote { text, item ->
                 val ids = highlightMatches(text, item)
                 if (ids.isNotEmpty()) onRemoveHighlight(ids)
             }
-        } else FolioMenuAction("Destacar", "Salvar destaque", LucideIcons.Highlighter) {
+        } else FolioMenuAction("Destacar", "Salvar destaque", Icons.Outlined.Highlight) {
             withQuote { text, item ->
                 // A Room observation can arrive between composition and tap.
                 val ids = highlightMatches(text, item)
                 if (ids.isEmpty()) onHighlight(text, item)
             }
         },
-        FolioMenuAction("Nota", "Salvar como nota", LucideIcons.FilePenLine) { withQuote { quote, _ -> onNote(quote) } },
+        FolioMenuAction("Nota", "Salvar como nota", Icons.Outlined.EditNote) { withQuote { quote, _ -> onNote(quote) } },
         *folioSelectedTextActions(context, quote).toTypedArray(),
-        FolioMenuAction("Fechar", "Cancelar seleção", LucideIcons.X) { selection.clear() },
+        FolioMenuAction("Fechar", "Cancelar seleção", Icons.Outlined.Close) { selection.clear() },
     )
 }
 
@@ -335,7 +338,7 @@ internal fun FolioSelectionDockContent(actions: List<FolioMenuAction>, enabled: 
                         Column(
                             Modifier.weight(1f).heightIn(min = 56.dp)
                                 .semantics { contentDescription = action.accessibilityLabel }
-                                .pressable(onClick = action.onClick, enabled = enabled).padding(vertical = 4.dp),
+                                .folioClick(onClick = action.onClick, enabled = enabled).padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {

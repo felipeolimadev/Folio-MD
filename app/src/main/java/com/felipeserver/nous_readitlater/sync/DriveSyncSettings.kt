@@ -1,9 +1,6 @@
 package com.felipeserver.nous_readitlater.sync
 
 import com.felipeserver.nous_readitlater.*
-import com.nous.designsystem.ui.glass.*
-import com.nous.designsystem.ui.theme.clear
-import com.nous.designsystem.ui.theme.Candy
 
 import android.app.Activity
 import android.content.Context
@@ -202,7 +199,7 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
     }
 
     if (candidate != null && !pendingConsent && !busy) {
-        GlassDialog(onDismiss = { candidateId = null; candidateEmail = null },
+        FolioAlertDialog(onDismiss = { candidateId = null; candidateEmail = null },
             title = "Sincronizar biblioteca?", confirm = "Sincronizar",
             onConfirm = { authorize(candidate) }, dismiss = "Cancelar",
             accent = FolioPalette.Olive, confirmInk = MaterialTheme.colorScheme.onPrimary) {

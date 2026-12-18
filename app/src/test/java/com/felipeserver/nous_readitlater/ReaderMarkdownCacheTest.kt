@@ -1,6 +1,6 @@
 package com.felipeserver.nous_readitlater
 
-import com.mikepenz.markdown.model.State
+import com.felipeserver.nous_readitlater.markdown.State
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*

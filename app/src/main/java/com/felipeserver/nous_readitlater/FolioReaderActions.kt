@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
-import com.nous.designsystem.ui.theme.FrauncesText
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -33,8 +32,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.felipeserver.nous_readitlater.data.ArticleRepository
 import com.felipeserver.nous_readitlater.data.ReaderAnnotationEntity
-import com.nous.designsystem.ui.glass.*
-import com.kyant.backdrop.backdrops.emptyBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -70,7 +67,7 @@ internal fun ReaderActionSheet(
         ReaderActionPanel.Search -> "Buscar no artigo"
         ReaderActionPanel.Speech -> "Ouvir"
     }
-    GlassSheet(onDismiss = onDismiss, title = sheetTitle, subtitle = title) {
+    FolioBottomSheet(onDismiss = onDismiss, title = sheetTitle, subtitle = title) {
         when (panel) {
             ReaderActionPanel.Index -> ReaderIndexContent(navigation, currentItem) { onJump(it, false, true) }
             ReaderActionPanel.Search -> Unit
@@ -87,7 +84,7 @@ internal fun ColumnScope.ReaderIndexContent(navigation: ReaderNavigationContent?
     LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
-            GlassRow("Início do artigo", { onJump(0) }, icon = Icons.Outlined.KeyboardArrowUp,
+            FolioListItem("Início do artigo", { onJump(0) }, icon = Icons.Outlined.KeyboardArrowUp,
                 accent = FolioPalette.Olive, value = if (active < 0) "Atual" else null)
         }
         if (navigation == null) item { Text("Preparando índice…", Modifier.padding(16.dp), color = FolioPalette.Secondary) }
@@ -98,7 +95,7 @@ internal fun ColumnScope.ReaderIndexContent(navigation: ReaderNavigationContent?
         items(headings.size) { index ->
             val heading = headings[index]
             Row(Modifier.fillMaxWidth().padding(start = ((heading.level - 1).coerceIn(0, 5) * 12).dp)
-                .pressable({ onJump(heading.item) }, role = androidx.compose.ui.semantics.Role.Button)
+                .folioClick({ onJump(heading.item) }, role = androidx.compose.ui.semantics.Role.Button)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (active == index) Icon(Icons.Outlined.CheckCircle, "Seção atual", tint = FolioPalette.Olive)
@@ -127,8 +124,8 @@ internal fun ReaderArticleSearchScreen(
         if (query.isBlank()) value = emptyList()
         else { delay(120); value = withContext(Dispatchers.Default) { navigation?.search(query).orEmpty() } }
     }
-    CompositionLocalProvider(LocalBackdrop provides emptyBackdrop()) {
-        GlassLayer(
+    Box {
+        FolioOverlay(
             modifier = Modifier.fillMaxSize(),
             content = { Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) },
             above = {
@@ -136,8 +133,8 @@ internal fun ReaderArticleSearchScreen(
                     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            GlassCircle(dismiss, size = 44.dp, label = "Fechar busca no artigo") {
-                                Icon(Icons.Outlined.Close, null, tint = LocalGlassInk.current)
+                            FolioIconButton(dismiss, size = 44.dp, label = "Fechar busca no artigo") {
+                                Icon(Icons.Outlined.Close, null, tint = androidx.compose.material3.LocalContentColor.current)
                             }
                             Column(Modifier.weight(1f)) {
                                 Text("Buscar no artigo", style = MaterialTheme.typography.headlineSmall, color = FolioPalette.Ink)
@@ -153,11 +150,11 @@ internal fun ReaderArticleSearchScreen(
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("${selected + 1} / ${hits.size}${if (hits.size == 500) "+" else ""}", Modifier.weight(1f),
                                     style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink)
-                                GlassCircle({ search.selected = (selected - 1 + hits.size) % hits.size }, size = 40.dp,
-                                    label = "Ocorrência anterior") { Icon(Icons.Outlined.KeyboardArrowUp, null, tint = LocalGlassInk.current) }
-                                GlassCircle({ search.selected = (selected + 1) % hits.size }, size = 40.dp,
-                                    label = "Próxima ocorrência") { Icon(Icons.Outlined.KeyboardArrowDown, null, tint = LocalGlassInk.current) }
-                                GlassTextAction("Ir", { keyboard?.hide(); onJump(hits[selected].item, true, true) }, accent = FolioPalette.Olive)
+                                FolioIconButton({ search.selected = (selected - 1 + hits.size) % hits.size }, size = 40.dp,
+                                    label = "Ocorrência anterior") { Icon(Icons.Outlined.KeyboardArrowUp, null, tint = androidx.compose.material3.LocalContentColor.current) }
+                                FolioIconButton({ search.selected = (selected + 1) % hits.size }, size = 40.dp,
+                                    label = "Próxima ocorrência") { Icon(Icons.Outlined.KeyboardArrowDown, null, tint = androidx.compose.material3.LocalContentColor.current) }
+                                FolioTextButton("Ir", { keyboard?.hide(); onJump(hits[selected].item, true, true) }, accent = FolioPalette.Olive)
                             }
                         }
                         val results = matches.orEmpty()
@@ -176,7 +173,7 @@ internal fun ReaderArticleSearchScreen(
                                         withStyle(SpanStyle(background = highlight, color = FolioPalette.Ink)) { append(hit.text.substring(hit.start, hit.end)) }
                                         append(hit.text.substring(hit.end))
                                     }, color = FolioPalette.Ink, style = MaterialTheme.typography.bodyMedium)
-                                    GlassTextAction(if (search.selected == index) "Ir para este trecho · selecionado" else "Ir para este trecho", {
+                                    FolioTextButton(if (search.selected == index) "Ir para este trecho · selecionado" else "Ir para este trecho", {
                                         search.selected = index; keyboard?.hide(); onJump(hit.item, true, true)
                                     }, accent = FolioPalette.Olive)
                                 }
@@ -299,9 +296,9 @@ private fun ColumnScope.ReaderNotesContent(
                         }
                     },
                 )
-                GlassTextField(draft, { draft = it.take(12000) }, "Sua anotação (opcional)", singleLine = false, accent = FolioPalette.Olive)
+                FolioTextField(draft, { draft = it.take(12000) }, "Sua anotação (opcional)", singleLine = false, accent = FolioPalette.Olive)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassTextAction("Salvar", {
+                    FolioTextButton("Salvar", {
                         saving = true
                         val q = quote.trim(); val n = draft.trim(); val id = editId
                         scope.launch {
@@ -314,7 +311,7 @@ private fun ColumnScope.ReaderNotesContent(
                             finally { saving = false }
                         }
                     }, enabled = !saving && (quote.isNotBlank() || draft.isNotBlank()), primary = true, accent = FolioPalette.Olive)
-                    GlassTextAction("Cancelar", { quote = ""; draft = ""; editId = null; editing = false })
+                    FolioTextButton("Cancelar", { quote = ""; draft = ""; editId = null; editing = false })
                 }
             }
         }
@@ -350,7 +347,7 @@ private fun ColumnScope.ReaderNotesContent(
 
 @Composable
 internal fun FolioAnnotationDeleteDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    GlassDialog(onDismiss = onDismiss, title = "Excluir anotação?", confirm = "Excluir",
+    FolioAlertDialog(onDismiss = onDismiss, title = "Excluir anotação?", confirm = "Excluir",
         onConfirm = onConfirm, dismiss = "Cancelar", destructive = true) {
         Text("A exclusão também será sincronizada quando o Drive estiver conectado.",
             color = FolioPalette.Secondary)
@@ -369,13 +366,12 @@ internal fun FolioAnnotationCard(
     anchorUnavailable: Boolean = false,
 ) {
     val card: @Composable () -> Unit = {
-        GlassCard(
+        FolioCard(
             modifier = Modifier.fillMaxWidth()
                 .testTag("annotation-card-${note.id}")
-                .pressable(onClick = onOpen, onLongClick = onJump),
+                .folioClick(onClick = onOpen, onLongClick = onJump),
             shape = FolioCardShape, wash = FolioPalette.Surface, blur = 0.dp,
-            styleOverride = GlassStyle.Lite.copy(tint = 1f, highlight = .25f, edgeStrength = 0f,
-                contour = LocalFolioContour.current),
+
             solidSurface = FolioPalette.Surface,
         ) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -387,7 +383,7 @@ internal fun FolioAnnotationCard(
                         style = MaterialTheme.typography.labelMedium, color = FolioPalette.Secondary)
                 }
                 if (note.quote.isNotBlank()) Text(note.quote, color = FolioPalette.Ink,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FrauncesText, fontStyle = FontStyle.Normal))
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReaderSerifFont, fontStyle = FontStyle.Normal))
                 if (anchorUnavailable) Text(
                     "Trecho não localizado com segurança. A anotação foi preservada.",
                     color = FolioPalette.Clay,
@@ -485,57 +481,57 @@ private fun ColumnScope.ReaderSpeechContent(speech: ReaderSpeechState, currentIt
                     style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
                 Text(speech.excerpt.take(300), style = MaterialTheme.typography.bodyMedium,
                     color = FolioPalette.Ink, modifier = Modifier.padding(vertical = 12.dp), maxLines = 5)
-                if (speech.total > 1) GlassSlider(speech.position.toFloat(), { speech.seek(it.toInt()) },
+                if (speech.total > 1) FolioSlider(speech.position.toFloat(), { speech.seek(it.toInt()) },
                     range = 0f..(speech.total - 1).toFloat(), accent = FolioPalette.Olive)
                 Text(if (speech.total > 0) "Trecho ${speech.position + 1} de ${speech.total}" else "Preparando narração…",
                     color = FolioPalette.Secondary, style = MaterialTheme.typography.labelMedium)
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically) {
-                    GlassCircle({ speech.skip(-1) }, size = 48.dp, label = "Trecho anterior") { Icon(Icons.Outlined.SkipPrevious, null, tint = LocalGlassInk.current) }
-                    GlassCircle({ speech.toggle() }, size = 60.dp, tint = FolioPalette.Olive, solid = true,
+                    FolioIconButton({ speech.skip(-1) }, size = 48.dp, label = "Trecho anterior") { Icon(Icons.Outlined.SkipPrevious, null, tint = androidx.compose.material3.LocalContentColor.current) }
+                    FolioIconButton({ speech.toggle() }, size = 60.dp, tint = FolioPalette.Olive, solid = true,
                         label = if (speech.playing) "Pausar" else "Reproduzir") {
-                        Icon(if (speech.playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, null, tint = LocalGlassInk.current)
+                        Icon(if (speech.playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, null, tint = androidx.compose.material3.LocalContentColor.current)
                     }
-                    GlassCircle({ speech.skip(1) }, size = 48.dp, label = "Próximo trecho") { Icon(Icons.Outlined.SkipNext, null, tint = LocalGlassInk.current) }
+                    FolioIconButton({ speech.skip(1) }, size = 48.dp, label = "Próximo trecho") { Icon(Icons.Outlined.SkipNext, null, tint = androidx.compose.material3.LocalContentColor.current) }
                 }
                 if (!speech.ready) Text("Inicializando o motor de voz…", color = FolioPalette.Secondary, style = MaterialTheme.typography.bodySmall)
                 speech.error?.let { Text(it, color = FolioPalette.Clay, style = MaterialTheme.typography.bodySmall) }
-                GlassRow("Configurações de voz", { settings = !settings }, icon = Icons.Outlined.Settings,
+                FolioListItem("Configurações de voz", { settings = !settings }, icon = Icons.Outlined.Settings,
                     accent = FolioPalette.Olive, value = if (settings) "Fechar" else "Abrir")
             }
         }
         if (settings || (speech.ready && !speech.detecting && speech.effectiveLanguage == null)) {
             item {
                 FolioSettingsCard {
-                    GlassRow("Idioma", { chooseLanguage = !chooseLanguage; chooseVoice = false }, icon = Icons.Outlined.Language,
+                    FolioListItem("Idioma", { chooseLanguage = !chooseLanguage; chooseVoice = false }, icon = Icons.Outlined.Language,
                         value = languageLabel(speech.effectiveLanguage), accent = FolioPalette.Olive)
-                    GlassRow("Voz", { chooseVoice = !chooseVoice; chooseLanguage = false }, value = if (speech.voiceName.isBlank()) "Automática" else "Personalizada", accent = FolioPalette.Olive)
+                    FolioListItem("Voz", { chooseVoice = !chooseVoice; chooseLanguage = false }, value = if (speech.voiceName.isBlank()) "Automática" else "Personalizada", accent = FolioPalette.Olive)
                     Text("Velocidade · ${String.format(locale, "%.2f", speech.speed)}×", color = FolioPalette.Ink)
-                    GlassSlider(speech.speed, speech::changeSpeed, range = .5f..2f, accent = FolioPalette.Olive)
+                    FolioSlider(speech.speed, speech::changeSpeed, range = .5f..2f, accent = FolioPalette.Olive)
                     Spacer(Modifier.height(12.dp))
                     Text("Tonalidade · ${String.format(locale, "%.2f", speech.pitch)}", color = FolioPalette.Ink)
-                    GlassSlider(speech.pitch, speech::changePitch, range = .7f..1.3f, accent = FolioPalette.Olive)
-                    GlassRow("Acompanhar texto", { speech.follow = !speech.follow }, trailing = {
-                        GlassToggle(speech.follow, { speech.follow = it }, accent = FolioPalette.Olive)
+                    FolioSlider(speech.pitch, speech::changePitch, range = .7f..1.3f, accent = FolioPalette.Olive)
+                    FolioListItem("Acompanhar texto", { speech.follow = !speech.follow }, trailing = {
+                        FolioSwitch(speech.follow, { speech.follow = it }, accent = FolioPalette.Olive)
                     })
-                    GlassRow("Temporizador", {
+                    FolioListItem("Temporizador", {
                         val options = listOf(0, 15, 30, 60)
                         speech.sleep(options[(options.indexOf(speech.sleepMinutes) + 1) % options.size])
                     }, icon = Icons.Outlined.Timer, value = if (speech.sleepMinutes == 0) "Desligado" else "${speech.sleepMinutes} min", accent = FolioPalette.Olive)
                 }
             }
             if (chooseLanguage) {
-                item { GlassRow("Detectar automaticamente", { speech.chooseLanguage(""); chooseLanguage = false },
+                item { FolioListItem("Detectar automaticamente", { speech.chooseLanguage(""); chooseLanguage = false },
                     value = if (speech.language.isBlank()) "Atual" else null, accent = FolioPalette.Olive) }
                 items(speech.languages) { tag ->
-                    GlassRow(languageLabel(tag), { speech.chooseLanguage(tag); chooseLanguage = false },
+                    FolioListItem(languageLabel(tag), { speech.chooseLanguage(tag); chooseLanguage = false },
                         value = if (speech.language == tag) "Atual" else null, accent = FolioPalette.Olive)
                 }
             }
             if (chooseVoice) {
-                item { GlassRow("Voz automática", { speech.chooseVoice(""); chooseVoice = false }, value = if (speech.voiceName.isBlank()) "Atual" else null) }
+                item { FolioListItem("Voz automática", { speech.chooseVoice(""); chooseVoice = false }, value = if (speech.voiceName.isBlank()) "Atual" else null) }
                 items(speech.matchingVoices, key = { it.name }) { voice ->
-                    GlassRow(voice.name, { speech.chooseVoice(voice.name); chooseVoice = false },
+                    FolioListItem(voice.name, { speech.chooseVoice(voice.name); chooseVoice = false },
                         value = if (voice.isNetworkConnectionRequired) "Online" else "Offline", accent = FolioPalette.Olive)
                 }
             }
@@ -570,7 +566,7 @@ internal fun LibraryAnnotationsScreen(repository: ArticleRepository, articles: L
             }
         })
     }
-    if (error) GlassDialog(onDismiss = { error = false }, title = "Não foi possível excluir a anotação",
+    if (error) FolioAlertDialog(onDismiss = { error = false }, title = "Não foi possível excluir a anotação",
         confirm = "Fechar", onConfirm = { error = false }) {}
 }
 
@@ -591,7 +587,7 @@ internal fun LibraryAnnotationsContent(notes: List<ReaderAnnotationEntity>, arti
             Text("Anotações", style = MaterialTheme.typography.headlineLarge, color = FolioPalette.Ink)
             Text("Destaques e notas da sua biblioteca", color = FolioPalette.Secondary, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(14.dp))
-            GlassTextField(query, { query = it }, "Buscar nas anotações", accent = FolioPalette.Olive)
+            FolioTextField(query, { query = it }, "Buscar nas anotações", accent = FolioPalette.Olive)
         }
         if (filtered.isEmpty()) item {
             Text("Nenhuma anotação encontrada.", color = FolioPalette.Secondary, modifier = Modifier.padding(8.dp))

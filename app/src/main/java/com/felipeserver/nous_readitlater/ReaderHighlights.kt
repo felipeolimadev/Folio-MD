@@ -7,11 +7,6 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import com.felipeserver.nous_readitlater.data.ReaderAnnotationEntity
-import com.mikepenz.markdown.compose.LocalMarkdownExtendedSpans
-import com.mikepenz.markdown.compose.extendedspans.ExtendedSpanPainter
-import com.mikepenz.markdown.compose.extendedspans.ExtendedSpans
-import com.mikepenz.markdown.compose.extendedspans.SpanDrawInstructions
-import com.mikepenz.markdown.model.markdownExtendedSpans
 
 internal const val FOLIO_BLOCK_TAG = "folio-reader-block"
 
@@ -114,45 +109,19 @@ internal fun matchingReaderHighlightIds(
     return candidates.singleOrNull()?.let { listOf(it.id) }.orEmpty()
 }
 
-/** Use the renderer's own text layout/path so wrapping, fonts, links, Markdown
- * styling and selection handles are unchanged. Updating Room observations
- * invalidates drawing, not the parser or the text layout. */
-private class FolioHighlightPainter(
-    private val item: Int,
-    private val fragments: State<List<String>>,
-    private val background: State<Color>,
-) : ExtendedSpanPainter() {
-    override fun decorate(span: SpanStyle, start: Int, end: Int, text: AnnotatedString,
-        builder: AnnotatedString.Builder): SpanStyle {
-        if (start == 0 && end == text.length && end > start)
-            builder.addStringAnnotation(FOLIO_BLOCK_TAG, item.toString(), start, end)
-        return span
-    }
-
-    override fun decorate(linkAnnotation: LinkAnnotation, start: Int, end: Int, text: AnnotatedString,
-        builder: AnnotatedString.Builder): LinkAnnotation = linkAnnotation
-
-    override fun drawInstructionsFor(layoutResult: TextLayoutResult, color: Color?): SpanDrawInstructions {
-        val text = layoutResult.layoutInput.text.text
-        val paths = derivedStateOf {
-            fragments.value.mapNotNull { highlightTextRange(text, it) }.distinct().map {
-                layoutResult.getPathForRange(it.first, it.last + 1)
-            }
-        }
-        return SpanDrawInstructions {
-            paths.value.forEach { drawPath(it, background.value) }
-        }
-    }
-}
+internal data class ReaderBlockHighlight(val item: Int, val fragments: List<String>, val background: Color)
+internal val LocalReaderBlockHighlight = staticCompositionLocalOf<ReaderBlockHighlight?> { null }
 
 @Composable
 internal fun FolioHighlightBlock(item: Int, fragments: List<String>, content: @Composable () -> Unit) {
-    val latestFragments = rememberUpdatedState(fragments)
-    // A persistent warm marker differs from the olive active selection and
-    // retains the text's original ink in either theme.
-    val latestColor = rememberUpdatedState(LocalFolioTokens.current.warningSoft)
-    val spans = markdownExtendedSpans {
-        remember(item) { ExtendedSpans(FolioHighlightPainter(item, latestFragments, latestColor)) }
+    CompositionLocalProvider(LocalReaderBlockHighlight provides ReaderBlockHighlight(item, fragments, LocalFolioTokens.current.warningSoft), content = content)
+}
+internal fun decorateReaderText(text: AnnotatedString, highlight: ReaderBlockHighlight?): AnnotatedString {
+    if (highlight == null || text.isEmpty()) return text
+    val builder = AnnotatedString.Builder(text)
+    builder.addStringAnnotation(FOLIO_BLOCK_TAG, highlight.item.toString(), 0, text.length)
+    highlight.fragments.mapNotNull { highlightTextRange(text.text, it) }.distinct().forEach {
+        builder.addStyle(SpanStyle(background = highlight.background), it.first, it.last + 1)
     }
-    CompositionLocalProvider(LocalMarkdownExtendedSpans provides spans, content = content)
+    return builder.toAnnotatedString()
 }

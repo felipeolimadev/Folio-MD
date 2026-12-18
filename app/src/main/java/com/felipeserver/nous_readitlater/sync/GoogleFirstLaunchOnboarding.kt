@@ -1,9 +1,6 @@
 package com.felipeserver.nous_readitlater.sync
 
 import com.felipeserver.nous_readitlater.*
-import com.nous.designsystem.ui.glass.*
-import com.nous.designsystem.ui.theme.clear
-import com.nous.designsystem.ui.theme.Candy
 
 import android.app.Activity
 import android.content.Context
@@ -50,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import com.nous.designsystem.ui.theme.FrauncesDisplay
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.exceptions.GetCredentialCancellationException
@@ -258,7 +254,7 @@ private fun GoogleFirstLaunchScreen(
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("Folio", fontFamily = FrauncesDisplay, fontSize = 54.sp, lineHeight = 58.sp, letterSpacing = (-2).sp, fontWeight = FontWeight.Medium, color = FolioPalette.Ink)
+            Text("Folio", fontFamily = ReaderHeadingFont, fontSize = 54.sp, lineHeight = 58.sp, letterSpacing = (-2).sp, fontWeight = FontWeight.Medium, color = FolioPalette.Ink)
             Text("by NOUS · Salve agora. Leia depois.", style = MaterialTheme.typography.headlineSmall, color = FolioPalette.Ink)
             Spacer(Modifier.height(20.dp))
             ReadingStillLife()
@@ -312,7 +308,7 @@ private fun GoogleFirstLaunchScreen(
 
             message?.let { Text(it, color = FolioPalette.Secondary, style = MaterialTheme.typography.bodySmall) }
             if (busy || pendingConsent) {
-                GlassLoader(modifier = Modifier.align(Alignment.CenterHorizontally), color = FolioPalette.Olive, label = "Aguarde")
+                FolioLoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally), color = FolioPalette.Olive, label = "Aguarde")
             }
         }
     }

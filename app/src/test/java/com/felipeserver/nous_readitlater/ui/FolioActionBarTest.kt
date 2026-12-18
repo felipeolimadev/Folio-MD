@@ -72,7 +72,7 @@ class FolioActionBarTest {
         compose.setContent {
             FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
-                    GlassSnackbar(data, false, true, 35, 72,
+                    FolioSnackbar(data, false, true, 35, 72,
                         Modifier.align(Alignment.BottomCenter).testTag("compact-snackbar"))
                 }
             }

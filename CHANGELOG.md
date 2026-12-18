@@ -336,3 +336,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-capture-034] [main] **Correções:** Distingue falhas de rede, autorização e configuração no Worker Drive com diagnósticos locais saneados. Revalida a conta após autorização para evitar iniciar sync de uma sessão desatualizada. Validação pendente.
 
 - [folio-capture-035] [main] **Correções:** Serializa conexão e desconexão do Drive e desativa vínculos inconsistentes após interrupção, preservando biblioteca e operações pendentes; exige reconexão explícita. Validação pendente.
+
+- [material-expressive-20261217] [main] **Design:** Edição independente com Material 3 Expressive, cores dinâmicas, componentes Material, renderizador Markdown nativo e ID de instalação separado.

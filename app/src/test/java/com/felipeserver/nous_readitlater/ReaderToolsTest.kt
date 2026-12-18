@@ -1,7 +1,7 @@
 package com.felipeserver.nous_readitlater
 
-import com.mikepenz.markdown.model.State
-import com.mikepenz.markdown.model.parseMarkdown
+import com.felipeserver.nous_readitlater.markdown.State
+import com.felipeserver.nous_readitlater.markdown.parseMarkdown
 import com.felipeserver.nous_readitlater.data.ReaderAnnotationEntity
 import com.felipeserver.nous_readitlater.data.decodeAnnotation
 import com.felipeserver.nous_readitlater.data.syncValue

@@ -1,0 +1,74 @@
+name: Material Expressive Android
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: |
+          if ! test -f "$ANDROID_HOME/platforms/android-37/android.jar" && ! test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"; then
+            sdkmanager 'platforms;android-37.0'
+          fi
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: false
+      - name: Compile
+        run: bash gradlew --no-configuration-cache :app:compileDebugKotlin :app:compileDebugUnitTestKotlin
+      - name: Test and record new Material previews
+        run: bash gradlew --no-configuration-cache :app:recordRoborazziDebug
+      - name: Lint and APK
+        env:
+          NOUS_GOOGLE_WEB_CLIENT_ID: ${{ vars.NOUS_GOOGLE_WEB_CLIENT_ID }}
+          MATERIAL_SIGNING_B64: ${{ secrets.MATERIAL_SIGNING_B64 }}
+          NOUS_SIGNING_STORE_PASSWORD: ${{ secrets.MATERIAL_SIGNING_PASSWORD }}
+          NOUS_SIGNING_KEY_PASSWORD: ${{ secrets.MATERIAL_SIGNING_PASSWORD }}
+          NOUS_SIGNING_KEY_ALIAS: material
+        run: |
+          set -euo pipefail
+          if [ -n "$MATERIAL_SIGNING_B64" ]; then
+            printf '%s' "$MATERIAL_SIGNING_B64" | base64 -d > "$RUNNER_TEMP/material.p12"
+            export NOUS_SIGNING_KEYSTORE_PATH="$RUNNER_TEMP/material.p12"
+          fi
+          bash gradlew --no-configuration-cache :app:lintDebug :app:assembleDebug
+      - name: Upload previews and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: material-validation
+          path: |
+            app/build/reports
+            app/src/test/screenshots
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: material-expressive-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: material-expressive-apk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv app-debug.apk Material-Expressive.apk
+          sha256sum Material-Expressive.apk > SHA256SUMS.txt
+          gh release create "material-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" Material-Expressive.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Material Expressive ${GITHUB_RUN_NUMBER}" --notes "Independent Material 3 Expressive edition. Build and validation: ${GITHUB_SHA}."

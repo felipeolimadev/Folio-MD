@@ -1,9 +1,6 @@
 package com.felipeserver.nous_readitlater.ui.components
 
 import com.felipeserver.nous_readitlater.*
-import com.nous.designsystem.ui.glass.*
-import com.nous.designsystem.ui.theme.clear
-import com.nous.designsystem.ui.theme.Candy
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -59,14 +56,14 @@ fun ReaderToolbarActionGroup(
     Row(
         modifier = modifier
             .then(if (contentDescription == null) Modifier else Modifier.semantics { this.contentDescription = contentDescription })
-            .glassBar(shape = FolioToolbarShape, surface = clear.glass)
+            .materialBar(shape = FolioToolbarShape, surface = MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         actions.forEach { action ->
             val active = enabled && action.enabled
-            BarGlyphButton(
+            FolioToolbarIconButton(
                 onClick = action.onClick,
                 label = action.contentDescription.orEmpty(),
                 size = 48.dp,

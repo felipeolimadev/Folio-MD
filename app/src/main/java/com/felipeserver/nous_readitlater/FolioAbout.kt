@@ -21,9 +21,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
-import com.nous.designsystem.ui.glass.GlassRow
-import com.nous.designsystem.ui.glass.GlassSheet
-import com.nous.designsystem.ui.glass.GlassTextAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -63,7 +60,7 @@ internal fun FolioCreditsSheet(onDismiss: () -> Unit) {
         }
     }
     val entry = selected
-    GlassSheet(onDismiss = onDismiss, title = if (entry == null) "Licenças e créditos" else "Licença",
+    FolioBottomSheet(onDismiss = onDismiss, title = if (entry == null) "Licenças e créditos" else "Licença",
         subtitle = if (entry == null) "Bibliotecas, código e recursos de terceiros" else entry.title) {
         if (entry == null) {
             val list = entries
@@ -75,7 +72,7 @@ internal fun FolioCreditsSheet(onDismiss: () -> Unit) {
             ) {
                 items(list) { credit ->
                     Column {
-                        GlassRow(credit.title, { selected = credit })
+                        FolioListItem(credit.title, { selected = credit })
                         Text(credit.authors + " · " + credit.license,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -84,8 +81,8 @@ internal fun FolioCreditsSheet(onDismiss: () -> Unit) {
                 }
             }
         } else {
-            GlassTextAction("Voltar à lista", { selected = null }, Modifier.fillMaxWidth())
-            GlassTextAction("Projeto ou fonte oficial", {
+            FolioTextButton("Voltar à lista", { selected = null }, Modifier.fillMaxWidth())
+            FolioTextButton("Projeto ou fonte oficial", {
                 if (entry.source.startsWith("https://")) runCatching { uriHandler.openUri(entry.source) }
             }, Modifier.fillMaxWidth())
             key(entry.file) {
@@ -127,7 +124,7 @@ internal fun FolioAboutCard() {
         Text("Folio by NOUS · ${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary,
             modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-        GlassRow("Licenças e créditos", { showCredits = true })
+        FolioListItem("Licenças e créditos", { showCredits = true })
     }
     if (showCredits && !LocalInspectionMode.current) FolioCreditsSheet { showCredits = false }
 }

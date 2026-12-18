@@ -5,7 +5,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import com.nous.designsystem.ui.glass.GlassToggle
 import com.felipeserver.nous_readitlater.data.CaptureFailureAlerts
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,12 +43,7 @@ internal fun FolioCaptureQueueSettings(queueOpenRequest: Int = 0) {
         else kotlinx.coroutines.flow.flowOf(emptyList<CaptureQueueSummary>())
     }.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
-    val prefs = remember(context) { context.getSharedPreferences("nous_preferences", android.content.Context.MODE_PRIVATE) }
-    var effectStyle by remember { mutableStateOf(FolioCaptureEffectStyle.parse(prefs.getString(CAPTURE_EFFECT_STYLE_KEY, null))) }
-    FolioCaptureEffectsPicker(effectStyle) {
-        effectStyle = it
-        prefs.edit().putString(CAPTURE_EFFECT_STYLE_KEY, it.name).apply()
-    }
+
     var alertsEnabled by remember { mutableStateOf(CaptureFailureAlerts.enabled(context) && CaptureFailureAlerts.hasPermission(context)) }
     var permissionDenied by remember { mutableStateOf(false) }
     fun setAlerts(value: Boolean) {
@@ -180,7 +174,7 @@ internal fun FolioCaptureQueuePanel(
                         Text("Notificação discreta quando uma captura precisa de atenção.",
                             style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
                     }
-                    GlassToggle(alertsEnabled, onAlertsChange,
+                    FolioSwitch(alertsEnabled, onAlertsChange,
                         modifier = Modifier.semantics { contentDescription = "Avisos de falha" },
                         accent = FolioPalette.Olive)
                 }
@@ -212,8 +206,8 @@ internal fun FolioCaptureEffectsPicker(
                 }
             }
             Text(if (selected == FolioCaptureEffectStyle.Reference)
-                "Efeitos originais, com a onda completa de confirmação."
-                else "Efeitos mais sutis e confirmação compacta.",
+                "Confirmação padrão do Material."
+                else "Confirmação compacta do Material.",
                 style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
         }
     }

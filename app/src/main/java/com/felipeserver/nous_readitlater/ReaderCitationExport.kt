@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.felipeserver.nous_readitlater.data.SharedInputParser
-import com.nous.designsystem.ui.glass.GlassTextAction
 
 internal fun buildReaderCitationText(
     quote: String,
@@ -80,7 +79,7 @@ internal fun ReaderCitationShareAction(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        GlassTextAction(
+        FolioTextButton(
             "Compartilhar citação",
             onShare,
             enabled = enabled,

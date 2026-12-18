@@ -2,8 +2,8 @@ package com.felipeserver.nous_readitlater
 
 import android.content.Context
 import java.io.File
-import com.mikepenz.markdown.model.State
-import com.mikepenz.markdown.model.parseMarkdown
+import com.felipeserver.nous_readitlater.markdown.State
+import com.felipeserver.nous_readitlater.markdown.parseMarkdown
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

@@ -19,7 +19,7 @@ class MarkdownRendererTest {
     fun readerUsesOnlyComposeMp() {
         composeRule.onNodeWithContentDescription("Continuar lendo A arte de construir software que dura").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("markdown-renderer-mikepenz").assertExists()
+        composeRule.onNodeWithTag("markdown-renderer-material").assertExists()
         composeRule.onNodeWithContentDescription("Mais opções").performClick()
         composeRule.onNodeWithText("Enriched").assertDoesNotExist()
         composeRule.onNodeWithText("Compose MP").assertDoesNotExist()

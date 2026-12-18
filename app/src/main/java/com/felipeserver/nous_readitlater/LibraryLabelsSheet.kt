@@ -34,10 +34,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.nous.designsystem.ui.glass.GlassChip
-import com.nous.designsystem.ui.glass.GlassDialog
-import com.nous.designsystem.ui.glass.GlassTextAction
-import com.nous.designsystem.ui.glass.GlassTextField
 import com.felipeserver.nous_readitlater.data.FolioCollectionEntity
 import com.felipeserver.nous_readitlater.data.FolioTagEntity
 
@@ -83,7 +79,7 @@ internal fun LibraryFilterSheetContent(
                     ReadingFilter.Completed -> completedCount
                 }
                 val isSelected = filter == option
-                GlassChip(
+                FolioFilterChip(
                     label = option.label,
                     fill = { if (isSelected) selectedChipFill else Color.Transparent },
                     onClick = { onFilterChange(option) },
@@ -141,8 +137,8 @@ internal fun LibraryFilterSheetContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassTextAction("Gerenciar coleções e tags", onManage, accent = FolioPalette.Olive)
-            GlassTextAction("Limpar filtros", onClear, accent = FolioPalette.Secondary)
+            FolioTextButton("Gerenciar coleções e tags", onManage, accent = FolioPalette.Olive)
+            FolioTextButton("Limpar filtros", onClear, accent = FolioPalette.Secondary)
         }
     }
 }
@@ -201,7 +197,7 @@ internal fun LibraryLabelManagerSheetContent(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(true to "Coleções", false to "Tags").forEach { (isCollection, label) ->
                 val isSelected = showCollections == isCollection
-                GlassChip(
+                FolioFilterChip(
                     label = label,
                     fill = { if (isSelected) selectedChipFill else Color.Transparent },
                     onClick = {
@@ -217,7 +213,7 @@ internal fun LibraryLabelManagerSheetContent(
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassTextField(
+            FolioTextField(
                 value = newName,
                 onValueChange = { newName = it.take(80) },
                 placeholder = if (showCollections) "Nova coleção" else "Nova tag",
@@ -225,7 +221,7 @@ internal fun LibraryLabelManagerSheetContent(
                 singleLine = true,
                 accent = FolioPalette.Olive,
             )
-            GlassTextAction(
+            FolioTextButton(
                 "Criar",
                 onClick = {
                     val name = newName.trim()
@@ -241,7 +237,7 @@ internal fun LibraryLabelManagerSheetContent(
 
         if (errorMessage != null) {
             Text(errorMessage, style = MaterialTheme.typography.bodySmall, color = FolioPalette.Clay)
-            GlassTextAction("Fechar aviso", onClearError, accent = FolioPalette.Secondary)
+            FolioTextButton("Fechar aviso", onClearError, accent = FolioPalette.Secondary)
         }
 
         if (showCollections) {
@@ -302,7 +298,7 @@ internal fun LibraryLabelManagerSheetContent(
     }
 
     pendingDelete?.let { target ->
-        GlassDialog(
+        FolioAlertDialog(
             onDismiss = { pendingDelete = null },
             title = if (target.isCollection) "Excluir coleção?" else "Excluir tag?",
             confirm = "Excluir",
@@ -358,7 +354,7 @@ private fun LabelManagerRow(
             Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics {})
         }
         if (editing) {
-            GlassTextField(
+            FolioTextField(
                 value = editingName,
                 onValueChange = onEditingNameChange,
                 placeholder = "Novo nome",
@@ -366,8 +362,8 @@ private fun LabelManagerRow(
                 singleLine = true,
                 accent = FolioPalette.Olive,
             )
-            GlassTextAction("Salvar", onSave, accent = FolioPalette.Olive)
-            GlassTextAction("Cancelar", onCancel, accent = FolioPalette.Secondary)
+            FolioTextButton("Salvar", onSave, accent = FolioPalette.Olive)
+            FolioTextButton("Cancelar", onCancel, accent = FolioPalette.Secondary)
         } else {
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Ink)
             IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {

@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.nous.designsystem.ui.glass.GlassCircle
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.CancellationException
@@ -293,7 +292,7 @@ internal fun FolioImageViewerSurface(
             modifier = Modifier.align(Alignment.TopStart).systemBarsPadding().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GlassCircle(
+            FolioIconButton(
                 onClick = onDismiss,
                 size = 48.dp,
                 label = "Fechar imagem",
@@ -317,7 +316,7 @@ internal fun FolioImageViewerSurface(
                 } else {
                     if (showActions) {
                         onShare?.let { share ->
-                            GlassCircle(
+                            FolioIconButton(
                                 onClick = share,
                                 size = 48.dp,
                                 label = "Compartilhar imagem",
@@ -327,7 +326,7 @@ internal fun FolioImageViewerSurface(
                             }
                         }
                         onSave?.let { save ->
-                            GlassCircle(
+                            FolioIconButton(
                                 onClick = save,
                                 size = 48.dp,
                                 label = "Salvar imagem",
@@ -338,7 +337,7 @@ internal fun FolioImageViewerSurface(
                         }
                     }
                     if (scale > 1.01f) {
-                        GlassCircle(
+                        FolioIconButton(
                             onClick = { scale = 1f; offset = Offset.Zero },
                             size = 48.dp,
                             label = "Redefinir zoom",

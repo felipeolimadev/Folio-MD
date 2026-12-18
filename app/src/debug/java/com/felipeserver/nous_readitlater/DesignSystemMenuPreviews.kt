@@ -1,9 +1,6 @@
 package com.felipeserver.nous_readitlater
 
 import com.felipeserver.nous_readitlater.*
-import com.nous.designsystem.ui.glass.*
-import com.nous.designsystem.ui.theme.clear
-import com.nous.designsystem.ui.theme.Candy
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
@@ -41,7 +38,7 @@ private fun ExpandedMenuPreview(darkTheme: Boolean, reduceTransparency: Boolean)
         darkTheme = darkTheme,
         reduceTransparency = reduceTransparency,
         reduceMotion = false,
-        glass = GlassStyle(),
+
     ) {
         FolioScene(
             modifier = Modifier.fillMaxSize(),
@@ -50,7 +47,7 @@ private fun ExpandedMenuPreview(darkTheme: Boolean, reduceTransparency: Boolean)
             },
             content = {
                 Box(Modifier.fillMaxSize().padding(24.dp)) {
-                    GlassMenu(Rect(20f, 20f, 140f, 70f), {}, listOf(GlassMenuItem("Mais recentes") {}, GlassMenuItem("Mais antigos") {}))
+                    FolioDropdownMenu(Rect(20f, 20f, 140f, 70f), {}, listOf(FolioMenuItem("Mais recentes") {}, FolioMenuItem("Mais antigos") {}))
                 }
             },
         )

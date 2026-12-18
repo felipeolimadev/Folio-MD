@@ -1,9 +1,6 @@
 package com.felipeserver.nous_readitlater
 
 import com.felipeserver.nous_readitlater.*
-import com.nous.designsystem.ui.glass.*
-import com.nous.designsystem.ui.theme.clear
-import com.nous.designsystem.ui.theme.Candy
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -211,9 +208,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import com.nous.designsystem.ui.theme.FrauncesDisplay
-import com.nous.designsystem.ui.theme.FrauncesText
-import com.nous.designsystem.ui.theme.Outfit
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -278,7 +272,7 @@ private enum class ArticleSort(val label: String, val shortLabel: String) {
  * - [Translucent] (L2): dense tint + vertical specular gradient + 1dp border, with **no backdrop blur**.
  *   Used for popups, separate windows and dialogs where backdrop sampling is not possible or not desired.
  */
-internal enum class GlassLevel { Real, Translucent }
+internal enum class SurfaceLevel { Real, Translucent }
 
 /** Mirrors the system animator duration scale (0 = animations off). */
 
@@ -317,7 +311,6 @@ private val starterArticleUrls = listOf(
     "https://waitbutwhy.com/2017/04/neuralink.html",
 )
 class MainActivity : ComponentActivity() {
-    private val performanceLab by lazy { com.nous.designsystem.performance.PerformanceLab(this) }
     private var pendingShare by mutableStateOf<PendingShare?>(null)
     private var captureDestination by mutableStateOf<String?>(null)
     private var queueOpenRequest by mutableIntStateOf(0)
@@ -330,8 +323,6 @@ class MainActivity : ComponentActivity() {
             var themeChoice by rememberSaveable {
                 mutableStateOf(AppThemeChoice.from(getSharedPreferences("nous_preferences", MODE_PRIVATE).getString("theme", "system")))
             }
-            var contour by remember { mutableStateOf(readFolioContour(this@MainActivity)) }
-            var performance by remember { mutableStateOf(readFolioPerformance(this@MainActivity)) }
             val glassRefractionPercent = FolioRefractionPercent
             val glassReadabilityPercent = FolioReadabilityPercent
             var readerUseSerif by rememberSaveable {
@@ -395,14 +386,13 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalReduceMotion provides reduceMotion,
                     LocalReaderReduceMotion provides reduceMotion,
-                    LocalPerformanceLab provides performanceLab,
+
                 ) {
                 FolioTheme(
                     darkTheme = useDarkTheme,
                     reduceTransparency = reduceTransparency,
                     reduceMotion = reduceMotion,
-                    glass = FolioGlassStyle.copy(contour = contour),
-                    performance = performance, performanceWindow = window,
+
                 ) {
                     val repository = (application as ReaderApplication).articleRepository
                     com.felipeserver.nous_readitlater.sync.GoogleFirstLaunchOnboarding(repository) {
@@ -429,14 +419,7 @@ class MainActivity : ComponentActivity() {
                                 reduceTransparency = enabled
                                 getSharedPreferences("nous_preferences", MODE_PRIVATE).edit().putBoolean("glass_reduce_transparency", enabled).apply()
                             },
-                            onPerformanceChange = { chosen ->
-                                performance = chosen
-                                getSharedPreferences("nous_preferences", MODE_PRIVATE).edit().putString("glass_performance", chosen.name).apply()
-                            },
-                            onContourChange = { chosen ->
-                                contour = chosen
-                                getSharedPreferences("nous_preferences", MODE_PRIVATE).edit().putString("glass_contour", chosen.name).apply()
-                            },
+
                             onReaderTypographyChange = { useSerif, fontSize, lineSpacing ->
                                 val clampedFont = fontSize.coerceIn(14, 22)
                                 readerUseSerif = useSerif
@@ -461,16 +444,6 @@ class MainActivity : ComponentActivity() {
             }
             readerContent()
         }
-    }
-
-    override fun onStop() {
-        performanceLab.stop()
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        performanceLab.close()
-        super.onDestroy()
     }
 
     override fun onResume() {
@@ -527,8 +500,8 @@ private fun ReaderApp(
     reduceTransparency: Boolean,
     onThemeChoice: (AppThemeChoice) -> Unit,
     onReduceTransparencyChange: (Boolean) -> Unit,
-    onContourChange: (GlassContour) -> Unit,
-    onPerformanceChange: (GlassPerformanceProfile) -> Unit,
+
+
     onReaderTypographyChange: (Boolean, Int, ReaderLineSpacing) -> Unit,
     onReaderThemeChange: (ReaderThemeChoice) -> Unit = {},
     onShareConsumed: (String) -> Unit,
@@ -1072,16 +1045,6 @@ private fun ReaderApp(
     val archiveListState = rememberLazyListState()
     val notesListState = rememberLazyListState()
     val searchListState = rememberLazyListState()
-    GlassPerformanceMotion {
-        when (screen) {
-            ReaderScreen.Library -> libraryListState.isScrollInProgress
-            ReaderScreen.Archive -> archiveListState.isScrollInProgress
-            ReaderScreen.Notes -> notesListState.isScrollInProgress
-            ReaderScreen.Search -> searchListState.isScrollInProgress
-            ReaderScreen.Settings -> settingsScrollState.isScrollInProgress
-            else -> false
-        }
-    }
     // Hysteresis prevents rapid toggling while the list hovers around the compact boundary.
     val compactEnterPx = with(LocalDensity.current) { 32.dp.roundToPx() }
     val compactExitPx = with(LocalDensity.current) { 12.dp.roundToPx() }
@@ -1166,7 +1129,7 @@ private fun ReaderApp(
                 hostState = snackbarHostState,
                 modifier = Modifier.padding(bottom = if (isReader) navigation.calculateBottomPadding() + 72.dp else navigation.calculateBottomPadding() + 88.dp),
             ) { data ->
-                GlassSnackbar(
+                FolioSnackbar(
                     data = data,
                     useHaze = useHaze,
                     darkTheme = darkTheme,
@@ -1379,7 +1342,7 @@ private fun ReaderApp(
                     darkTheme = darkTheme,
                     refractionPercent = glassRefractionPercent,
                     readabilityPercent = glassReadabilityPercent,
-                    level = GlassLevel.Translucent,
+                    level = SurfaceLevel.Translucent,
                     modifier = Modifier.align(Alignment.BottomCenter)
                         .padding(horizontal = 12.dp)
                         .padding(bottom = navigation.calculateBottomPadding() + 88.dp),
@@ -1394,8 +1357,8 @@ private fun ReaderApp(
         if (isReader && article != null && captureFeedback == null) {
             AnimatedVisibility(
                 visible = panel == ReaderActionPanel.Search,
-                enter = if (reduceReaderMotion) EnterTransition.None else expandVertically(expandFrom = Alignment.Bottom, animationSpec = Fluid.rise()) + fadeIn(Fluid.fade()),
-                exit = if (reduceReaderMotion) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Bottom, animationSpec = Fluid.dismiss()) + fadeOut(Fluid.fade()),
+                enter = if (reduceReaderMotion) EnterTransition.None else expandVertically(expandFrom = Alignment.Bottom, animationSpec = androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy)) + fadeIn(androidx.compose.animation.core.tween(160)),
+                exit = if (reduceReaderMotion) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Bottom, animationSpec = androidx.compose.animation.core.tween(180)) + fadeOut(androidx.compose.animation.core.tween(160)),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 ReaderArticleSearchScreen(
@@ -1513,14 +1476,14 @@ private fun ReaderApp(
             }
         }
         showMessage?.takeIf { captureFeedback == null }?.let { message ->
-            GlassDialog(onDismiss = { showMessage = null }, title = null,
+            FolioAlertDialog(onDismiss = { showMessage = null }, title = null,
                 confirm = "Fechar", onConfirm = { showMessage = null },
                 accent = FolioPalette.Olive, confirmInk = MaterialTheme.colorScheme.onPrimary) {
                 Text(message, color = FolioPalette.Ink, style = MaterialTheme.typography.bodyLarge)
             }
         }
         pendingDeleteConfirmation?.takeIf { captureFeedback == null }?.let { confirmation ->
-            GlassDialog(onDismiss = { pendingDeleteConfirmation = null }, title = "Excluir artigo?",
+            FolioAlertDialog(onDismiss = { pendingDeleteConfirmation = null }, title = "Excluir artigo?",
                 confirm = "Excluir", onConfirm = confirmDeleteArticle, dismiss = "Cancelar",
                 destructive = true, destructiveAccent = FolioPalette.Clay,
                 confirmInk = MaterialTheme.colorScheme.onPrimary) {
@@ -1545,8 +1508,8 @@ private fun ReaderApp(
                         onReduceTransparencyChange = onReduceTransparencyChange,
                         statusBarInset = bars.calculateTopPadding(),
                         syncRepository = repository,
-                        onContourChange = onContourChange,
-                        onPerformanceChange = onPerformanceChange,
+
+
                         onBack = closeSettings,
                         scrollState = settingsScrollState,
                         queueOpenRequest = queueOpenRequest,
@@ -1631,7 +1594,7 @@ private fun ReaderApp(
                             darkTheme = darkTheme,
                             refractionPercent = glassRefractionPercent,
                             readabilityPercent = glassReadabilityPercent,
-                            level = if (screen == ReaderScreen.Settings) GlassLevel.Real else GlassLevel.Translucent,
+                            level = if (screen == ReaderScreen.Settings) SurfaceLevel.Real else SurfaceLevel.Translucent,
                             modifier = Modifier.align(Alignment.BottomCenter)
                                 .padding(horizontal = 12.dp)
                                 .padding(bottom = navigation.calculateBottomPadding() + 88.dp),
@@ -1693,12 +1656,12 @@ private fun CaptureStatusBar(
     ) {
         val status = feedback ?: return@AnimatedVisibility
         val isSaving = status.phase == CapturePhase.Saving
-        FloatingGlassContainer(
+        FloatingMaterialContainer(
             useHaze = useHaze,
             darkTheme = darkTheme,
             refractionPercent = refractionPercent,
             readabilityPercent = readabilityPercent,
-            level = GlassLevel.Real,
+            level = SurfaceLevel.Real,
             shape = RoundedCornerShape(18.dp),
             veilAlphaOverride = 0.88f,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1721,7 +1684,7 @@ private fun CaptureStatusBar(
                         label = "capture-status-indicator",
                     ) { phase ->
                         when (phase) {
-                            CapturePhase.Saving -> GlassLoader(size = 30.dp, color = FolioPalette.Olive, label = "Salvando artigo")
+                            CapturePhase.Saving -> FolioLoadingIndicator(size = 30.dp, color = FolioPalette.Olive, label = "Salvando artigo")
                             CapturePhase.Saved -> Box(
                                 modifier = Modifier.size(24.dp).clip(CircleShape).background(FolioPalette.OfflineSoft),
                                 contentAlignment = Alignment.Center,
@@ -1873,13 +1836,13 @@ private fun LibraryScreen(
                 Box(modifier = Modifier.weight(1f)) {
                     val selectedIndex = ReadingFilter.entries.indexOf(filter).coerceAtLeast(0)
                     val organizationFilterCount = selectedCollectionIds.size + selectedTagIds.size
-                    GlassPill(
+                    FolioFilledButton(
                         onClick = onOpenFilters,
                         height = 40.dp,
                         horizontalPadding = 12.dp,
                         shape = FolioFilterShape,
                         label = "Abrir filtros. Estado: ${filter.label}; ${selectedCollectionIds.size} coleções e ${selectedTagIds.size} tags selecionadas.",
-                        surface = clear.glass,
+                        surface = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
                         Row(
                             modifier = Modifier,
@@ -1903,9 +1866,9 @@ private fun LibraryScreen(
                     }
                 }
                 Box(Modifier.onGloballyPositioned { sortAnchor = it.boundsInWindow() }) {
-                    GlassPill(
+                    FolioFilledButton(
                         onClick = { sortMenuExpanded = true },
-                        height = 40.dp, horizontalPadding = 12.dp, shape = FolioFilterShape, label = "Ordenar artigos. Ordem atual: ${sort.label}", surface = clear.glass,
+                        height = 40.dp, horizontalPadding = 12.dp, shape = FolioFilterShape, label = "Ordenar artigos. Ordem atual: ${sort.label}", surface = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
                         Row(
                             modifier = Modifier,
@@ -1932,9 +1895,9 @@ private fun LibraryScreen(
                             )
                         }
                     }
-                    if (sortMenuExpanded && sortAnchor != Rect.Zero) GlassMenu(sortAnchor, { sortMenuExpanded = false },
+                    if (sortMenuExpanded && sortAnchor != Rect.Zero) FolioDropdownMenu(sortAnchor, { sortMenuExpanded = false },
                         ArticleSort.entries.map { option ->
-                            GlassMenuItem(option.label, if (sort == option) Icons.Outlined.Check else null, selected = sort == option) { onSort(option); sortMenuExpanded = false }
+                            FolioMenuItem(option.label, if (sort == option) Icons.Outlined.Check else null, selected = sort == option) { onSort(option); sortMenuExpanded = false }
                         })
                 }
             }
@@ -1955,7 +1918,7 @@ private fun LibraryScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    GlassTextAction("Limpar", { onQueryChange("") }, accent = FolioPalette.Olive)
+                    FolioTextButton("Limpar", { onQueryChange("") }, accent = FolioPalette.Olive)
                 }
             }
         }
@@ -1965,7 +1928,7 @@ private fun LibraryScreen(
             }
             item(key = "empty_manage_labels") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    GlassTextAction("Gerenciar coleções e tags", { onManageLabels(null) }, accent = FolioPalette.Olive)
+                    FolioTextButton("Gerenciar coleções e tags", { onManageLabels(null) }, accent = FolioPalette.Olive)
                 }
             }
         } else if (visibleArticles.isEmpty()) {
@@ -2174,7 +2137,7 @@ private fun ArticleScreen(
     val isInspection = LocalInspectionMode.current
     val positionStore = remember(context) { ReaderPositionStore(context) }
     val scrollState = externalScrollState ?: key(article.id) { rememberLazyListState() }
-    GlassPerformanceMotion { scrollState.isScrollInProgress }
+
     val initialResumePercent = remember(article.id) { progress.coerceIn(0f, 100f) }
     val contentMarkdown = articleDetails?.article?.takeIf { it.id == article.id }?.primaryMarkdown ?: article.saved?.primaryMarkdown.orEmpty()
     val document = if (externalScrollState != null) externalDocument else rememberReaderDocument(contentMarkdown, article.saved?.id, article.title, article.saved?.author)
@@ -2351,7 +2314,7 @@ private fun ArticleScreen(
             Text(
                 text = article.title,
                 style = MaterialTheme.typography.headlineLarge.copy(
-                    fontFamily = FrauncesDisplay,
+                    fontFamily = ReaderHeadingFont,
                     fontWeight = FontWeight.Bold,
                     fontSize = 30.sp,
                     lineHeight = 37.sp,
@@ -2424,7 +2387,7 @@ private fun ArticleScreen(
     }
 
     if (showTypographySheet) {
-        GlassSheet(onDismiss = { onTypographySheetChange(false) }) {
+        FolioBottomSheet(onDismiss = { onTypographySheetChange(false) }) {
             ReaderTypographySheetContent(
                 useSerif = useSerif,
                 fontSizeSp = fontSizeSp,
@@ -2473,42 +2436,42 @@ internal fun ReaderTopActions(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        ReaderGlassAction(label = "Voltar", useRealGlass = useRealGlass, refractionPercent = refractionPercent, readabilityPercent = readabilityPercent, onClick = onBack) {
+        ReaderMaterialAction(label = "Voltar", useRealGlass = useRealGlass, refractionPercent = refractionPercent, readabilityPercent = readabilityPercent, onClick = onBack) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, null, tint = FolioPalette.Ink)
         }
         Spacer(Modifier.weight(1f))
-        ReaderGlassAction("Tipografia da leitura", showTypographySheet, useRealGlass, refractionPercent, readabilityPercent, onTypography) {
+        ReaderMaterialAction("Tipografia da leitura", showTypographySheet, useRealGlass, refractionPercent, readabilityPercent, onTypography) {
             Text("Aa", color = FolioPalette.Ink)
         }
-        ReaderGlassAction(if (isRead) "Marcar como n\u00e3o lido" else "Marcar como lido", isRead, useRealGlass, refractionPercent, readabilityPercent, onToggleRead) {
+        ReaderMaterialAction(if (isRead) "Marcar como n\u00e3o lido" else "Marcar como lido", isRead, useRealGlass, refractionPercent, readabilityPercent, onToggleRead) {
             Icon(Icons.Outlined.CheckCircle, null, tint = FolioPalette.Ink)
         }
         var articleMenuAnchor by remember { mutableStateOf(Rect.Zero) }
         Box(Modifier.onGloballyPositioned { articleMenuAnchor = it.boundsInWindow() }) {
-            ReaderGlassAction("Mais op\u00e7\u00f5es", showArticleMenu, useRealGlass, refractionPercent, readabilityPercent, onMenu) {
+            ReaderMaterialAction("Mais op\u00e7\u00f5es", showArticleMenu, useRealGlass, refractionPercent, readabilityPercent, onMenu) {
                 Icon(Icons.Outlined.MoreHoriz, null, tint = FolioPalette.Ink)
             }
             if (showArticleMenu && articleMenuAnchor != Rect.Zero) {
-                val menuItems = buildList<GlassMenuItem> {
+                val menuItems = buildList<FolioMenuItem> {
                     if (isLinkArticle && savedUrl != null) {
-                        add(GlassMenuItem("Abrir no navegador", Icons.AutoMirrored.Outlined.OpenInNew) { onDismissMenu(); openExternalUrl(context, savedUrl) })
-                        add(GlassMenuItem("Compartilhar link", Icons.Outlined.Share) { onDismissMenu(); shareArticleLink(context, article.title, savedUrl) })
+                        add(FolioMenuItem("Abrir no navegador", Icons.AutoMirrored.Outlined.OpenInNew) { onDismissMenu(); openExternalUrl(context, savedUrl) })
+                        add(FolioMenuItem("Compartilhar link", Icons.Outlined.Share) { onDismissMenu(); shareArticleLink(context, article.title, savedUrl) })
                     }
-                    if (article.saved != null) add(GlassMenuItem(if (article.archivedAt != null) "Restaurar artigo" else "Arquivar artigo",
+                    if (article.saved != null) add(FolioMenuItem(if (article.archivedAt != null) "Restaurar artigo" else "Arquivar artigo",
                         if (article.archivedAt != null) Icons.Outlined.Restore else Icons.Outlined.Archive) { onDismissMenu(); onArchiveToggle() })
                     if (isLinkArticle) {
                         val selectedResult = articleDetails?.results?.firstOrNull { it.processorId == ProcessorId.KLEAD.storedValue }
                         if (processingProcessor == null) {
-                            add(GlassMenuItem("Reprocessar com Klead", Icons.Outlined.Refresh, section = "EXTRAÇÃO") { onReprocess(); onDismissMenu() })
+                            add(FolioMenuItem("Reprocessar com Klead", Icons.Outlined.Refresh, section = "EXTRAÇÃO") { onReprocess(); onDismissMenu() })
                         }
                         (processingError ?: selectedResult?.lastError)?.let { message ->
-                            add(GlassMenuItem(message, section = "ERRO") { onDismissMenu() })
+                            add(FolioMenuItem(message, section = "ERRO") { onDismissMenu() })
                         }
                     }
-                    add(GlassMenuItem(if (favorite) "Remover dos favoritos" else "Adicionar aos favoritos",
+                    add(FolioMenuItem(if (favorite) "Remover dos favoritos" else "Adicionar aos favoritos",
                         if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder) { onFavorite(); onDismissMenu() })
                 }
-                GlassMenu(articleMenuAnchor, onDismissMenu, menuItems)
+                FolioDropdownMenu(articleMenuAnchor, onDismissMenu, menuItems)
             }
 
         }
@@ -2544,7 +2507,7 @@ internal fun ReaderTypographySheetContent(
                 style = MaterialTheme.typography.titleLarge,
                 color = FolioPalette.Ink,
             )
-            GlassTextAction("Redefinir", {
+            FolioTextButton("Redefinir", {
                 onTypographyChange(true, 17, ReaderLineSpacing.Comfortable)
                 onReaderThemeChange(ReaderThemeChoice.System)
             }, accent = FolioPalette.Olive)
@@ -2611,8 +2574,8 @@ internal fun ReaderTypographySheetContent(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(
-                Triple("Editorial (Fraunces)", true, FrauncesText),
-                Triple("Moderna (Outfit)", false, Outfit),
+                Triple("Editorial (Fraunces)", true, ReaderSerifFont),
+                Triple("Moderna (ReaderSansFont)", false, ReaderSansFont),
             ).forEach { (label, serifOption, family) ->
                 val selected = useSerif == serifOption
                 FolioChoice(
@@ -2649,14 +2612,14 @@ internal fun ReaderTypographySheetContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            BarGlyphButton(
+            FolioToolbarIconButton(
                 onClick = { onTypographyChange(useSerif, (fontSizeSp - 1).coerceAtLeast(14), lineSpacing) },
                 enabled = fontSizeSp > 14, label = "Diminuir tamanho do texto", size = 48.dp,
             ) { Text("A-", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink) }
-            GlassSlider(value = fontSizeSp.toFloat(),
+            FolioSlider(value = fontSizeSp.toFloat(),
                 onChange = { onTypographyChange(useSerif, it.roundToInt().coerceIn(14, 22), lineSpacing) },
                 range = 14f..22f, modifier = Modifier.weight(1f), accent = FolioPalette.Olive)
-            BarGlyphButton(
+            FolioToolbarIconButton(
                 onClick = { onTypographyChange(useSerif, (fontSizeSp + 1).coerceAtMost(22), lineSpacing) },
                 enabled = fontSizeSp < 22, label = "Aumentar tamanho do texto", size = 48.dp,
             ) { Text("A+", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Ink) }
@@ -2724,7 +2687,7 @@ private fun MenuSectionLabel(label: String) {
 @Composable
 private fun BrandHeader(modifier: Modifier = Modifier, onSearch: (() -> Unit)? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Folio", fontFamily = FrauncesDisplay, fontWeight = FontWeight.Medium, fontSize = 23.sp, lineHeight = 30.sp, color = FolioPalette.Ink, letterSpacing = (-0.5).sp)
+        Text("Folio", fontFamily = ReaderHeadingFont, fontWeight = FontWeight.Medium, fontSize = 23.sp, lineHeight = 30.sp, color = FolioPalette.Ink, letterSpacing = (-0.5).sp)
         Spacer(Modifier.weight(1f))
         if (onSearch != null) IconAction("Buscar artigos", ReaderIcon.Search, onSearch)
     }
@@ -2793,7 +2756,7 @@ private fun CompactGlassHeader(
                     Text(
                         "Folio",
                         modifier = if (showSyncAccent) Modifier.semantics { stateDescription = "Sincronizando com o Google Drive" } else Modifier,
-                        fontFamily = FrauncesDisplay,
+                        fontFamily = ReaderHeadingFont,
                         fontWeight = FontWeight.Medium,
                         fontSize = wordmarkSize.sp,
                         color = FolioPalette.Ink.copy(alpha = wordmarkAlpha),
@@ -2868,19 +2831,19 @@ private fun ReaderSearchField(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     if (onClick != null) {
-        GlassPill(onClick, modifier.fillMaxWidth(), height = 56.dp, surface = clear.glass) {
+        FolioFilledButton(onClick, modifier.fillMaxWidth(), height = 56.dp, surface = MaterialTheme.colorScheme.surfaceContainerHigh) {
             SearchGlyph(Modifier.size(20.dp), FolioPalette.Secondary)
             Text(placeholder, color = FolioPalette.Secondary)
         }
     } else {
-        Row(modifier.fillMaxWidth().heightIn(min = 56.dp).glassBar(surface = clear.glass).padding(horizontal = 8.dp),
+        Row(modifier.fillMaxWidth().heightIn(min = 56.dp).materialBar(surface = MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            GlassTextField(value, onValueChange, placeholder, modifier = Modifier.weight(1f),
+            FolioTextField(value, onValueChange, placeholder, modifier = Modifier.weight(1f),
                 focus = focusRequester, accent = FolioPalette.Olive, errorColor = FolioPalette.Clay,
                 containerColor = Color.Transparent,
                 keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch(); keyboard?.hide(); focusManager.clearFocus() }))
-            if (value.isNotEmpty()) BarGlyphButton({ onValueChange("") }, "Limpar busca", size = 48.dp) {
+            if (value.isNotEmpty()) FolioToolbarIconButton({ onValueChange("") }, "Limpar busca", size = 48.dp) {
                 Icon(Icons.Outlined.Close, null, tint = FolioPalette.Ink)
             }
         }
@@ -3026,12 +2989,12 @@ private fun ArticleRowContent(
     onLongClick: (() -> Unit)? = null,
     onManageLabels: (() -> Unit)? = null,
 ) {
-    GlassCard(
+    FolioCard(
         modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
             .semantics { contentDescription = "Abrir artigo ${article.title}" }
-            .pressable(onClick = onClick, onLongClick = onLongClick),
+            .folioClick(onClick = onClick, onLongClick = onLongClick),
         shape = FolioCardShape,
-        wash = FolioPalette.Surface, blur = 0.dp, styleOverride = GlassStyle.Lite.copy(tint = 1f, highlight = 0.25f, edgeStrength = 0f, contour = LocalFolioContour.current),
+        wash = FolioPalette.Surface, blur = 0.dp ,
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(
@@ -3043,7 +3006,7 @@ private fun ArticleRowContent(
                     Text(
                         text = article.title,
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = FrauncesDisplay,
+                            fontFamily = ReaderHeadingFont,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 19.sp,
                             lineHeight = 25.sp,
@@ -3153,7 +3116,7 @@ private fun ArticleRowContent(
 
 @Composable
 @Suppress("UNUSED_PARAMETER")
-internal fun FloatingGlassContainer(
+internal fun FloatingMaterialContainer(
     useHaze: Boolean,
     darkTheme: Boolean,
     refractionPercent: Int,
@@ -3165,14 +3128,14 @@ internal fun FloatingGlassContainer(
     veilAlphaOverride: Float? = null,
     denseTint: Boolean = false,
     frostOverride: Dp? = null,
-    level: GlassLevel = GlassLevel.Real,
+    level: SurfaceLevel = SurfaceLevel.Real,
     content: @Composable () -> Unit,
 ) {
-    val optical = useHaze && !LocalReduceTransparency.current && !LocalInspectionMode.current && level == GlassLevel.Real
-    FolioGlassSurface(
+    val optical = false
+    FolioMaterialSurface(
         modifier = modifier,
         optical = optical,
-        style = FolioGlassStyle.copy(contour = LocalFolioContour.current),
+
         shape = shape as? RoundedCornerShape ?: RoundedCornerShape(50),
     ) {
         Box(Modifier.fillMaxSize().clip(shape).then(border?.let { Modifier.border(it, shape) } ?: Modifier),
@@ -3213,13 +3176,13 @@ internal fun ReadingProgressIndicator(
         val contextual = selectionActions.isNotEmpty()
         val revealed = expanded || contextual
         val reveal by animateFloatAsState(if (revealed) 1f else 0f,
-            if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else if (revealed) GlassMotion.shape() else GlassMotion.shapeBack(),
+            if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else if (revealed) androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy) else androidx.compose.animation.core.tween(180),
             label = "reader-actions-expand")
-        GlassPerformanceMotion { kotlin.math.abs(reveal - if (revealed) 1f else 0f) > 0.001f }
-        GlassCard(
+
+        FolioCard(
             modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp),
             shape = RoundedCornerShape((collapsedHeight.value / 2f - 4f * reveal.coerceIn(0f, 1f)).dp),
-            wash = clear.glass,
+            wash = MaterialTheme.colorScheme.surfaceContainerHigh,
             solidSurface = FolioPalette.Surface,
         ) {
             val reduceSelectionMotion = LocalReduceMotion.current
@@ -3228,7 +3191,7 @@ internal fun ReadingProgressIndicator(
                 modifier = Modifier.graphicsLayer { alpha = contentAlpha },
                 transitionSpec = {
                     if (reduceSelectionMotion) (EnterTransition.None togetherWith ExitTransition.None) using null
-                    else fadeIn(Fluid.fade()) togetherWith fadeOut(Fluid.fade())
+                    else fadeIn(androidx.compose.animation.core.tween(160)) togetherWith fadeOut(androidx.compose.animation.core.tween(160))
                 },
                 contentAlignment = Alignment.BottomCenter,
                 label = "reader-selection-morph",
@@ -3242,7 +3205,7 @@ internal fun ReadingProgressIndicator(
                     FolioSelectionDockContent(selectionActions.ifEmpty { lastActions }, enabled = contextual)
                 } else {
                     Column {
-                        Row(Modifier.fillMaxWidth().height(collapsedHeight).pressable(onToggleExpanded, role = androidx.compose.ui.semantics.Role.Button, enabled = !contextual)
+                        Row(Modifier.fillMaxWidth().height(collapsedHeight).folioClick(onToggleExpanded, role = androidx.compose.ui.semantics.Role.Button, enabled = !contextual)
                             .semantics { stateDescription = if (expanded) "Ações expandidas" else "Ações recolhidas"; contentDescription = "Ações de leitura" }
                             .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             ReaderProgressLabel(animatedProgress)
@@ -3251,8 +3214,8 @@ internal fun ReadingProgressIndicator(
                             Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 4.dp).size(18.dp).graphicsLayer { rotationZ = 180f * (1f - reveal.coerceIn(0f, 1f)) }, tint = FolioPalette.Olive)
                         }
                         AnimatedVisibility(visible = expanded,
-                            enter = if (LocalReduceMotion.current) EnterTransition.None else expandVertically(expandFrom = Alignment.Top, animationSpec = Fluid.rise()) + fadeIn(Fluid.fade()),
-                            exit = if (LocalReduceMotion.current) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = Fluid.dismiss()) + fadeOut(Fluid.fade())) {
+                            enter = if (LocalReduceMotion.current) EnterTransition.None else expandVertically(expandFrom = Alignment.Top, animationSpec = androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy)) + fadeIn(androidx.compose.animation.core.tween(160)),
+                            exit = if (LocalReduceMotion.current) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = androidx.compose.animation.core.tween(180)) + fadeOut(androidx.compose.animation.core.tween(160))) {
                             Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
                                 HorizontalDivider(color = FolioPalette.Border)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -3272,7 +3235,7 @@ internal fun ReadingProgressIndicator(
 
 @Composable
 private fun ReaderQuickAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.heightIn(min = 56.dp).pressable(onClick, role = androidx.compose.ui.semantics.Role.Button).padding(vertical = 8.dp),
+    Column(modifier.heightIn(min = 56.dp).folioClick(onClick, role = androidx.compose.ui.semantics.Role.Button).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(icon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
         Text(label, style = MaterialTheme.typography.labelSmall, color = FolioPalette.Ink, maxLines = 1)
@@ -3299,17 +3262,11 @@ private fun ReaderRemainingLabel(progress: androidx.compose.runtime.State<Float>
     Text(label, style = MaterialTheme.typography.labelSmall, color = FolioPalette.Secondary, maxLines = 1)
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ProgressBar(progress: () -> Float, modifier: Modifier = Modifier, trackColor: Color = FolioPalette.Border) {
-    val fill = FolioPalette.Olive
-    Box(modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(trackColor)
-        .drawBehind {
-            val width = (size.width * progress().coerceIn(0f, 1f)).roundToInt().toFloat()
-            if (width > 0f) {
-                val radius = minOf(width, size.height) / 2f
-                drawRoundRect(fill, size = Size(width, size.height), cornerRadius = CornerRadius(radius))
-            }
-        })
+    androidx.compose.material3.WavyLinearProgressIndicator(progress = { progress().coerceIn(0f, 1f) },
+        modifier = modifier, color = MaterialTheme.colorScheme.primary, trackColor = trackColor)
 }
 
 internal val readerNavigationItems = listOf(
@@ -3731,56 +3688,6 @@ private fun SettingsReduceTransparencyDarkPreview() {
 }
 
 @Composable
-private fun GlassLevelsSample(darkTheme: Boolean) {
-    FolioTheme(darkTheme = darkTheme) {
-        Column(
-            modifier = Modifier
-                .background(FolioPalette.Canvas)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text("Níveis de vidro", style = MaterialTheme.typography.titleLarge, color = FolioPalette.Ink)
-            GlassLevelRow("L1 · Real (sem Haze / fallback)", GlassLevel.Real, darkTheme, reduceTransparency = false)
-            GlassLevelRow("L2 · Translúcido (sem blur de backdrop)", GlassLevel.Translucent, darkTheme, reduceTransparency = false)
-            GlassLevelRow("L1 · Reduzir transparência", GlassLevel.Real, darkTheme, reduceTransparency = true)
-        }
-    }
-}
-
-@Composable
-private fun GlassLevelRow(label: String, level: GlassLevel, darkTheme: Boolean, reduceTransparency: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = FolioPalette.Secondary)
-        CompositionLocalProvider(LocalReduceTransparency provides reduceTransparency) {
-            FloatingGlassContainer(
-                useHaze = false,
-                darkTheme = darkTheme,
-                refractionPercent = 35,
-                readabilityPercent = 72,
-                level = level,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth().height(72.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Vidro líquido", style = MaterialTheme.typography.titleSmall, color = FolioPalette.Ink)
-                }
-            }
-        }
-    }
-}
-
-@Preview(showBackground = true, widthDp = 412, name = "Níveis de vidro (Claro)")
-@Composable
-private fun GlassLevelsLightPreview() = GlassLevelsSample(darkTheme = false)
-
-@Preview(showBackground = true, widthDp = 412, name = "Níveis de vidro (Escuro)")
-@Composable
-private fun GlassLevelsDarkPreview() = GlassLevelsSample(darkTheme = true)
-
-@Composable
 private fun UndoActionBar(
     message: String,
     onUndo: () -> Unit,
@@ -3790,9 +3697,9 @@ private fun UndoActionBar(
     refractionPercent: Int,
     readabilityPercent: Int,
     modifier: Modifier = Modifier,
-    level: GlassLevel = GlassLevel.Real,
+    level: SurfaceLevel = SurfaceLevel.Real,
 ) {
-    FloatingGlassContainer(
+    FloatingMaterialContainer(
         useHaze = useHaze,
         darkTheme = darkTheme,
         refractionPercent = refractionPercent,
@@ -3806,29 +3713,29 @@ private fun UndoActionBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(message, style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Ink, maxLines = 1, modifier = Modifier.weight(1f))
-            GlassAction(label = "Desfazer", onClick = onUndo, contentDescription = "Desfazer ação")
-            GlassDismissAction(onDismiss = onDismiss)
+            FolioSnackbarAction(label = "Desfazer", onClick = onUndo, contentDescription = "Desfazer ação")
+            FolioDismissAction(onDismiss = onDismiss)
         }
     }
 }
 
-/** 48dp dismiss button with the same 2dp Olive focus ring as [GlassAction]. */
+/** 48dp dismiss button with the same 2dp Olive focus ring as [FolioSnackbarAction]. */
 @Composable
-private fun GlassDismissAction(onDismiss: () -> Unit) {
-    BarGlyphButton(onDismiss, "Dispensar aviso", size = 48.dp) {
+private fun FolioDismissAction(onDismiss: () -> Unit) {
+    FolioToolbarIconButton(onDismiss, "Dispensar aviso", size = 48.dp) {
         Text("×", style = MaterialTheme.typography.titleLarge, color = FolioPalette.Secondary)
     }
 }
 
 /** Text action with a visible 2dp Olive focus ring, sized for touch (>= 48dp). */
 @Composable
-private fun GlassAction(
+private fun FolioSnackbarAction(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
 ) {
-    GlassTextAction(label, onClick,
+    FolioTextButton(label, onClick,
         modifier = modifier.then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier),
         accent = FolioPalette.Olive)
 }
@@ -3838,7 +3745,7 @@ private fun GlassAction(
  * so it uses the dense L2 tint instead of sampling its own backdrop.
  */
 @Composable
-internal fun GlassSnackbar(
+internal fun FolioSnackbar(
     data: SnackbarData,
     useHaze: Boolean,
     darkTheme: Boolean,
@@ -3846,33 +3753,7 @@ internal fun GlassSnackbar(
     readabilityPercent: Int,
     modifier: Modifier = Modifier,
 ) {
-    GlassCard(
-        shape = RoundedCornerShape(16.dp),
-        wash = FolioPalette.GlassVeilDense,
-        blur = 0.dp,
-        solidSurface = FolioPalette.Surface,
-        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Row(
-            modifier = Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = data.visuals.message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = FolioPalette.Ink,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            data.visuals.actionLabel?.let { label ->
-                GlassAction(label = label, onClick = { data.performAction() })
-            }
-            if (data.visuals.withDismissAction) {
-                GlassDismissAction(onDismiss = { data.dismiss() })
-            }
-        }
-    }
+    Snackbar(snackbarData = data, modifier = modifier)
 }
 
 /** Bottom fade behind the floating dock + navigation bar: transparent → Canvas 55%. */
@@ -3942,7 +3823,7 @@ private fun UndoActionBarSample(darkTheme: Boolean) {
                 darkTheme = darkTheme,
                 refractionPercent = 35,
                 readabilityPercent = 72,
-                level = GlassLevel.Translucent,
+                level = SurfaceLevel.Translucent,
             )
         }
     }
@@ -3988,7 +3869,7 @@ private fun GlassSnackbarDarkPreview() = GlassSnackbarSample(darkTheme = true)
 private fun GlassSnackbarSample(darkTheme: Boolean) {
     FolioTheme(darkTheme = darkTheme) {
         Box(Modifier.background(FolioPalette.Canvas).padding(20.dp)) {
-            GlassSnackbar(
+            FolioSnackbar(
                 data = PreviewSnackbarData(PreviewSnackbarVisuals("Artigo arquivado", "Desfazer", withDismissAction = true)),
                 useHaze = false,
                 darkTheme = darkTheme,
@@ -4069,8 +3950,8 @@ private fun SettingsScreen(
     onReduceTransparencyChange: (Boolean) -> Unit,
     statusBarInset: Dp,
     syncRepository: ArticleRepository? = null,
-    onContourChange: (GlassContour) -> Unit = {},
-    onPerformanceChange: (GlassPerformanceProfile) -> Unit = {},
+
+
     onBack: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     queueOpenRequest: Int = 0,
@@ -4084,7 +3965,7 @@ private fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GlassBackButton(onBack = onBack, label = "Voltar dos ajustes", immediate = true)
+            FolioBackButton(onBack = onBack, label = "Voltar dos ajustes", immediate = true)
             Text("Ajustes", style = MaterialTheme.typography.headlineLarge, color = FolioPalette.Ink)
         }
         Column(
@@ -4155,22 +4036,6 @@ private fun SettingsScreen(
             }
         }
 
-        FolioSettingsCard {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Reduzir transparência", style = MaterialTheme.typography.titleMedium, color = FolioPalette.Ink)
-                    Text("Deixa o vidro opaco, sem desfoque nem refração do fundo.", style = MaterialTheme.typography.bodySmall, color = FolioPalette.Secondary)
-                }
-                GlassToggle(reduceTransparency, onReduceTransparencyChange,
-                    modifier = Modifier.semantics { contentDescription = "Reduzir transparência do vidro" },
-                    accent = FolioPalette.Olive)
-            }
-        }
-
-
-        FolioContourPicker(LocalFolioContour.current, onContourChange, reduceTransparency)
-        FolioPerformancePicker(LocalFolioPerformance.current, onPerformanceChange, reduceTransparency)
-        FolioPerformanceLabCard(darkTheme, reduceTransparency)
         FolioAboutCard()
 
         }
