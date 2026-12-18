@@ -203,7 +203,8 @@ internal fun FolioNavigationBar(tabs: List<FolioNavItem>, selected: Int, onSelec
         windowInsets = WindowInsets(0, 0, 0, 0), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         tabs.forEachIndexed { index, item ->
             ShortNavigationBarItem(selected = index == selected, onClick = { onSelect(index) },
-                icon = { item.icon?.let { Icon(it, item.accessibilityLabel) } },
+                modifier = Modifier.semantics { contentDescription = item.accessibilityLabel },
+                icon = { item.icon?.let { Icon(it, null) } },
                 label = if (labelReveal > .5f) ({ Text(item.label, maxLines = 1) }) else null)
         }
     }

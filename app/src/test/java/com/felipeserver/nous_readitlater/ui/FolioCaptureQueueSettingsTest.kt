@@ -45,7 +45,7 @@ class FolioCaptureQueueSettingsTest {
         compose.onNodeWithText("Reference").assertIsDisplayed()
         compose.onNodeWithText("Elegant").performClick()
         compose.runOnIdle { assertEquals(FolioCaptureEffectStyle.Elegant, selected) }
-        compose.onNodeWithText("Efeitos mais sutis e confirmação compacta.").assertIsDisplayed()
+        compose.onNodeWithText("Confirmação compacta do Material.").assertIsDisplayed()
     }
 
     private fun exercise(dark: Boolean, suffix: String) {

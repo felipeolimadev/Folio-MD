@@ -59,9 +59,7 @@ private fun State.Success.inline(node: ASTNode, linkStyle: TextLinkStyles, codeB
                     val url = if (n.type == E.AUTOLINK || n.type == GFMTokenTypes.GFM_AUTOLINK) source.removeSurrounding("<", ">") else destination(n)
                     val title = if (n.type == E.AUTOLINK || n.type == GFMTokenTypes.GFM_AUTOLINK) url else textOfLink(n)
                     if (url.isBlank()) append(decode(title)) else withLink(LinkAnnotation.Url(url, linkStyle)) {
-                        val textNode = n.find(E.LINK_TEXT)
-                        if (textNode != null && textNode.children.isNotEmpty()) textNode.children.forEach { appendNode(it, true) }
-                        else append(decode(title))
+                        append(decode(title))
                     }
                 }
                 n.type == E.IMAGE -> Unit
@@ -101,9 +99,10 @@ internal fun MaterialMarkdownBlock(node: ASTNode, state: State.Success, styles: 
         when {
             n.type in headingTypes || n.type == E.SETEXT_1 || n.type == E.SETEXT_2 -> {
                 val index = if (n.type == E.SETEXT_1) 0 else if (n.type == E.SETEXT_2) 1 else headingTypes.indexOf(n.type).coerceAtLeast(0)
-                val title = n.children.firstOrNull { it.type == T.ATX_CONTENT || it.type == T.SETEXT_CONTENT }
-                if (title != null) RenderText(title, styles.headings[index])
-                else RenderText(n, styles.headings[index], state.raw(n).lineSequence().first().trim().trimStart('#').trim())
+                val heading = state.raw(n).lineSequence().first().trim()
+                    .removePrefix("#").removePrefix("#").removePrefix("#")
+                    .removePrefix("#").removePrefix("#").removePrefix("#").trim().trimEnd('#').trim()
+                RenderText(n, styles.headings[index], heading)
             }
             n.type == E.PARAGRAPH -> {
                 if (n.find(E.IMAGE) != null) {
