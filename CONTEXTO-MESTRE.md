@@ -6,21 +6,20 @@
 
 ## 1. Retomada em menos de um minuto
 
-- Repositório: [felipeolimadev/material-expressive](https://github.com/felipeolimadev/material-expressive), exclusivamente branch `main`.
-- Objetivo: edição independente do Folio, reconstruída visualmente com Material 3 Expressive oficial, sem NOUS Design System nem bibliotecas de componentes externas.
-- ME-01 publicado; ME-02/03 implementados, publicados e smoke test físico executado na release 18. Correção de clipping publicada na release 20 e confirmada fisicamente na Biblioteca em tema escuro; demais cenários pendentes.
-- Último APK publicado confirmado: [material-20-1](https://github.com/felipeolimadev/material-expressive/releases/tag/material-20-1), código `a69e1ad5df3ed84f01a80345aae2a6c1fd52e160`.
-- Código posterior à release 20 contém duas previews de biblioteca e seus testes (commits a12da6d, cb081d6, 6972b9e). Ainda não validados pelo CI no instante deste registro.
-- Próxima ação: consultar HEAD, releases e workflows atuais; validar os commits de preview ainda não cobertos, examinar as capturas claras/escuras, conferir layout compacto no POCO (release 20 já instalada; clipping e busca por autor/domínio validados em tema escuro). Não repetir se já houver evidência posterior no Git/CI.
-- Próxima entrega funcional: ME-04 (redesign do leitor). Começar após registrar a validação ME-02/03; regressão instrumentada deve permanecer explicitamente pendente se o runner falhar, sem ocultar o problema.
+- **Decisão expressa de Felipe, 18/12/2026:** o fork deve manter a composição e interações do Folio original, substituindo os componentes visuais por Material 3 Expressive oficial. O leitor atual da Release 20 foi aprovado; cancelar seu redesign (ME-04), limitar mudanças a bugs, limpeza de legado e validação. Não usar o plano de redesign anterior como instrução.
+- Trabalhar exclusivamente em [felipeolimadev/material-expressive](https://github.com/felipeolimadev/material-expressive), branch main. Não tocar no Folio upstream.
+- Última release confirmada antes desta alteração: [material-20-1](https://github.com/felipeolimadev/material-expressive/releases/tag/material-20-1), instalada no POCO; clipping e busca por autor/domínio validados. CI validate/publish aprovados, regressão instrumentada falhou.
+- ME-02/03 revisados: commits bd99927, 7292862, 225e753 e 9958763 restauram o cabeçalho compacto Folio, filtros/ordenação em uma linha, cards com títulos à esquerda e miniatura à direita, dock flutuante Material com busca oficial full-screen acionada pelo dock e morphing existente para o progresso. Espaço inferior da lista de notas/arquivo reservado; testes/previews atualizados. Não houve redesign de ArticleScreen/ReaderTopActions/ReadingProgressIndicator. Mudanças no shell precisam de verificação física da transição.
+- Próxima ação: confirmar HEAD e CI mais recentes, compilar/testar a revisão de restauração; verificar previews reais e instalar APK assinado no POCO preservando dados. Testar navegação, compactação, IME/Back, filtros, ordem, último item acessível, notas/arquivo, leitor sem regressão, status e metadados em 320dp/200% de fonte. Comparar com composição anterior ao commit 4178db4 (baseline Material 3ab83ad) e upstream histórico b222a498. Não repetir testes de revisão anterior como se fossem novos.
+- Após validar esta restauração, limpar legado do leitor sem redesign. Próximas fases conforme TODO atualizado. Busca global full-screen foi preservada por já ter sido validada; é escolha desta implementação e não restauração do campo inline antigo.
 
 ## 2. Missão, escopo e decisões permanentes
 
-- Projeto dirigido por Felipe Oliveira Lima. O fork tem identidade independente; não é uma nova versão visual do Folio original.
+- Projeto dirigido por Felipe Oliveira Lima. O fork tem pacote independente, mas deve preservar a composição visual e interações do Folio original.
 - Upstream `felipeolimadev/Folio-by-NOUS`, baseline histórica `b222a498c0400b359de5742577b0a4f141d586e8`. Não editar upstream, seu design system, releases, assinatura ou dados.
 - Não criar branches sem autorização expressa. Não reverter trabalho concorrente. Conferir HEAD e diff antes de qualquer escrita; nunca force-push.
 - UI: AndroidX Jetpack Compose, Material 3 Expressive oficial. Foundation para layout é permitido. Não reintroduzir Artefact, NOUS DS, Haze, liquid glass, shaders decorativos ou biblioteca de componentes externa. Bibliotecas não-UI (Klead, JetBrains Markdown, Coil, Room etc.) permanecem. Nomes e parâmetros legados podem ainda existir como compatibilidade; não confundir com dependência real.
-- Redesenhar composição, hierarquia, navegação, densidade, formas e movimento; não apenas trocar widgets. Usar colorScheme, shapes, typography e MotionScheme oficiais, cores dinâmicas com fallback, contraste AA, alvos >=48dp, layouts 320dp e escala de fonte 200%. Respeitar insets, IME, Back e redução de movimento.
+- Preservar composição, hierarquia, navegação e movimento aprovados; trocar componentes por equivalentes Material oficiais, corrigindo apenas problemas concretos. Usar colorScheme, shapes, typography e MotionScheme oficiais, cores dinâmicas com fallback, contraste AA, alvos >=48dp, layouts 320dp e escala de fonte 200%. Respeitar insets, IME, Back e redução de movimento.
 - Preservar todas as funções: captura, leitura offline, variantes Markdown, cache, favoritos, arquivo, notas e destaques, busca, coleções/tags, maior progresso e posição exata, índice, links, TTS, mídia, backup/restauração, Drive Sync. Não modificar contratos de armazenamento por aparência.
 - Application ID: `com.felipeolimadev.folio.materialexpressive`; namespace Kotlin histórico `com.felipeserver.nous_readitlater` é intencional. Não alterar package ou chave de distribuição.
 - Preferência de revisão: previews reais Roborazzi claro/escuro, galeria HTML com imagens; apresentar imagens reais quando acessíveis (não substituir por mockup ou PDF). Publicar APK diretamente em GitHub Releases, não somente ZIP de artefato. Instalar por cima da versão anterior quando disponível, sem desinstalar/limpar dados.
@@ -48,9 +47,9 @@ Ler `AGENTS.md` e este arquivo em toda retomada. `TODO.md` define prioridades; `
 | ID | Entrega | Situação no checkpoint de 18/12 |
 |---|---|---|
 | ME-01 | Fundação Material Expressive | Publicada na 17; regressão Android não comprovada |
-| ME-02 | Scaffold, TopAppBar, NavigationBar, busca global | Publicada na 18; smoke físico aprovado nos fluxos testados; regressão Android pendente |
-| ME-03 | Biblioteca Material ListItem, filtros, ordenação, organização | Publicada na 18; clipping corrigido e publicado na 20; clipping verificado fisicamente na 20 em tema escuro; novas previews e cenários adicionais pendentes |
-| ME-04 | Leitor | Próxima entrega funcional |
+| ME-02 | Navegação e scaffold | Dock e cabeçalho originais restaurados no código; CI/POCO pendentes |
+| ME-03 | Biblioteca | Cards editoriais e controles compactos restaurados no código; CI/POCO pendentes |
+| ME-04 | Leitor | Redesign cancelado; aparência aprovada na 20; limpeza e validação pendentes |
 | ME-05 | Tipografia e seleção | Pendente |
 | ME-06 | Notas e Arquivo | Redesign específico pendente (navegação básica já funcional) |
 | ME-07 | Ajustes e operação | Pendente |
@@ -101,18 +100,17 @@ Não tratar o número de itens concluídos como porcentagem de esforço. Não cr
 
 ## 7. Plano de retomada detalhado
 
-### Gate imediato — fechar ME-02/03 com evidências
-- Consultar HEAD atual e resultados CI 20; obter logs do emulador. Se boot falhar, diagnosticar mensagens de lançamento, disponibilidade KVM e configuração do runner antes de aumentar timeout ou alterar GPU. Não afirmar que instalação de pacotes resolveu boot até observar evidência.
-- Verificar se o código pós-release 20 das previews já foi testado. Caso não, disparar workflow no HEAD pertinente (evitar builds duplicados); conferir testes novos, galeria e layout de status/autor. Corrigir asserts de teste conforme semântica real.
-- Instalar último APK assinado aprovado no POCO e conferir nome do autor e status sem clipping, busca Tudo por autor e filtro Sites por domínio, filtros/ordenação, IME e Back. Verificar claro/escuro e font scale quando viável, restaurar preferências modificadas durante teste. Registrar versão e SHA testados.
-- Atualizar documentação normativa de validação e TODO com status exato; não declarar cobertura integral dos fluxos não testados.
+### Gate imediato — ME-02/03 restaurados
 
-### ME-04 — leitor
-- Ler SCREEN-SPEC, DESIGN e MOTION na versão vigente; localizar ReaderScreen, header, toolbar e barra de progresso, renderer Markdown e ações em MainActivity/FolioReaderActions.
-- Preservar Klead + renderer existente; não substituir processamento Markdown nem persistência. Melhorar header editorial (título, origem, autor, data, duração), compactar indicador de mídia offline; tratar separador Markdown escapado observado como texto no artigo Neuralink sem alterar fonte original indevidamente; verificar testes para parsing/âncoras.
-- Usar componentes Material oficiais nas barras e controles; preservar índice, busca no artigo, links, scroll suave/restauração, progresso máximo, ação marcar lido, notas/destaques, TTS e seleção. Não reintroduzir vidro. Manter dock contextual de leitura apenas enquanto necessário à migração.
-- Testar artigos longos/curtos, conteúdo offline, títulos longos, links, código, tabelas, imagens, headings, tema sépia, claro/escuro, IME, Back, fonte 200%, reduce motion. Capturar previews de estados úteis.
-- Prosseguir ME-05 a ME-10 conforme TODO, sem reimplementar fases aprovadas.
+- Verificar CI da revisão atual; corrigir testes e problemas concretos sem voltar ao redesign. Inspecionar galeria HTML real clara/escura, testar POCO e comparar com a composição original. Garantir que dock não encobre último item, cabeçalho compacto não corta contador, tabs e busca acionáveis a 320dp/200%, transição ao leitor sem regressão.
+- Buscar causa da falha de CI Android 20 nos logs e resolver sem ocultar falhas.
+- Registrar evidência com SHA, release, CI, device e casos. Não declarar validação antes de teste.
+
+### ME-04 — manutenção do leitor aprovado
+
+- Não redesenhar ArticleScreen, header editorial, barra de ações, barra de progresso, índice ou interações de leitura. Material 3 1.5.0, MaterialExpressiveTheme e LinearWavyProgressIndicator já estão presentes; wrappers em MaterialComponents.kt encapsulam componentes oficiais. A barra contextual é composição própria sobre Card Material; não há dependência NOUS DS/Haze/Artefact no Gradle.
+- Limpar parâmetros/comentários ópticos legados apenas quando seguro e sem mudar aparência, corrigir separador Markdown literal e bugs demonstrados, validar acessibilidade e preservar todos os contratos. Não substituir renderer Markdown.
+- ME-05 e seguintes: preservar layout e comportamento original, migrar somente componentes ainda não oficiais e corrigir bugs. Não adotar redesign antigo como autorização.
 
 ### Débitos independentes
 - OAuth do fork com cliente Web/Android próprio: conexão Drive apareceu indisponível em auditoria anterior. Validar configuração e login com conta de teste; não inventar credenciais nem copiar chaves do upstream.
@@ -148,6 +146,12 @@ Ao encerrar uma unidade de trabalho ou interromper:
 
 ### 2026-12-18 — complemento do smoke físico da Release 20
 - Busca global Tudo por Emma Beddington: exatamente 1 resultado, artigo correto, autora e NÃO LIDO completos. Filtro Sites com o mesmo nome: 0 resultados, conforme contrato. Filtro Sites por theguardian.com: exatamente 2 resultados, ambos com metadados corretos. Back duas vezes fecha IME e overlay, retornando à Biblioteca com cinco artigos. Filtro de busca restaurado para Tudo. Nenhum crash observado durante esse fluxo. Tema claro, escala ampliada e estado LIDO ainda não testados nesta revisão.
+
+### 2026-12-18 — mudança de direção aprovada pelo proprietário
+
+- Felipe aprovou visualmente o leitor atual e esclareceu que a tela principal também deveria permanecer como era no Folio, usando componentes oficiais Material Expressive, sem redesign.
+- Implementação: bd99927 (MainActivity: cabeçalho, dock, cards e controles originais), 7292862 (espaço inferior Notas), 225e753 (previews claro/escuro), 9958763 (teste dock 320dp/200%). Preservado overlay de busca oficial full-screen já validado, acionado pelo dock. Não modificado o código visual do leitor, mas transição shell deve ser validada.
+- AGENTS, DESIGN, SCREEN-SPEC, MOTION, TODO e CHANGELOG revisados. CI/APK desta revisão ainda não verificados.
 
 ### Modelo de próxima entrada
 
