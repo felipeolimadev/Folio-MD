@@ -1136,10 +1136,15 @@ private fun ReaderApp(
                 query = "",
                 searchExpanded = false,
                 onQueryChange = {},
-                onSearchOpen = {},
+                onSearchOpen = {
+                    if (!isReader) {
+                        searchReturnScreen = screen
+                        screen = ReaderScreen.Search
+                    }
+                },
                 onSearchClose = {},
                 onSearchCollapseToTabs = {},
-                onSelect = {},
+                onSelect = { destination -> if (!isReader) screen = destination },
                 readerMode = isReader,
                 readingContent = { modifier, height, alpha ->
                     ReadingProgressIndicator(
@@ -1162,28 +1167,14 @@ private fun ReaderApp(
     val screenScaffold: @Composable () -> Unit = {
       Scaffold(
         topBar = {
-            when (screen) {
-                ReaderScreen.Library, ReaderScreen.Notes, ReaderScreen.Archive -> MainDestinationTopBar(
-                    screen = screen,
-                    syncing = driveSyncing,
-                    onSearch = {
-                        searchReturnScreen = screen
-                        screen = ReaderScreen.Search
-                    },
-                    onAdd = { showManualLinkSheet = true },
-                    onSettings = {
-                        settingsReturnScreen = screen
-                        screen = ReaderScreen.Settings
-                    },
-                )
-                else -> Unit
-            }
-        },
-        bottomBar = {
-            if (!isReader && screen in setOf(ReaderScreen.Library, ReaderScreen.Notes, ReaderScreen.Archive)) {
-                MainNavigationBar(
-                    selected = screen,
-                    onSelect = { destination -> screen = destination },
+            if (screen in setOf(ReaderScreen.Library, ReaderScreen.Notes, ReaderScreen.Archive)) {
+                CompactGlassHeader(
+                    compact = compactNavigation,
+                    syncing = driveSyncing && screen == ReaderScreen.Library,
+                    activeUnread = activeArticles.count { !it.complete },
+                    onSettings = { settingsReturnScreen = screen; screen = ReaderScreen.Settings },
+                    onAddLink = { showManualLinkSheet = true },
+                    modifier = Modifier.padding(top = bars.calculateTopPadding() + 12.dp),
                 )
             }
         },
@@ -1192,7 +1183,7 @@ private fun ReaderApp(
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = if (isReader) navigation.calculateBottomPadding() + 72.dp else 0.dp),
+                modifier = Modifier.padding(bottom = navigation.calculateBottomPadding() + if (isReader) 72.dp else 100.dp),
             ) { data ->
                 FolioSnackbar(
                     data = data,
@@ -1361,7 +1352,7 @@ private fun ReaderApp(
                             )
                         }
                 }
-                if (isReader) screenDock(Modifier.align(Alignment.BottomCenter))
+                if (isReader || screen in setOf(ReaderScreen.Library, ReaderScreen.Notes, ReaderScreen.Archive)) screenDock(Modifier.align(Alignment.BottomCenter))
             }
             if (!useHaze) pendingUndo?.takeIf { it.kind == UndoKind.Delete }?.let { action ->
                 UndoActionBar(
@@ -1641,7 +1632,7 @@ private fun ReaderApp(
                         }
                     } else {
                     }
-                    if (isReader) screenDock(Modifier.align(Alignment.BottomCenter))
+                    if (isReader || screen in setOf(ReaderScreen.Library, ReaderScreen.Notes, ReaderScreen.Archive)) screenDock(Modifier.align(Alignment.BottomCenter))
                     pendingUndo?.takeIf { it.kind == UndoKind.Delete }?.let { action ->
                         UndoActionBar(
                             message = if (action.kind == UndoKind.Delete) "Artigo removido" else "Artigo arquivado",
@@ -1845,15 +1836,8 @@ internal fun MaterialLibraryDestinationPreview(darkTheme: Boolean) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("preview-root")) {
             Scaffold(
                 topBar = {
-                    MainDestinationTopBar(
-                        screen = ReaderScreen.Library,
-                        syncing = false,
-                        onSearch = {},
-                        onAdd = {},
-                        onSettings = {},
-                    )
+                    CompactGlassHeader(compact = false, activeUnread = articles.count { !it.complete }, onSettings = {}, onAddLink = {})
                 },
-                bottomBar = { MainNavigationBar(ReaderScreen.Library, onSelect = {}) },
                 containerColor = MaterialTheme.colorScheme.background,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
             ) { innerPadding ->
@@ -1873,6 +1857,7 @@ internal fun MaterialLibraryDestinationPreview(darkTheme: Boolean) {
                         onArchiveArticle = {},
                         onDeleteArticle = {},
                     )
+                    ReaderFloatingToolbar(ReaderScreen.Library, 0.dp, onSelect = {}, modifier = Modifier.align(Alignment.BottomCenter))
                 }
             }
         }
@@ -2063,81 +2048,88 @@ private fun LibraryScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().background(Color.Transparent),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusBarInset + 12.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = statusBarInset + 12.dp, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        item(key = "library_controls") {
+        item(key = "filters_and_sort") {
             val totalCount = articles.size
             val unreadCount = articles.count { !it.complete }
             val readCount = articles.count { it.complete }
-            val counts = listOf(totalCount, unreadCount, readCount)
-            val organizationFilterCount = selectedCollectionIds.size + selectedTagIds.size
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            val chipCounts = listOf(totalCount, unreadCount, readCount)
+            var sortAnchor by remember { mutableStateOf(Rect.Zero) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    "$totalCount artigos · $unreadCount não lidos",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ReadingFilter.entries.forEachIndexed { index, option ->
-                        FilterChip(
-                            selected = filter == option,
-                            onClick = { onFilterChange(option) },
-                            label = { Text("${option.label} ${counts[index]}") },
-                        )
+                Box(modifier = Modifier.weight(1f)) {
+                    val selectedIndex = ReadingFilter.entries.indexOf(filter).coerceAtLeast(0)
+                    val organizationFilterCount = selectedCollectionIds.size + selectedTagIds.size
+                    FolioFilledButton(
+                        onClick = onOpenFilters,
+                        height = 40.dp,
+                        horizontalPadding = 12.dp,
+                        shape = MaterialTheme.shapes.medium,
+                        label = "Abrir filtros. Estado: ${filter.label}; ${selectedCollectionIds.size} coleções e ${selectedTagIds.size} tags selecionadas.",
+                        surface = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Row(
+                            modifier = Modifier,
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "${filter.label} · ${chipCounts[selectedIndex]}" +
+                                    if (organizationFilterCount > 0) " · +$organizationFilterCount" else "",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                color = FolioPalette.Ink,
+                                maxLines = 1,
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = FolioPalette.Secondary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    AssistChip(
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenFilters,
-                        label = {
-                            Text(
-                                if (organizationFilterCount > 0) "Coleções e tags · ${organizationFilterCount}"
-                                else "Coleções e tags",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        leadingIcon = { Icon(Icons.Outlined.FilterList, contentDescription = null) },
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Box {
-                        TextButton(onClick = { sortMenuExpanded = true }) {
-                            Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(sort.shortLabel)
-                            Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null)
-                        }
-                        DropdownMenu(
-                            expanded = sortMenuExpanded,
-                            onDismissRequest = { sortMenuExpanded = false },
+                Box(Modifier.onGloballyPositioned { sortAnchor = it.boundsInWindow() }) {
+                    FolioFilledButton(
+                        onClick = { sortMenuExpanded = true },
+                        height = 40.dp, horizontalPadding = 12.dp, shape = MaterialTheme.shapes.medium, label = "Ordenar artigos. Ordem atual: ${sort.label}", surface = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Row(
+                            modifier = Modifier,
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            ArticleSort.entries.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.label) },
-                                    onClick = {
-                                        onSort(option)
-                                        sortMenuExpanded = false
-                                    },
-                                    trailingIcon = if (sort == option) {
-                                        { Icon(Icons.Outlined.Check, contentDescription = "Selecionado") }
-                                    } else null,
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Sort,
+                                contentDescription = null,
+                                tint = FolioPalette.Olive,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = sort.shortLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = FolioPalette.Ink,
+                                maxLines = 1,
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = FolioPalette.Secondary,
+                                modifier = Modifier.size(15.dp),
+                            )
                         }
                     }
+                    if (sortMenuExpanded && sortAnchor != Rect.Zero) FolioDropdownMenu(sortAnchor, { sortMenuExpanded = false },
+                        ArticleSort.entries.map { option ->
+                            FolioMenuItem(option.label, if (sort == option) Icons.Outlined.Check else null, selected = sort == option) { onSort(option); sortMenuExpanded = false }
+                        })
                 }
             }
         }
@@ -2226,7 +2218,7 @@ private fun ArchiveScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().background(Color.Transparent),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusBarInset + 12.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = statusBarInset + 12.dp, bottom = 128.dp),
     ) {
         if (articles.isEmpty()) {
             item(key = "empty") {
@@ -3239,106 +3231,128 @@ private fun ArticleRowContent(
     onLongClick: (() -> Unit)? = null,
     onManageLabels: (() -> Unit)? = null,
 ) {
-    val dateLabel = article.savedDate().format(articleDayFormatter)
-    ListItem(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 3.dp)
-            .clip(MaterialTheme.shapes.large)
+    FolioCard(
+        modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
             .semantics { contentDescription = "Abrir artigo ${article.title}" }
             .folioClick(onClick = onClick, onLongClick = onLongClick),
-        overlineContent = {
+        shape = MaterialTheme.shapes.large,
+        wash = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.padding(16.dp)) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                Text(
-                    article.source.ifBlank { "ARTIGO" },
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (article.saved != null) {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        if (article.complete) "LIDO" else "NÃO LIDO",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (article.complete) MaterialTheme.colorScheme.tertiary
-                        else MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
+                        text = article.title,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = ReaderHeadingFont,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 19.sp,
+                            lineHeight = 25.sp,
+                        ),
+                        color = FolioPalette.Ink,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp),
                     )
-                }
-            }
-        },
-        content = {
-            Text(
-                article.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        supportingContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (article.detail.isNotBlank()) {
                     Text(
-                        article.detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = listOf(article.source, article.detail).filter(String::isNotBlank).distinct().joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = FolioPalette.Secondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (article.saved != null) {
-                    Text(
-                        "${article.minutes} min · $dateLabel",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-            }
-        },
-        leadingContent = {
-            if (article.thumbnailFile != null) {
-                AsyncImage(
-                    model = article.thumbnailFile,
-                    contentDescription = "Imagem de ${article.title}",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(60.dp)
-                        .clip(MaterialTheme.shapes.medium),
-                )
-            } else {
-                Surface(
-                    modifier = Modifier.size(60.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null)
+                if (article.thumbnailFile != null) {
+                    Box(
+                        Modifier
+                            .size(72.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(FolioPalette.Muted),
+                    ) {
+                        AsyncImage(
+                            model = article.thumbnailFile,
+                            contentDescription = "Imagem de ${article.title}",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                 }
             }
-        },
-        trailingContent = onManageLabels?.let { manage ->
-            {
-                IconButton(onClick = manage) {
+
+            if (article.saved != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (article.complete) {
+                        Row(
+                            modifier = Modifier.semantics { contentDescription = "Artigo lido" },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = FolioPalette.Olive,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Concluído",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FolioPalette.Secondary,
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.semantics { contentDescription = "Artigo não lido" },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(FolioPalette.Olive),
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = "Não lido",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = FolioPalette.Ink,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
                     Icon(
-                        Icons.Outlined.MoreHoriz,
-                        contentDescription = "Organizar coleções e tags",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        imageVector = Icons.Outlined.Schedule,
+                        contentDescription = null,
+                        tint = FolioPalette.Tertiary,
+                        modifier = Modifier.size(14.dp),
                     )
+                    Text(
+                        text = "${article.minutes} min · ${article.savedDate().format(articleDayFormatter)}",
+                        modifier = Modifier.padding(start = 5.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = FolioPalette.Tertiary,
+                        maxLines = 1,
+                    )
+                    if (onManageLabels != null) {
+                        IconButton(onClick = onManageLabels, modifier = Modifier.size(48.dp)) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreHoriz,
+                                contentDescription = "Organizar coleções e tags",
+                                tint = FolioPalette.Secondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
             }
-        },
-        colors = ListItemDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    )
+        }
+    }
 }
 
 @Composable
@@ -3578,15 +3592,8 @@ private fun MainActivityPreview() {
         )
         Scaffold(
             topBar = {
-                MainDestinationTopBar(
-                    screen = ReaderScreen.Library,
-                    syncing = false,
-                    onSearch = {},
-                    onAdd = {},
-                    onSettings = {},
-                )
+                CompactGlassHeader(compact = false, activeUnread = sampleArticles.count { !it.complete }, onSettings = {}, onAddLink = {})
             },
-            bottomBar = { MainNavigationBar(ReaderScreen.Library) {} },
             containerColor = MaterialTheme.colorScheme.background,
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
@@ -3608,6 +3615,7 @@ private fun MainActivityPreview() {
                     onArchiveArticle = {},
                     onDeleteArticle = {},
                 )
+                ReaderFloatingToolbar(ReaderScreen.Library, 0.dp, onSelect = {}, modifier = Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -3618,9 +3626,11 @@ private fun MainActivityPreview() {
 private fun CompactNavigationPreview() {
     FolioTheme(darkTheme = true, dynamicColor = false, reduceMotion = true) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            MainNavigationBar(
+            ReaderFloatingToolbar(
                 selected = ReaderScreen.Library,
+                bottomInset = 0.dp,
                 onSelect = {},
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
