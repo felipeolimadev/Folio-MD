@@ -1,6 +1,6 @@
 # Design — Material 3 Expressive editorial
 
-**Normativo · revisão 18/12/2026.** O objetivo é um aplicativo nativamente Material Expressive, não uma cópia do design anterior nem um catálogo de componentes. Expressividade na biblioteca e nos controles; calma, continuidade e legibilidade na leitura.
+**Normativo · revisão 18/12/2026.** Diretriz atual do proprietário: preservar a composição e as interações do Folio original, migrando seus componentes para Material 3 Expressive oficial. Não redesenhar por convenção estética. O leitor da Release 20 está visualmente aprovado.
 
 ## Diagnóstico físico
 Tema escuro no POCO: lista espaçada demais e pouco agrupada, contador e etiqueta do site com contraste insuficiente, cabeçalho repetido entre destinos, busca sobreposta ao conteúdo ao abrir IME, navegação flutuante encobrindo o fim da lista, ajustes com blocos cinza pesados, sheet de adicionar link alta demais, controles tipográficos truncados, metadados técnicos no leitor, separador Markdown incorreto. Notas e Arquivo vazios usam tratamentos inconsistentes. O índice e o progresso expansível têm valor funcional. Tema claro, animações e estados raros não foram avaliados integralmente.
@@ -26,9 +26,9 @@ MaterialTheme.typography para interface: display/headline apenas em títulos rel
 Usar shapes de MaterialTheme e defaults expressivos. Cantos grandes nas superfícies de destaque, cantos internos menores em agrupamentos conectados; não arredondar tudo como cápsula. Espaçamento 4dp de base, referências 8/12/16/24/32dp; usar largura adaptativa e não alturas rígidas para texto. Padding horizontal de 16–24dp conforme destino; leitor mantém margens confortáveis e largura máxima adaptativa. Ação tocável >=48dp, com semântica, mesmo se ícone menor. Áreas de sistema, teclado, bottom bar e toolbar têm insets explícitos e conteúdo final alcançável. Preferir Scaffold com padding de conteúdo aplicado uma vez.
 
 ## Componentes
-- NavigationBar/ShortNavigationBar somente se o layout e a semântica passarem em largura pequena; NavigationRail para largura expandida se necessário.
-- TopAppBar adaptada ao destino; SearchBar/variante expandida para busca; não duplicar barra e botão sem propósito.
-- ListItem, Card e agrupamento tonal para lista; filtros FilterChip e grupos de botões/segmented buttons oficiais conforme semântica e APIs disponíveis.
+- Manter dock flutuante original com NavigationBar/NavigationBarItem oficiais em superfície própria e botão de busca separado; preservar compactação e continuidade com progresso do leitor. Validar largura pequena.
+- Preservar cabeçalho compacto e ações adicionar/Ajustes do Folio. ExpandedFullScreenSearchBar oficial acionada pelo dock, preservando Back/IME e aba de origem.
+- Card Material com composição editorial original (título à esquerda, miniatura à direita, metadados e status abaixo); filtros e ordenação compactos em uma linha, componentes oficiais.
 - FloatingToolbar / HorizontalFloatingToolbar para ações contextuais do leitor, se compatível com a versão; barra de progresso não deve cobrir texto. LinearProgressIndicator para progresso real; Slider para seek deliberado.
 - ModalBottomSheet, DropdownMenu e AlertDialog oficiais. Folhas pequenas wrap-content, conteúdo longo rolável, ações visíveis com IME e fontes grandes.
 - IconButton, Button, FilledTonalButton, TextButton e Switch com cores padrão. Uma ação primária por contexto; confirmação e desfazer para operações relevantes.
