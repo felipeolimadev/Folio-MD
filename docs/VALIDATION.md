@@ -48,11 +48,15 @@ Build 9 passou JVM/previews/lint e publicou, mas apresentou PatternSyntaxExcepti
 `bash gradlew --no-configuration-cache :app:lintRelease :app:assembleRelease`
 Use configuração de assinatura segura para release. Relatórios em material-validation e material-expressive-apk; galeria HTML gerada por tools/build_preview_gallery.py.
 
-### ME-04 follow-up — renderer Markdown (18/12/2026)
+### ME-04 / ME-05 — Release 37 (18/12/2026)
 
-- Runs válidos: um único marcador uniforme (_, - ou *) repetido pelo menos três vezes; espaços/tabs internos são aceitos. Misturas como _-* não são separadores.
-- A detecção ocorre em bloco/parágrafo e blockquote, nunca no caminho inline. Escapes, code spans e blocos de código permanecem literais.
-- MarkdownSeparatorTest cobre regras, escapes, HTML, texto em palavras, runs mistos/espaçados e strings com aparência de code.
-- MarkdownSeparatorRenderingTest verifica cinco divisores em claro/escuro, blockquote, texto escapado, inline/fenced code e grava imagens Roborazzi para a galeria HTML.
-- O job publish deve depender de validate e android-regression. O follow-up ainda não foi validado; Release 26 é evidência somente do commit 5517bb0, não destas alterações.
-- O SDK Android local e o conector Poco_X8_Pro não estavam disponíveis nesta sessão; testes, previews, lint, APK assinado, regressão instrumentada e smoke físico continuam pendentes para o follow-up.
+- Código validado: `a491191f7ec19368cf4b70820ffa807d469cd2a7`; release [`material-37-1`](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-37-1).
+- CI [50360584518](https://github.com/felipeolimadev/Folio-MD/actions/runs/50360584518): `validate`, `android-regression` e `publish` concluídos com sucesso.
+- `validate`: compile, testes Compose/Robolectric e gravação Roborazzi, galeria HTML, `lintRelease`, `assembleRelease`, `apksigner verify`, `applicationId` e upload dos artefatos aprovados.
+- `android-regression`: regressão ICU instrumentada aprovada no emulador API 35.
+- ME-04: `isHorizontalRuleText` aceita apenas runs uniformes de pelo menos três marcadores (_, - ou *), com espaços/tabs opcionais. O tratamento ocorre em blocos/parágrafos e blockquotes, nunca no caminho inline. Escapes, code spans, fenced code e marcadores mistos permanecem literais. `MarkdownSeparatorTest` e `MarkdownSeparatorRenderingTest` cobrem classificador e renderização real, incluindo cinco divisores em claro/escuro.
+- ME-05: família tipográfica renomeada para “Com serifa”/“Sem serifa”; labels de presets, família e espaçamento não são truncados em largura compacta. `ReaderAppearancePreviewTest` verifica estado selecionado e preview 320dp/200%; `FolioMarkdownSelectionTest` cobre o dock contextual em 320dp/200%, com nota, destaque, remoção e cópia.
+- APK: `1.0.19-ci.37.1`, versionCode `37001`, package `com.felipeolimadev.folio.materialexpressive`, 12.309.406 bytes. SHA-256 `1d43ddcbf1de711646c5a72e2e61a68af9338748803632a3ec12eacf13e711dc`.
+- Assinatura: APK Signature Scheme v2 verificada; certificate SHA-256 `02d28def3e3756a7f61c6cd98e9511f8c7c80fca9cb81e6606d89c350c21a48d`; certificate SHA-1 `1dba0d71f2a48fb747a7a1821e0d383181296994`. SHA256SUMS e signing.txt publicados na release.
+- Limitação conhecida: `MATERIAL_GOOGLE_WEB_CLIENT_ID` não está configurado; a release é offline-only e não oferece login/sync Google Drive.
+- Smoke físico no POCO não executado nesta sessão porque o conector do dispositivo não estava disponível. Não inferir validação física a partir do emulador.
