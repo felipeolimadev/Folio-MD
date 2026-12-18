@@ -720,17 +720,13 @@ private fun ReaderApp(
             val host = if (saved.sourceKind == SourceKind.LINK) {
                 saved.url?.let { runCatching { java.net.URI(it).host?.removePrefix("www.") }.getOrNull() }
             } else null
-            val formattedSource = listOfNotNull(
-                host?.takeIf(String::isNotBlank),
-                saved.author?.takeIf(String::isNotBlank),
-            ).distinct().joinToString(" · ").ifBlank {
-                if (saved.sourceKind == SourceKind.LINK) "Link salvo" else "Nota de texto"
-            }
+            val formattedSource = host?.takeIf(String::isNotBlank)
+                ?: if (saved.sourceKind == SourceKind.LINK) "Link salvo" else "Nota de texto"
             Article(
                 id = saved.id,
                 title = saved.title,
                 source = formattedSource,
-                detail = "",
+                detail = saved.author?.trim().orEmpty(),
                 minutes = (saved.primaryMarkdown.split(Regex("\\s+")).size / 200).coerceAtLeast(1),
                 savedAt = saved.createdAt,
                 markdown = saved.primaryMarkdown,
@@ -3145,6 +3141,7 @@ private fun ArticleRowContent(
             ) {
                 Text(
                     article.source.ifBlank { "ARTIGO" },
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
