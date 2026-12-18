@@ -1,13 +1,13 @@
 # Roadmap — segunda migração Material 3 Expressive
 
-Escopo revisado por Felipe em 18/12/2026: manter a composição e as interações originais do Folio e substituir somente componentes por equivalentes oficiais Material 3 Expressive. Release 20 é o último APK validado por JVM/lint e publicado; regressão instrumentada falhou. O leitor atual está aprovado visualmente.
+Escopo revisado por Felipe em 18/12/2026: manter a composição e as interações originais do Folio e substituir somente componentes por equivalentes oficiais Material 3 Expressive. Release 22 (`08499e7`) é o último APK validado por JVM/lint e publicado, com smoke físico aprovado no POCO; regressão instrumentada ainda não executou por falha de infraestrutura do emulador no CI (correção do workflow em validação). O leitor atual está aprovado visualmente.
 
 | Ordem | ID | Entrega | Estado | Critérios |
 |---|---|---|---|---|
 | P0 | ME-01 | Fundação: FolioMaterialTheme, ReaderColorTokens e MaterialComponents | **Concluído e publicado em `material-17-1`; regressão Android pendente** | Cores dinâmicas e fallback semântico, contraste AA, tema sépia isolado, shapes/typography oficiais; 460/460 testes, lintRelease aprovado e 77 previews geradas |
-| P0 | ME-02 | Scaffold, barras e navegação | **Restauração do dock original implementada; CI e POCO pendentes** | Dock flutuante Material, cabeçalho compacto, busca full-screen acionada pelo dock, Back/IME, morphing para leitor e teste 200%/320dp |
-| P1 | ME-03 | Biblioteca | **Composição editorial original restaurada no código; CI e POCO pendentes** | Card Material, miniatura à direita, filtros/ordenação em uma linha, agrupamento e ações originais |
-| P1 | ME-04 | Leitor | **Redesign visual cancelado pelo proprietário; preservar Release 20** | Limpeza de legado sem alterar aparência/interações, correção de bugs e validação |
+| P0 | ME-02 | Scaffold, barras e navegação | **Publicado em `material-22-1` e aprovado em smoke físico; regressão Android pendente de CI** | Dock flutuante Material, cabeçalho compacto, busca full-screen acionada pelo dock, Back/IME, morphing para leitor e teste 200%/320dp |
+| P1 | ME-03 | Biblioteca | **Publicado em `material-22-1` e aprovado em smoke físico; verificar último item sob o dock** | Card Material, miniatura à direita, filtros/ordenação em uma linha, agrupamento e ações originais |
+| P1 | ME-04 | Leitor | **Próxima entrega; redesign visual cancelado pelo proprietário** | Limpeza de legado sem alterar aparência/interações, correção de bugs e validação |
 | P1 | ME-05 | Tipografia e seleção | Pendente de validação; não redesenhar sem autorização | Manter aparência e comportamento; corrigir bugs, acessibilidade e componentes não oficiais se encontrados |
 | P1 | ME-06 | Notas e Arquivo | Cabeçalho próprio, lista/vazios, busca, restauração, exclusão acessível |
 | P1 | ME-07 | Ajustes e operação | ListItem agrupado, status de fila/offline/Drive, backup, sobre e licenças; OAuth indisponível explícito |

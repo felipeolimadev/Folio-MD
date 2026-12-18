@@ -8,10 +8,11 @@
 
 - **Decisão expressa de Felipe, 18/12/2026:** o fork deve manter a composição e interações do Folio original, substituindo os componentes visuais por Material 3 Expressive oficial. O leitor atual da Release 20 foi aprovado; cancelar seu redesign (ME-04), limitar mudanças a bugs, limpeza de legado e validação. Não usar o plano de redesign anterior como instrução.
 - Trabalhar exclusivamente em [felipeolimadev/Folio-MD](https://github.com/felipeolimadev/Folio-MD), branch main. Não tocar no Folio upstream.
-- Última release confirmada antes desta alteração: [material-20-1](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-20-1), instalada no POCO; clipping e busca por autor/domínio validados. CI validate/publish aprovados, regressão instrumentada falhou.
-- ME-02/03 revisados: commits bd99927, 7292862, 225e753 e 9958763 restauram o cabeçalho compacto Folio, filtros/ordenação em uma linha, cards com títulos à esquerda e miniatura à direita, dock flutuante Material com busca oficial full-screen acionada pelo dock e morphing existente para o progresso. Espaço inferior da lista de notas/arquivo reservado; testes/previews atualizados. Não houve redesign de ArticleScreen/ReaderTopActions/ReadingProgressIndicator. Mudanças no shell precisam de verificação física da transição.
-- Próxima ação: confirmar HEAD e CI mais recentes, compilar/testar a revisão de restauração; verificar previews reais e instalar APK assinado no POCO preservando dados. Testar navegação, compactação, IME/Back, filtros, ordem, último item acessível, notas/arquivo, leitor sem regressão, status e metadados em 320dp/200% de fonte. Comparar com composição anterior ao commit 4178db4 (baseline Material 3ab83ad) e upstream histórico b222a498. Não repetir testes de revisão anterior como se fossem novos.
-- Após validar esta restauração, limpar legado do leitor sem redesign. Próximas fases conforme TODO atualizado. Busca global full-screen foi preservada por já ter sido validada; é escolha desta implementação e não restauração do campo inline antigo.
+- **Checkpoint do código em 18/12/2026 (última revisão desta sessão):** HEAD de código `08499e70663f122501bfe0e7bdc838fb69658eaa` ("Rename Android app and selection action to Folio - MD"); árvore limpa antes das alterações documentais/CI desta sessão. Última release confirmada: [material-22-1](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-22-1) (Latest), com APK, assinatura, SHA256SUMS.txt e ZIP de previews (79 PNGs). APK 22 SHA256 `1c13ed1e16bd82652426a076e4ac099d7b6dabcf23a41ce0912ae26410dcfbbd`, conferido contra SHA256SUMS.txt.
+- ME-02/03 revisados: commits bd99927, 7292862, 225e753 e 9958763 restauram o cabeçalho compacto Folio, filtros/ordenação em uma linha, cards com títulos à esquerda e miniatura à direita, dock flutuante Material com busca oficial full-screen acionada pelo dock e morphing existente para o progresso. Espaço inferior da lista de notas/arquivo reservado; testes/previews atualizados. Não houve redesign de ArticleScreen/ReaderTopActions/ReadingProgressIndicator.
+- **CI 22 (run 50328107719, sha 08499e7):** jobs `validate` e `publish` aprovados; `android-regression` falhou novamente. Causa raiz confirmada no log de 50321058454: `android-emulator-runner` detecta ambiente sem aceleração de hardware, passa `-accel off`, e o emulador 37.3.10 aborta com `Software CPU emulation (-accel off) is not supported... (or set ANDROID_I_WANT_MY_TCG=yes)`; segue timeout de 600s no boot. Correção de workflow em andamento (habilitar KVM no runner e input de dispatch para publicar opcionalmente).
+- **Smoke físico da Release 22 no POCO X8 Pro (18/12/2026):** instalada por atualização sobre a Release 20 (versionName `1.0.19-ci.22.1`, versionCode 22001), cinco artigos preservados. Validados: Biblioteca restaurada (cabeçalho "Folio" + "5 para ler", +/ajustes, linha "Todos · 5"/"Recentes", cards editoriais com miniatura, status e metadados, dock Biblioteca/Notas/Arquivo + botão de busca), rolagem até os últimos artigos (quarto e quinto renderizados; quinto parcialmente encoberto pelo dock na parada capturada — cobertura total do último item ainda não confirmada), Notas (busca + vazio "Nenhuma anotação encontrada."), Arquivo (vazio "Nenhum artigo arquivado"), busca full-screen com filtro Tudo, digitação "Neuralink" → "1 resultado", Back em dois passos fechando IME depois overlay, abertura do artigo Neuralink no leitor (site, data, título, autor, tempo de leitura, contagem de imagens offline, barra com Voltar/Aa/Lido) e retorno, tema claro após force-stop/relançamento e fonte 200% após force-stop/relançamento. Configurações do dispositivo restauradas para `font_scale=0.9` e `cmd uimode night yes`. Logcat filtrado não mostrou `FATAL EXCEPTION`/`AndroidRuntime`; não é prova global de ausência de ANR. Não foram testados nesta revisão: estado LIDO, exclusão, organização, ajustes, captura, Drive/OAuth.
+- **Próxima ação:** confirmar sintaxe e publicar a correção do workflow (KVM + input `publish`), rodar `gh workflow run material-android.yml --repo felipeolimadev/Folio-MD --ref main -f publish=false` e verificar se `android-regression` executa e passa. Em seguida iniciar ME-04 (limpeza de legado do leitor sem alterar aparência), sempre delegando edição de código a subagente.
 
 ## 2. Missão, escopo e decisões permanentes
 
@@ -46,10 +47,10 @@ Ler `AGENTS.md` e este arquivo em toda retomada. `TODO.md` define prioridades; `
 
 | ID | Entrega | Situação no checkpoint de 18/12 |
 |---|---|---|
-| ME-01 | Fundação Material Expressive | Publicada na 17; regressão Android não comprovada |
-| ME-02 | Navegação e scaffold | Dock e cabeçalho originais restaurados no código; CI/POCO pendentes |
-| ME-03 | Biblioteca | Cards editoriais e controles compactos restaurados no código; CI/POCO pendentes |
-| ME-04 | Leitor | Redesign cancelado; aparência aprovada na 20; limpeza e validação pendentes |
+| ME-01 | Fundação Material Expressive | Publicada na 17; regressão Android ainda não executada em CI |
+| ME-02 | Navegação e scaffold | Restauração publicada na 22 e aprovada em smoke físico (dock, cabeçalho, busca full-screen, Back/IME); regressão Android pendente de correção do runner |
+| ME-03 | Biblioteca | Cards editoriais e controles publicados na 22 e aprovados em smoke físico (metadados, miniatura, filtros/ordenação); verificar acesso integral ao último item sob o dock |
+| ME-04 | Leitor | Redesign cancelado; aparência aprovada na 20; limpeza de legado e validação pendentes (próxima entrega) |
 | ME-05 | Tipografia e seleção | Pendente |
 | ME-06 | Notas e Arquivo | Redesign específico pendente (navegação básica já funcional) |
 | ME-07 | Ajustes e operação | Pendente |
@@ -83,8 +84,9 @@ Não tratar o número de itens concluídos como porcentagem de esforço. Não cr
 - CI 17 e 18: regressão falhou ao iniciar emulador API 35, timeout esperando boot. Não atribuir automaticamente a código Kotlin.
 - `94300f8652008e3deecc97456d4bb48339ead7f8`: adiciona pacotes do emulador/SDK e verificação explícita. [CI 19](https://github.com/felipeolimadev/Folio-MD/actions/runs/50320392134): validate aprovado, regressão falhou no setup (a lista YAML multilinha foi passada como um único argumento), publish falhou; não considerar release 19 existente sem consultar.
 - `a69e1ad5df3ed84f01a80345aae2a6c1fd52e160`: lista de packages separada por espaços para setup-android. [CI 20](https://github.com/felipeolimadev/Folio-MD/actions/runs/50321058454): validate e publish aprovados; setup e verificação do SDK no job instrumentado aprovados, regressão inicialmente in_progress; posteriormente terminou com falha na etapa instrumentada. Consultar logs finais para confirmar a causa.
-- Última release confirmada [20](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-20-1), com APK, assinatura, SHA256SUMS.txt e ZIP de previews. [APK 20](https://github.com/felipeolimadev/Folio-MD/releases/download/material-20-1/Material-Expressive.apk).
-- HEAD de código posterior às releases: 6972b9e. Nenhum APK validado para essas três alterações de preview foi verificado neste checkpoint.
+- Última release confirmada [22](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-22-1), com APK, assinatura, SHA256SUMS.txt e ZIP de previews (79 PNGs). [APK 22](https://github.com/felipeolimadev/Folio-MD/releases/download/material-22-1/Material-Expressive.apk). Releases 21 e 22 foram publicadas pelos runs 50327518066 (4bbe052) e 50328107719 (08499e7); validate e publish aprovados, android-regression falhou em ambos.
+- **Causa raiz da falha de `android-regression` (log do run 50321058454):** o runner não tem aceleração de hardware disponível para o `android-emulator-runner`, que passa `-accel off`; o emulador 37.3.10 recusa emulação de CPU por software sem a variável `ANDROID_I_WANT_MY_TCG=yes` e encerra imediatamente, resultando em `adb: device 'emulator-5554' not found` e timeout de 600s no boot. Não é falha de código Kotlin. Correção planejada: habilitar KVM no runner `ubuntu-latest` (regra udev canônica) antes do emulador, com margem de timeout e input de dispatch `publish` para validar CI sem publicar release.
+- HEAD de código atual 08499e7; release 22 corresponde a esse código e foi validada fisicamente no POCO (ver seção 9).
 
 ## 6. Como executar, testar e publicar
 
@@ -100,10 +102,11 @@ Não tratar o número de itens concluídos como porcentagem de esforço. Não cr
 
 ## 7. Plano de retomada detalhado
 
-### Gate imediato — ME-02/03 restaurados
+### Gate imediato — correção do CI Android e ME-04
 
-- Verificar CI da revisão atual; corrigir testes e problemas concretos sem voltar ao redesign. Inspecionar galeria HTML real clara/escura, testar POCO e comparar com a composição original. Garantir que dock não encobre último item, cabeçalho compacto não corta contador, tabs e busca acionáveis a 320dp/200%, transição ao leitor sem regressão.
-- Buscar causa da falha de CI Android 20 nos logs e resolver sem ocultar falhas.
+- Validar a correção do workflow `material-android.yml` (KVM no runner, timeout e input `publish`) com dispatch `publish=false`; confirmar que `ReaderAnchorAndroidTest` executa no emulador e registrar o resultado separado dos gates JVM.
+- Iniciar ME-04: limpeza de legado do leitor sem alterar aparência nem interações; delegar edição de código, gerar previews antes/depois, rodar testes JVM, lint, APK assinado e publicar release; repetir smoke no POCO quando possível.
+- Verificar acesso integral ao último item da Biblioteca sob o dock flutuante (o quinto artigo apareceu parcialmente encoberto na parada capturada) e o estado LIDO, não cobertos no smoke da Release 22.
 - Registrar evidência com SHA, release, CI, device e casos. Não declarar validação antes de teste.
 
 ### ME-04 — manutenção do leitor aprovado
@@ -170,3 +173,25 @@ Próxima ação concreta:
 
 ### 2026-12-18 — renomeação
 - Repositório renomeado para Folio-MD por solicitação de Felipe, preservando ID 1501419299, histórico e pacote Android. Nome do aplicativo ainda não alterado nesta etapa.
+
+### 2026-12-18 — Release 22, smoke físico e diagnóstico da regressão Android
+
+Data / sessão: 18/12/2026
+HEAD inicial → HEAD de código final: 08499e7 → 08499e7 (árvore limpa; alterações desta sessão são documentais e de workflow)
+Objetivo / ME-ID: validar Release 22 (restauração ME-02/03) no POCO e diagnosticar falha de CI
+Implementação e arquivos: nenhuma alteração de código de aplicação nesta sessão. Diagnóstico de CI em `material-android.yml`
+Decisões e motivos: causa raiz do job `android-regression` é ausência de aceleração no runner; corrigir habilitando KVM e mantendo o teste real sem mascarar falhas
+Commits / CI / release / previews:
+- Releases 21 e 22 publicadas pelos runs 50327518066 e 50328107719; validate e publish success; android-regression failure na etapa "Run Android ICU anchor regression on emulator".
+- Release 22 assets: APK 12.342.174 B (SHA256 `1c13ed1e16bd82652426a076e4ac099d7b6dabcf23a41ce0912ae26410dcfbbd`), `Material-Expressive-Previews.zip` (79 PNGs), assinatura e SHA256SUMS.txt.
+- Previews claro/escuro da Biblioteca conferidas e compatíveis com a composição restaurada.
+Testes JVM / Android / lint / assinatura: aprovados no CI 50328107719 (validate/publish). Regressão Android instrumentada não executou por falha de infraestrutura do emulador.
+Smoke físico (versão, casos, resultado):
+- POCO X8 Pro `PZLNMRJNQSBER88T`; atualização sobre 1.0.19-ci.20.1 para 1.0.19-ci.22.1 (versionCode 22001), dados preservados (5 artigos).
+- Aprovados: cabeçalho compacto "Folio"/"5 para ler" com +/ajustes; linha "Todos · 5"/"Recentes"; cards editoriais com miniatura à direita, autor/site, status NÃO LIDO e tempo/data; dock flutuante Biblioteca/Notas/Arquivo e botão de busca separado; rolagem até o ponto em que o quinto artigo aparece parcialmente sob o dock; aba Notas com busca e vazio "Nenhuma anotação encontrada."; aba Arquivo com vazio "Nenhum artigo arquivado"; busca full-screen com filtro Tudo, digitação "Neuralink" → "1 resultado", Back fechando IME e depois overlay; abertura do artigo Neuralink no leitor (site, data, título, autor, tempo de leitura, imagens offline, barra Voltar/Aa/Lido) e retorno; tema claro e fonte 200% após force-stop/relançamento.
+- Configurações restauradas: `font_scale=0.9`, `cmd uimode night yes`. Logcat sem `FATAL EXCEPTION`/`AndroidRuntime` nas últimas 400 linhas; não prova ausência global de ANR.
+- Não coberto: visibilidade integral do último item acima do dock, estado LIDO, exclusão, organização, ajustes, captura, Drive/OAuth.
+Pendências e bloqueios:
+- `android-regression` bloqueado por emulador sem aceleração; correção de workflow (KVM udev, `emulator-boot-timeout: 900`, `timeout-minutes: 40`, input `publish`) aplicada por `@devops-specialist` e validada apenas em sintaxe YAML; execução real ainda não observada.
+- `docs/VALIDATION.md` ainda descrevia o desenho ME-02/03 anterior (TopAppBar/NavigationBar full-time); atualizado nesta sessão.
+Próxima ação concreta: publicar as alterações na main, disparar `gh workflow run material-android.yml --repo felipeolimadev/Folio-MD --ref main -f publish=false`, confirmar que o job instrumentado executa, e então iniciar ME-04.

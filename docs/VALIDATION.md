@@ -35,10 +35,11 @@ Build 9 passou JVM/previews/lint e publicou, mas apresentou PatternSyntaxExcepti
 
 ### ME-02/ME-03 — navegação e biblioteca (18/12/2026)
 
-- Implementados TopAppBar por destino, NavigationBar oficial e busca state-based com ExpandedFullScreenSearchBar; o overlay mantém resultados reativos, filtros e retorno à aba de origem. O Back do componente fecha a busca e restaura a tela anterior.
-- Biblioteca reorganizada com ListItem Expressive, metadados hierárquicos, FilterChip com contagens, AssistChip para coleções/tags e menu Material de ordenação. O dock flutuante deixou de ser navegação primária e permanece reservado ao contexto de leitura.
-- Previews atualizadas para Biblioteca, Navegação e Busca. Adicionado MaterialNavigationTest, cobrindo seleção/acionamento das abas em 320dp e escala de fonte 200%.
-- compileDebugKotlin: aprovado localmente em verificação de compatibilidade. A validação completa com compileSdk 37, testDebugUnitTest, lintRelease, Roborazzi, assinatura/release e smoke test no POCO permanece pendente do CI e da instalação do APK assinado. Não declarar ME-02/03 concluídos até esses gates passarem.
+- O desenho anterior (TopAppBar por destino, NavigationBar oficial full-time e busca state-based com ExpandedFullScreenSearchBar) está superseded pela revisão normativa do proprietário: preservar a composição original do Folio com componentes oficiais Material 3 Expressive. Registro mantido apenas como histórico; não é critério vigente.
+- Composição vigente (commits bd99927, 7292862, 225e753, 9958763; release 22 / `08499e7`): cabeçalho compacto "Folio" com contador "N para ler", botões +/ajustes, linha de filtro/ordenação, cards editoriais com miniatura à direita, dock flutuante Biblioteca/Notas/Arquivo, botão de busca que abre o overlay full-screen já validado, morphing para o progresso de leitura e espaço inferior reservado em Notas/Arquivo. `MaterialNavigationTest` cobre seleção/acionamento das abas em 320dp e fonte 200%.
+- CI [50328107719](https://github.com/felipeolimadev/Folio-MD/actions/runs/50328107719) (HEAD `08499e7`): `validate` aprovado (compilação, testes JVM/Robolectric, galeria de previews, lintRelease, assinatura v2 e applicationId) e `publish` aprovado, gerando a release [material-22-1](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-22-1) com 79 PNGs na galeria (`1c13ed1e16bd82652426a076e4ac099d7b6dabcf23a41ce0912ae26410dcfbbd`).
+- Smoke físico da Release 22 no POCO X8 Pro: Biblioteca, Notas, Arquivo, busca full-screen (Tudo, "Neuralink" → 1 resultado), Back/IME, abertura do artigo Neuralink e retorno, tema claro e fonte 200% aprovados. Não coberto: acesso integral do último item sob o dock, estado LIDO, exclusão, organização, ajustes, captura e Drive/OAuth.
+- `android-regression`: **não aprovado**. Causa raiz: emulador sem aceleração de hardware no runner (`-accel off` rejeitado pelo emulador 37.3.10). Não é bloqueio de código; correção do workflow em validação de execução.
 
 ## Comandos de referência
 `bash gradlew --no-configuration-cache :app:compileDebugKotlin :app:compileDebugUnitTestKotlin`
