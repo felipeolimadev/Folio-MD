@@ -516,6 +516,7 @@ internal fun ShareOverlayContent(
         val width = minOf(maxWidth, 420.dp)
         androidx.compose.animation.AnimatedContent(
             targetState = state,
+            transitionSpec = { FolioMotion.crossfade(reduceMotion) },
             label = "Material capture feedback",
         ) { displayed ->
             val compact = displayed is ShareCaptureState.Saved || displayed is ShareCaptureState.Queued

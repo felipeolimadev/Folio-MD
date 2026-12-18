@@ -233,7 +233,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
-import com.felipeserver.nous_readitlater.ui.components.LocalReaderReduceMotion
 import com.felipeserver.nous_readitlater.ui.components.ReaderFloatingNavigationBar
 import com.felipeserver.nous_readitlater.ui.components.ReaderNavigationItem
 import com.felipeserver.nous_readitlater.ui.components.ReaderNavigationSearchLabels
@@ -383,7 +382,6 @@ class MainActivity : ComponentActivity() {
             val readerContent: @Composable () -> Unit = {
                 CompositionLocalProvider(
                     LocalReduceMotion provides reduceMotion,
-                    LocalReaderReduceMotion provides reduceMotion,
 
                 ) {
                 FolioTheme(
@@ -1177,14 +1175,11 @@ private fun ReaderApp(
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     AnimatedContent(
                         targetState = screen,
-                        transitionSpec = {
-                            fadeIn(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy)) togetherWith
-                                fadeOut(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy))
-                        },
+                        transitionSpec = { FolioMotion.screenTransition(reduceReaderMotion) },
                         label = "screen-transition",
                     ) { destination ->
                     if (destination == ReaderScreen.Article && article == null) {
-                        EmptyState("Baixando artigos", "Os artigos iniciais aparecerão aqui quando forem carregados.", Modifier.padding(top = topInset))
+                        EmptyState("Baixando artigos", "Os artigos iniciais aparecerão aqui quando forem carregados.", Modifier.padding(top = topInset), Icons.AutoMirrored.Outlined.MenuBook)
                     } else when (destination) {
                 ReaderScreen.Library -> LibraryScreen(
                     listState = libraryListState,
@@ -1382,8 +1377,8 @@ private fun ReaderApp(
         if (isReader && article != null && captureFeedback == null) {
             AnimatedVisibility(
                 visible = panel == ReaderActionPanel.Search,
-                enter = if (reduceReaderMotion) EnterTransition.None else expandVertically(expandFrom = Alignment.Bottom, animationSpec = androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy)) + fadeIn(androidx.compose.animation.core.tween(160)),
-                exit = if (reduceReaderMotion) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Bottom, animationSpec = androidx.compose.animation.core.tween(180)) + fadeOut(androidx.compose.animation.core.tween(160)),
+                enter = FolioMotion.enterFromBottom(reduceReaderMotion),
+                exit = FolioMotion.exitToBottom(reduceReaderMotion),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 ReaderArticleSearchScreen(
@@ -1822,8 +1817,8 @@ private fun CaptureStatusBar(
     AnimatedVisibility(
         visible = feedback != null,
         modifier = modifier,
-        enter = if (reduceMotion) EnterTransition.None else fadeIn() + expandVertically(),
-        exit = if (reduceMotion) ExitTransition.None else fadeOut() + shrinkVertically(),
+        enter = FolioMotion.enterFromTop(reduceMotion),
+        exit = FolioMotion.exitToTop(reduceMotion),
     ) {
         val status = feedback ?: return@AnimatedVisibility
         val isSaving = status.phase == CapturePhase.Saving
@@ -1842,10 +1837,7 @@ private fun CaptureStatusBar(
                 ) {
                     AnimatedContent(
                         targetState = status.phase,
-                        transitionSpec = {
-                            if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None
-                            else fadeIn() togetherWith fadeOut()
-                        },
+                        transitionSpec = { FolioMotion.crossfade(reduceMotion) },
                         label = "capture-status-indicator",
                     ) { phase ->
                         when (phase) {
@@ -1877,10 +1869,7 @@ private fun CaptureStatusBar(
                     AnimatedContent(
                         targetState = status.phase,
                         modifier = Modifier.weight(1f),
-                        transitionSpec = {
-                            if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None
-                            else fadeIn() togetherWith fadeOut()
-                        },
+                        transitionSpec = { FolioMotion.crossfade(reduceMotion) },
                         label = "capture-status-copy",
                     ) { phase ->
                         Column {
@@ -2089,7 +2078,7 @@ private fun LibraryScreen(
         }
         if (articles.isEmpty()) {
             item(key = "empty") {
-                EmptyState("Biblioteca vazia", "Adicione ou compartilhe um link para salvar seu primeiro artigo.")
+                EmptyState("Biblioteca vazia", "Adicione ou compartilhe um link para salvar seu primeiro artigo.", icon = Icons.AutoMirrored.Outlined.MenuBook)
             }
             item(key = "empty_manage_labels") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -2097,7 +2086,7 @@ private fun LibraryScreen(
                 }
             }
         } else if (visibleArticles.isEmpty()) {
-            item(key = "empty") { EmptyState("Nenhum artigo neste filtro", "Experimente outra seleção para continuar explorando.") }
+            item(key = "empty") { EmptyState("Nenhum artigo neste filtro", "Experimente outra seleção para continuar explorando.", icon = Icons.Outlined.FilterList) }
         } else if (sort == ArticleSort.Title) {
             item(key = "title_spacer") { Spacer(Modifier.height(14.dp)) }
             items(visibleArticles, key = { it.id }) { item ->
@@ -2178,6 +2167,7 @@ internal fun ArchiveScreen(
                     if (query.isBlank()) "Artigos arquivados aparecerão aqui e poderão ser restaurados."
                     else "Tente outro título, autor, site ou URL.",
                     modifier = Modifier.testTag("archive-empty-state"),
+                    icon = if (query.isBlank()) Icons.Outlined.Archive else Icons.Outlined.Search,
                 )
             }
         } else {
@@ -2255,6 +2245,7 @@ private fun SearchScreen(
                 if (query.isBlank()) "Salve um artigo para encontrá-lo aqui."
                 else "Tente outro título, autor ou site.",
                 Modifier.padding(top = 20.dp),
+                Icons.Outlined.Search,
             )
         } else {
             LazyColumn(
@@ -2904,8 +2895,7 @@ internal fun CompactGlassHeader(
     val reduceMotion = LocalReduceMotion.current
     val progress by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (compact) 1f else 0f,
-        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
-        else spring(dampingRatio = Spring.DampingRatioNoBouncy),
+        animationSpec = FolioMotion.spatial<Float>(reduceMotion),
         label = "brand-header-morph",
     )
     val wordmarkAlpha = (1f - progress * 1.35f).coerceIn(0f, 1f)
@@ -3345,7 +3335,7 @@ internal fun ReadingProgressIndicator(
 ) {
     val animatedProgress = animateFloatAsState(
         targetValue = progress.coerceIn(0f, 100f),
-        animationSpec = if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy),
+        animationSpec = FolioMotion.spatial<Float>(LocalReduceMotion.current),
         label = "reading-progress",
     )
     Box(
@@ -3356,7 +3346,7 @@ internal fun ReadingProgressIndicator(
         val contextual = selectionActions.isNotEmpty()
         val revealed = expanded || contextual
         val reveal by animateFloatAsState(if (revealed) 1f else 0f,
-            if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else if (revealed) androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy) else androidx.compose.animation.core.tween(180),
+            FolioMotion.reveal<Float>(LocalReduceMotion.current, revealed),
             label = "reader-actions-expand")
 
         FolioCard(
@@ -3370,8 +3360,7 @@ internal fun ReadingProgressIndicator(
                 targetState = contextual,
                 modifier = Modifier.graphicsLayer { alpha = contentAlpha },
                 transitionSpec = {
-                    if (reduceSelectionMotion) (EnterTransition.None togetherWith ExitTransition.None) using null
-                    else fadeIn(androidx.compose.animation.core.tween(160)) togetherWith fadeOut(androidx.compose.animation.core.tween(160))
+                    FolioMotion.crossfade(reduceSelectionMotion) using null
                 },
                 contentAlignment = Alignment.BottomCenter,
                 label = "reader-selection-morph",
@@ -3394,8 +3383,8 @@ internal fun ReadingProgressIndicator(
                             Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 4.dp).size(18.dp).graphicsLayer { rotationZ = 180f * (1f - reveal.coerceIn(0f, 1f)) }, tint = FolioPalette.Olive)
                         }
                         AnimatedVisibility(visible = expanded,
-                            enter = if (LocalReduceMotion.current) EnterTransition.None else expandVertically(expandFrom = Alignment.Top, animationSpec = androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy)) + fadeIn(androidx.compose.animation.core.tween(160)),
-                            exit = if (LocalReduceMotion.current) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = androidx.compose.animation.core.tween(180)) + fadeOut(androidx.compose.animation.core.tween(160))) {
+                            enter = FolioMotion.enterFromTop(LocalReduceMotion.current),
+                            exit = FolioMotion.exitToTop(LocalReduceMotion.current)) {
                             Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
                                 HorizontalDivider(color = FolioPalette.Border)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -4075,7 +4064,7 @@ private fun RowScope.ToolbarDestination(label: String, icon: ReaderIcon, selecte
 private fun IconAction(label: String, icon: ReaderIcon, onClick: () -> Unit) {
     val tint by animateColorAsState(
         targetValue = if (icon == ReaderIcon.FavoriteFilled) FolioPalette.Clay else FolioPalette.Ink,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy),
+        animationSpec = FolioMotion.spatial<Color>(LocalReduceMotion.current),
         label = "reader-action-tint",
     )
     Box(
@@ -4084,10 +4073,7 @@ private fun IconAction(label: String, icon: ReaderIcon, onClick: () -> Unit) {
     ) {
         AnimatedContent(
             targetState = icon,
-            transitionSpec = {
-                fadeIn(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy)) togetherWith
-                    fadeOut(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy))
-            },
+            transitionSpec = { FolioMotion.crossfade(LocalReduceMotion.current) },
             label = "reader-action-icon",
         ) { visibleIcon -> ReaderIconView(visibleIcon, Modifier.size(24.dp), tint) }
     }
@@ -4193,11 +4179,13 @@ private fun SettingsScreen(
 }
 
 @Composable
-private fun EmptyState(title: String, message: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(vertical = 24.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = FolioPalette.Ink)
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(top = 6.dp))
-    }
+private fun EmptyState(
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.AutoMirrored.Outlined.MenuBook,
+) {
+    FolioEmptyState(title = title, message = message, icon = icon, modifier = modifier.fillMaxWidth())
 }
 
 @Composable

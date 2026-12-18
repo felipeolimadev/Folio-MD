@@ -54,6 +54,52 @@ class FolioReaderDestinationPreviewTest {
         capture("library-destination-$suffix")
     }
 
+    @Test fun notesEmptyStateLight() = exerciseNotesEmptyState(false, "light")
+    @Test fun notesEmptyStateDark() = exerciseNotesEmptyState(true, "dark")
+    @Test fun archiveEmptyStateLight() = exerciseArchiveEmptyState(false, "light")
+    @Test fun archiveEmptyStateDark() = exerciseArchiveEmptyState(true, "dark")
+
+    private fun exerciseNotesEmptyState(dark: Boolean, suffix: String) {
+        compose.setContent {
+            FolioTheme(darkTheme = dark, reduceMotion = true) {
+                Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("preview-root")) {
+                    LibraryAnnotationsContent(
+                        notes = emptyList(),
+                        articles = listOf(article),
+                        listState = rememberLazyListState(),
+                        statusBarInset = 0.dp,
+                        onOpen = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Suas notas começam com uma seleção").assertExists()
+        compose.onNodeWithText("No leitor, selecione um trecho e escolha Nota para guardar uma passagem importante.").assertExists()
+        capture("notes-empty-$suffix")
+    }
+
+    private fun exerciseArchiveEmptyState(dark: Boolean, suffix: String) {
+        compose.setContent {
+            FolioTheme(darkTheme = dark, reduceMotion = true) {
+                Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("preview-root")) {
+                    ArchiveScreen(
+                        listState = rememberLazyListState(),
+                        articles = emptyList(),
+                        repository = null,
+                        statusBarInset = 0.dp,
+                        onPreviewReady = {},
+                        onOpenArticle = {},
+                        onRestoreArticle = {},
+                        onDeleteArticle = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Nenhum artigo arquivado").assertExists()
+        compose.onNodeWithText("Artigos arquivados aparecerão aqui e poderão ser restaurados.").assertExists()
+        capture("archive-empty-$suffix")
+    }
+
     @Test fun annotationCardsLight() = exerciseAnnotationCards(false, "light")
     @Test fun annotationCardsDark() = exerciseAnnotationCards(true, "dark")
 

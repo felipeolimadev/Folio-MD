@@ -59,6 +59,11 @@ class MaterialFoundationPreviewTest {
     @Test fun fallbackLightAndDarkSchemesKeepSemanticTextPairsAccessible() {
         assertSchemeContrast(FolioLightColorScheme, "light")
         assertSchemeContrast(FolioDarkColorScheme, "dark")
+        assertEquals(Color(0xFF58664C), FolioLightColorScheme.primary)
+        assertEquals(Color(0xFFB8C99F), FolioDarkColorScheme.primary)
+        assertEquals(Color(0xFFF4F1E9), FolioLightColorScheme.background)
+        assertEquals(Color(0xFF20231E), FolioDarkColorScheme.background)
+        assertEquals(Color(0xFF292D26), FolioDarkColorScheme.surface)
         assertTrue(FolioLightColorScheme.primary != FolioLightColorScheme.secondary)
         assertTrue(FolioLightColorScheme.secondary != FolioLightColorScheme.tertiary)
         assertTrue(FolioDarkColorScheme.primary != FolioDarkColorScheme.secondary)

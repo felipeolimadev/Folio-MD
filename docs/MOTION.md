@@ -15,6 +15,15 @@ O movimento esclarece causa, destino e mudança de estado. Use MotionScheme.expr
 | Lista, swipe e reorganização | Causa/efeito | Reordenação/revelação com feedback e opção acessível; ação destrutiva confirmada |
 | Índice | Navegar pelo texto | animateScrollToItem quando permitido; destino visível abaixo do cabeçalho; respeitar reduce motion |
 
+## Sistema compartilhado de movimento
+
+FolioMotion centraliza as transições customizadas que não são cobertas pelos defaults Material: duração rápida 140 ms, padrão 200 ms e movimento espacial 320 ms; crossfade entre destinos; spring sem bounce para morfismos; expansão vertical para ferramentas contextuais. MaterialExpressiveTheme continua fornecendo MotionScheme.expressive() aos componentes oficiais.
+
+- Biblioteca/Notas/Arquivo usam crossfade com escala quase imperceptível; leitor e dock mantêm continuidade sem deslocamento agressivo.
+- Busca e ações contextuais expandem a partir do ponto de origem; captura troca estado com crossfade curto.
+- Redução de movimento deve ser uma única fonte (LocalReduceMotion) e todas as transições customizadas devem usar snap/transição nula quando o sistema indicar escala zero.
+- Não manter composition locals duplicados para a mesma preferência, nem criar animações infinitas fora de um estado ativo e observável.
+
 ## Regras de engenharia
 Preferir transições/componentes Compose Material e especificações do MotionScheme. Não iniciar nova animação de longa duração a cada recomposição. Cancelamento/interrupção deve continuar do estado atual sem eventos duplicados. Evitar animar dezenas de itens fora do viewport. Nunca usar animação como única indicação de êxito ou erro. Observar lifecycle (sucesso transitório só consome prazo visível; respeitar timeout recomendado pela acessibilidade). Usar foco e semântica de componentes oficiais.
 

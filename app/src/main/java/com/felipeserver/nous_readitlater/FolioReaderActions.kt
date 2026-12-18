@@ -592,7 +592,17 @@ internal fun LibraryAnnotationsContent(notes: List<ReaderAnnotationEntity>, arti
             )
         }
         if (filtered.isEmpty()) item {
-            Text("Nenhuma anotação encontrada.", color = FolioPalette.Secondary, modifier = Modifier.padding(8.dp))
+            val noNotesYet = notes.isEmpty() && query.isBlank()
+            FolioEmptyState(
+                title = if (noNotesYet) "Suas notas começam com uma seleção" else "Nenhuma anotação encontrada",
+                message = if (noNotesYet) {
+                    "No leitor, selecione um trecho e escolha Nota para guardar uma passagem importante."
+                } else {
+                    "Tente outro termo ou procure pelo título do artigo."
+                },
+                icon = Icons.Outlined.EditNote,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
         }
         items(filtered, key = { it.articleId + ":" + it.id }) { note ->
             FolioAnnotationCard(note, onOpen = { titles[note.articleId]?.let(onOpen) },

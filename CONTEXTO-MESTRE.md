@@ -2,13 +2,13 @@
 
 > Memória operacional compartilhada entre agentes. Criado em 18/12/2026. Atualizar a cada etapa relevante, antes de encerrar uma sessão ou transferir trabalho. Não é necessário criar handoffs separados.
 >
-> Último HEAD remoto observado: `a491191f7ec19368cf4b70820ffa807d469cd2a7` (main; código e testes). Último APK publicado: [Release 37, `material-37-1`](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-37-1), construído desse mesmo commit; CI `50360584518` aprovou validate, android-regression e publish.
+> Último HEAD remoto observado: `6a4bb4d` (main). Último APK publicado: [Release 37, `material-37-1`](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-37-1), construído do commit `a491191`; CI `50360584518` aprovou validate, android-regression e publish. Main avançou sete commits depois da release, incluindo ME-06; essas alterações ainda não estão publicadas.
 
 ## 1. Retomada em menos de um minuto
 
-- **Decisão expressa de Felipe, 18/12/2026:** o fork deve manter a composição e interações do Folio original, substituindo os componentes visuais por Material 3 Expressive oficial. O leitor atual da Release 20 foi aprovado; cancelar seu redesign (ME-04), limitar mudanças a bugs, limpeza de legado e validação. Não usar o plano de redesign anterior como instrução.
+- **Decisões expressas de Felipe, 18/12/2026:** manter a composição e as interações originais do Folio com Material 3 Expressive oficial; o leitor aprovado não deve receber redesign estrutural. Nova prioridade: trabalhar primeiro no acabamento visual e nas animações (ME-09), antes de ME-06/07/08. Restaurar a paleta oliva original; desativar dynamic color por padrão, pois o esquema dinâmico do POCO tornou o app preto/cinza.
 - Trabalhar exclusivamente em [felipeolimadev/Folio-MD](https://github.com/felipeolimadev/Folio-MD), branch main. Não tocar no Folio upstream.
-- **Checkpoint do código em 18/12/2026:** main em `a491191`. Release 37 (`material-37-1`) foi publicada desse commit; inclui ME-04 hardening e ME-05. APK assinado v2, galeria Roborazzi, SHA256SUMS e signing.txt conferidos.
+- **Checkpoint do código em 18/12/2026:** main remoto `6a4bb4d`; Release 37 (`material-37-1`) foi publicada do commit `a491191` e inclui ME-04 hardening e ME-05. APK assinado v2, galeria Roborazzi, SHA256SUMS e signing.txt conferidos. A cópia de trabalho local está sincronizada com esse HEAD antes da rodada visual.
 - ME-02/03 revisados: commits bd99927, 7292862, 225e753 e 9958763 restauram o cabeçalho compacto Folio, filtros/ordenação em uma linha, cards com títulos à esquerda e miniatura à direita, dock flutuante Material com busca oficial full-screen acionada pelo dock e morphing existente para o progresso. Espaço inferior da lista de notas/arquivo reservado; testes/previews atualizados. Não houve redesign de ArticleScreen/ReaderTopActions/ReadingProgressIndicator.
 - **CI 22 (run 50328107719, sha 08499e7):** jobs `validate` e `publish` aprovados; `android-regression` falhou. Causa raiz confirmada no log de 50321058454: `android-emulator-runner` detectava ambiente sem aceleração de hardware, passava `-accel off`, e o emulador 37.3.10 abortava com `Software CPU emulation (-accel off) is not supported... (or set ANDROID_I_WANT_MY_TCG=yes)`; seguia timeout de 600s no boot.
 - **Correção de CI validada (run 50331739452, commit f8fb982):** workflow ganhou step `Enable KVM` (regra udev canônica), `emulator-boot-timeout: 900`, `timeout-minutes: 40` e input de dispatch `publish` (default true). O run terminou `completed/success`: `validate` success, `android-regression` success (log: `disable Linux hardware acceleration: false`, `Boot completed in 27823 ms`, `Running tests on devices: test(AVD) - 15`, `BUILD SUCCESSFUL in 3m 43s`), `publish` corretamente skipped por `publish=false`. Regressão Android instrumentada passou a executar de fato no CI.
@@ -23,7 +23,7 @@
 - Upstream `felipeolimadev/Folio-by-NOUS`, baseline histórica `b222a498c0400b359de5742577b0a4f141d586e8`. Não editar upstream, seu design system, releases, assinatura ou dados.
 - Não criar branches sem autorização expressa. Não reverter trabalho concorrente. Conferir HEAD e diff antes de qualquer escrita; nunca force-push.
 - UI: AndroidX Jetpack Compose, Material 3 Expressive oficial. Foundation para layout é permitido. Não reintroduzir Artefact, NOUS DS, Haze, liquid glass, shaders decorativos ou biblioteca de componentes externa. Bibliotecas não-UI (Klead, JetBrains Markdown, Coil, Room etc.) permanecem. Nomes e parâmetros legados podem ainda existir como compatibilidade; não confundir com dependência real.
-- Preservar composição, hierarquia, navegação e movimento aprovados; trocar componentes por equivalentes Material oficiais, corrigindo apenas problemas concretos. Usar colorScheme, shapes, typography e MotionScheme oficiais, cores dinâmicas com fallback, contraste AA, alvos >=48dp, layouts 320dp e escala de fonte 200%. Respeitar insets, IME, Back e redução de movimento.
+- Preservar composição, hierarquia, navegação e movimento aprovados; trocar componentes por equivalentes Material oficiais, corrigindo problemas concretos. Usar colorScheme, shapes, typography e MotionScheme oficiais; a paleta oliva original é a identidade padrão e dynamic color não pode substituí-la automaticamente. Manter contraste AA, alvos >=48dp, layouts 320dp e escala de fonte 200%. Respeitar insets, IME, Back e redução de movimento.
 - Preservar todas as funções: captura, leitura offline, variantes Markdown, cache, favoritos, arquivo, notas e destaques, busca, coleções/tags, maior progresso e posição exata, índice, links, TTS, mídia, backup/restauração, Drive Sync. Não modificar contratos de armazenamento por aparência.
 - Application ID: `com.felipeolimadev.folio.materialexpressive`; namespace Kotlin histórico `com.felipeserver.nous_readitlater` é intencional. Não alterar package ou chave de distribuição.
 - Preferência de revisão: previews reais Roborazzi claro/escuro, galeria HTML com imagens; apresentar imagens reais quando acessíveis (não substituir por mockup ou PDF). Publicar APK diretamente em GitHub Releases, não somente ZIP de artefato. Instalar por cima da versão anterior quando disponível, sem desinstalar/limpar dados.
@@ -36,7 +36,7 @@ Ler `AGENTS.md` e este arquivo em toda retomada. `TODO.md` define prioridades; `
 |---|---|
 | App Android | `app/`, Gradle Kotlin DSL, `gradlew`, `gradle.properties` |
 | Telas e navegação | `app/src/main/java/com/felipeserver/nous_readitlater/MainActivity.kt` |
-| Tema e componentes de transição | `FolioMaterialTheme.kt`, `MaterialComponents.kt`, `ReaderColorTokens.kt` no pacote principal (conferir árvore atual) |
+| Tema e movimento | `FolioMaterialTheme.kt`, `FolioMotion.kt`, `FolioEmptyState.kt`, `MaterialComponents.kt`, `ReaderColorTokens.kt` no pacote principal |
 | Ações do leitor | `FolioReaderActions.kt` |
 | Modelos e persistência | `data/CaptureModels.kt`, `data/ArticleRepository.kt`, camada Room |
 | Markdown, captura, sync | pacotes de processamento e sync; buscar símbolos no código antes de alterar |
@@ -53,12 +53,12 @@ Ler `AGENTS.md` e este arquivo em toda retomada. `TODO.md` define prioridades; `
 | ME-01 | Fundação Material Expressive | Publicada na 17; regressão Android ainda não executada em CI |
 | ME-02 | Navegação e scaffold | Restauração publicada na 22 e aprovada em smoke físico (dock, cabeçalho, busca full-screen, Back/IME); regressão Android pendente de correção do runner |
 | ME-03 | Biblioteca | Cards editoriais e controles publicados na 22 e aprovados em smoke físico (metadados, miniatura, filtros/ordenação); verificar acesso integral ao último item sob o dock |
-| ME-04 | Leitor | Release 26 publicada; follow-up de semântica, code spans, blockquotes, previews e gate de publicação em andamento; CI pendente |
-| ME-05 | Tipografia e seleção | Pendente |
-| ME-06 | Notas e Arquivo | Redesign específico pendente (navegação básica já funcional) |
-| ME-07 | Ajustes e operação | Pendente |
-| ME-08 | Captura, adicionar link e organização | Redesign específico pendente |
-| ME-09 | Motion e responsividade | Pendente; validar também etapas anteriores |
+| ME-04 | Leitor | Concluído e publicado na Release 37 |
+| ME-05 | Tipografia e seleção | Concluído e publicado na Release 37 |
+| ME-06 | Notas e Arquivo | Adiado até concluir ME-09; alterações de cabeçalho/busca já chegaram ao main, sem release |
+| ME-07 | Ajustes e operação | Adiado até concluir ME-09 |
+| ME-08 | Captura, adicionar link e organização | Adiado até concluir ME-09 |
+| ME-09 | Acabamento visual, animações e responsividade | Prioridade atual; em andamento |
 | ME-10 | Validação e distribuição | Contínuo |
 
 Não tratar o número de itens concluídos como porcentagem de esforço. Não criar fila paralela que contradiga TODO. Atualizar status e evidência conforme evolução.
@@ -106,10 +106,10 @@ Não tratar o número de itens concluídos como porcentagem de esforço. Não cr
 
 ## 7. Plano de retomada detalhado
 
-### Gate imediato — follow-up ME-04 e publicação segura
+### Gate imediato — ME-09 acabamento visual e movimento
 
-- A correção de infraestrutura do CI já passou no run 50331739452; o follow-up local acrescenta um gate para que publish dependa de validate e android-regression. Validar ambos no próximo dispatch.
-- Finalizar o follow-up ME-04 sem mudar aparência: semântica estrita dos marcadores, proteção de escapes/code spans, blockquotes e previews claro/escuro; depois executar JVM, Roborazzi, lint, regressão Android e APK assinado.
+- O CI da Release 37 passou em validate, android-regression e publish. A rodada visual atual precisa validar a paleta oliva, o helper FolioMotion e previews claro/escuro; não publicar até os gates passarem.
+- ME-04/05 estão concluídos. Finalizar ME-09 antes de retomar ME-06: revisar paleta, superfícies, hierarquia, vazios e transições no POCO; depois executar JVM, Roborazzi, lint, regressão Android e APK assinado.
 - Verificar acesso integral ao último item da Biblioteca sob o dock flutuante (o quinto artigo apareceu parcialmente encoberto na parada capturada) e o estado LIDO, não cobertos no smoke da Release 22.
 - Registrar evidência com SHA, release, CI, device e casos. Não declarar validação antes de teste.
 
@@ -198,7 +198,7 @@ Smoke físico (versão, casos, resultado):
 Pendências e bloqueios:
 - Infraestrutura android-regression corrigida e validada no run 50331739452; Release 26 passou novamente no run 50353899042. O follow-up local ainda não foi testado.
 - `docs/VALIDATION.md` atualizado para exigir sucesso de validate e android-regression antes de publish.
-Próxima ação concreta: revisar e commitar/push o follow-up em main, disparar material-android.yml com publish=false, confirmar validate + android-regression + Roborazzi, e só então publicar Release 27. Smoke físico permanece pendente até o POCO/conector estar disponível.
+Próxima ação concreta: validar a rodada visual ME-09 (paleta oliva, empty states e FolioMotion) com previews e CI; instalar a build no POCO, revisar claro/escuro e transições. ME-06/07/08 permanecem adiadas até o proprietário reavaliar.
 
 ### 2026-12-18 — fechamento do CI e início do ME-04
 
@@ -276,8 +276,19 @@ ME-05:
 - Testes verificam estado selecionado de família/interlinha e folha tipográfica em 320dp/200%.
 - Teste de seleção em 320dp/200% cobre dock contextual, salvar nota, destacar, remover destaque e copiar. A revisão de código confirmou ações Compose acessíveis e preservou o comportamento existente.
 
-Próxima etapa — ME-06 (Notas e Arquivo):
-- A auditoria encontrou que Notas já tem busca, swipe-to-delete e confirmação, mas usa estado vazio genérico e cabeçalho global “Folio” com contador/ação de adicionar link.
-- Arquivo já permite restaurar/excluir por gesto e ações acessíveis, porém não tem busca própria nem vazio distinto para “sem artigos arquivados” vs “sem resultados”.
-- Implementar cabeçalhos específicos para Notas/Arquivo; busca no Arquivo; vazios diferenciados; manter confirmação, restauração, custom accessibility actions e persistência.
-- Trabalhar apenas em `main`, sem branch, sem alterar o banco ou contratos de sync; validar 320dp/200%, claro/escuro e regressão de navegação.
+Próxima etapa — ME-09 (acabamento visual e animações):
+- Restaurar e validar a paleta oliva original em claro/escuro, sem dynamic color automático.
+- Revisar Biblioteca, Notas, Arquivo, Ajustes, busca, folhas, leitor aprovado e estados vazios; corrigir hierarquia, contraste, superfícies, densidade e consistência sem redesenhar o leitor.
+- Consolidar transições em FolioMotion, testar navegação rápida, dock/progresso, busca, captura, seleção, Back, IME e escala de animação zero.
+- Só depois retomar ME-06/07/08. Trabalhar apenas em `main`, sem branch e sem alterar banco ou contratos de sync.
+
+
+### 2026-12-18 — ME-09 prioridade visual e movimento (em andamento)
+
+- Prioridade expressa de Felipe: pausar ME-06/07/08 e trabalhar primeiro no acabamento visual e nas animações; não redesenhar estruturalmente o leitor aprovado.
+- Causa cromática confirmada: FolioTheme usava dynamicColor=true por padrão e o esquema dinâmico do POCO substituía a paleta de marca por tons quase monocromáticos; o fallback do fork também era azul/índigo.
+- Paleta oliva original recuperada do histórico do próprio repositório (commit histórico 33fe7b4 / FolioColorTokens): claro primary #58664C, canvas #F4F1E9, surface #FBF9F4; escuro primary #B8C99F, canvas #20231E, surface #292D26. MaterialTheme.colorScheme continua sendo a fonte semântica; dynamic color passa a ser opt-in.
+- Código local em andamento: FolioMaterialTheme.kt atualizado; testes de paleta ampliados; FolioMotion.kt centraliza timings e transições customizadas; MainActivity, ReaderNavigation, ShareOverlayActivity e FolioTextContextMenu usam o sistema comum; LocalReaderReduceMotion duplicado removido; FolioEmptyState.kt melhora vazios de Biblioteca, Notas, Arquivo e Busca.
+- Documentação normativa atualizada para priorizar ME-09 e adiar ME-06/07/08.
+- Validação: git diff --check aprovado. Tentativa de Gradle local não chegou à compilação: host SentinelX não possui Android SDK (ANDROID_HOME/ANDROID_SDK_ROOT ausentes; /usr/lib/android-sdk contém apenas build-tools, sem platforms). Usar CI GitHub Actions para compile/testes/Roborazzi/lint/regressão Android; nenhum APK novo foi gerado e nada foi instalado no POCO nesta etapa.
+- Estado de trabalho: alterações locais ainda não commitadas no checkout /tmp/folio-md-main, branch main baseada no HEAD 6a4bb4d. Próxima ação: revisão estática, commit/push, dispatch com publish=false e corrigir qualquer falha do CI antes de instalar/testar no POCO.

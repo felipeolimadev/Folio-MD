@@ -1,18 +1,18 @@
 # Roadmap — segunda migração Material 3 Expressive
 
-Escopo revisado por Felipe em 18/12/2026: manter a composição e as interações originais do Folio e substituir somente componentes por equivalentes oficiais Material 3 Expressive. Release 37 (`material-37-1`, commit `a491191`) é o APK mais recente publicado e validado por CI. ME-04 e ME-05 concluídos; próxima etapa é ME-06. O build atual é offline-only porque `MATERIAL_GOOGLE_WEB_CLIENT_ID` não está configurado.
+Escopo revisado por Felipe em 18/12/2026: manter a composição e as interações originais do Folio e substituir somente componentes por equivalentes oficiais Material 3 Expressive. Release 37 (`material-37-1`, commit `a491191`) é o APK mais recente publicado e validado por CI. ME-04 e ME-05 concluídos. Nova prioridade expressa do proprietário: executar ME-09 (acabamento visual e animações) antes de ME-06/07/08, restaurando a paleta oliva original. O build atual é offline-only porque `MATERIAL_GOOGLE_WEB_CLIENT_ID` não está configurado.
 
 | Ordem | ID | Entrega | Estado | Critérios |
 |---|---|---|---|---|
-| P0 | ME-01 | Fundação: FolioMaterialTheme, ReaderColorTokens e MaterialComponents | **Concluído e publicado em `material-17-1`; regressão Android pendente** | Cores dinâmicas e fallback semântico, contraste AA, tema sépia isolado, shapes/typography oficiais; 460/460 testes, lintRelease aprovado e 77 previews geradas |
+| P0 | ME-01 | Fundação: FolioMaterialTheme, ReaderColorTokens e MaterialComponents | **Concluído e publicado em `material-17-1`; regressão Android pendente** | Paleta oliva original, papéis semânticos, contraste AA, tema sépia isolado, shapes/typography oficiais; 460/460 testes, lintRelease aprovado e 77 previews geradas |
 | P0 | ME-02 | Scaffold, barras e navegação | **Publicado em `material-22-1` e aprovado em smoke físico; regressão Android pendente de CI** | Dock flutuante Material, cabeçalho compacto, busca full-screen acionada pelo dock, Back/IME, morphing para leitor e teste 200%/320dp |
 | P1 | ME-03 | Biblioteca | **Publicado em `material-22-1` e aprovado em smoke físico; verificar último item sob o dock** | Card Material, miniatura à direita, filtros/ordenação em uma linha, agrupamento e ações originais |
 | P1 | ME-04 | Leitor | **Concluído e publicado em `material-37-1`** | Preservar aparência/interações; fallback de separadores em parágrafos/blockquotes; escapes, code spans e blocos de código literais; testes de renderização claro/escuro |
 | P1 | ME-05 | Tipografia e seleção | **Concluído e publicado em `material-37-1`** | Rótulos verdadeiros Com serifa/Sem serifa; wrap em 320dp/200%; estado selecionado; regressão do dock de seleção e ações de nota/destaque/cópia |
-| P1 | ME-06 | Notas e Arquivo | **Próxima etapa — auditoria concluída; implementação pendente** | Cabeçalho próprio por destino; busca no Arquivo; vazios distintos para coleção vazia/sem resultados; manter restauração, confirmação e ações acessíveis |
-| P1 | ME-07 | Ajustes e operação | ListItem agrupado, status de fila/offline/Drive, backup, sobre e licenças; OAuth indisponível explícito |
-| P1 | ME-08 | Captura, adicionar link e organização | Sheets compactas/roláveis, formulário IME, fila e confirmação transitória, seleção clara |
-| P2 | ME-09 | Motion e responsividade | MotionScheme, interrupção e reduce motion, Back, IME, dispositivos compactos/largos |
+| P0 | ME-09 | Acabamento visual, animações e responsividade | **Prioridade atual — em andamento**: paleta oliva original em claro/escuro, superfícies e hierarquia consistentes, vazios editoriais, correções visuais por tela, MotionScheme/FolioMotion unificados, interrupção e reduce motion, Back, IME, dispositivos compactos/largos |
+| P1 | ME-06 | Notas e Arquivo | **Adiada até concluir ME-09 — auditoria concluída; implementação pendente** | Cabeçalho próprio por destino; busca no Arquivo; vazios distintos para coleção vazia/sem resultados; manter restauração, confirmação e ações acessíveis |
+| P1 | ME-07 | Ajustes e operação | **Adiada até concluir ME-09** — ListItem agrupado, status de fila/offline/Drive, backup, sobre e licenças; OAuth indisponível explícito |
+| P1 | ME-08 | Captura, adicionar link e organização | **Adiada até concluir ME-09** — Sheets compactas/roláveis, formulário IME, fila e confirmação transitória, seleção clara |
 | P0 contínuo | ME-10 | Validação e distribuição | **CI `50360584518`: validate + android-regression + publish aprovados; Release `material-37-1` publicada** | Roborazzi HTML, testes JVM/Android, lint, assinatura, smoke test físico no POCO quando o dispositivo estiver conectado e release |
 
 ## Débitos técnicos independentes do redesign
@@ -37,4 +37,4 @@ Realizar em etapas coerentes, preservar concorrência e main. Em cada etapa: lei
 - APK `1.0.19-ci.37.1`, versionCode `37001`, package `com.felipeolimadev.folio.materialexpressive`; SHA-256 `1d43ddcbf1de711646c5a72e2e61a68af9338748803632a3ec12eacf13e711dc`.
 - Assinatura v2 confirmada; certificate SHA-1 `1dba0d71f2a48fb747a7a1821e0d383181296994` (compatível com as releases anteriores do fork).
 - Limitação: `MATERIAL_GOOGLE_WEB_CLIENT_ID` ausente; esta release funciona offline, sem login/sync Google Drive. Smoke físico não executado nesta sessão por indisponibilidade do conector POCO.
-- Próxima ação: implementar ME-06 em `main`, preservando persistência e ações de restauração/exclusão existentes.
+- Próxima ação: concluir ME-09 em `main`: restaurar paleta oliva, revisar telas/estados em claro/escuro, consolidar transições e redução de movimento; só depois retomar ME-06.

@@ -6,18 +6,23 @@
 Tema escuro no POCO: lista espaçada demais e pouco agrupada, contador e etiqueta do site com contraste insuficiente, cabeçalho repetido entre destinos, busca sobreposta ao conteúdo ao abrir IME, navegação flutuante encobrindo o fim da lista, ajustes com blocos cinza pesados, sheet de adicionar link alta demais, controles tipográficos truncados, metadados técnicos no leitor, separador Markdown incorreto. Notas e Arquivo vazios usam tratamentos inconsistentes. O índice e o progresso expansível têm valor funcional. Tema claro, animações e estados raros não foram avaliados integralmente.
 
 ## Sistema de cor
-Fonte única: MaterialExpressiveTheme + MaterialTheme.colorScheme; cor dinâmica do Android quando suportada, fallback claro/escuro estável com identidade discreta. Não usar monocromia forçada, verde fixo, glass ou branco/preto em componentes por conveniência. Testar esquemas dinâmicos de diferentes matizes.
-| Papel | Aplicação | Par de conteúdo |
+
+A fonte única dos componentes é MaterialTheme.colorScheme, mas a identidade cromática do produto é a paleta oliva original do Folio, recuperada do histórico do repositório (NOUS 0.1.0-dev.48.1 / FolioColorTokens). O tema Material não deve herdar por padrão uma paleta monocromática ou de outro matiz do wallpaper. dynamicColor fica desativado por padrão; só pode ser habilitado explicitamente em experimentos, nunca substituir a identidade Folio em builds normais.
+
+| Papel semântico | Claro | Escuro |
 |---|---|---|
-| surface / background | Canvas e leitura | onSurface |
-| surfaceContainerLow / surfaceContainer | Agrupamentos de lista e ajustes | onSurface |
-| surfaceContainerHigh | Superfície de toolbar/sheet quando necessário | onSurface |
-| primary / primaryContainer | Principal e seleção | onPrimary / onPrimaryContainer |
-| secondaryContainer | Filtros e ações secundárias selecionadas | onSecondaryContainer |
-| tertiaryContainer | Informação não crítica | onTertiaryContainer |
-| error / errorContainer | Falha real e ação destrutiva | onError / onErrorContainer |
-| outlineVariant | Separação seletiva | não usar como texto pequeno |
-Fallback determinístico implementado: claro — primary `#4555A5`, secondary `#635B78`, tertiary `#77536D`; escuro — primary `#C2C4FF`, secondary `#C9C2DD`, tertiary `#F0BDE1`. Em Android 12+ a cor dinâmica do sistema é o padrão; previews e testes podem desativá-la para reproduzir o fallback. Os testes verificam pares de texto/contêiner com contraste mínimo de 4,5:1. Texto secundário usa onSurfaceVariant. Nunca usar alpha arbitrário para texto de status. Medir WCAG AA: 4,5:1 texto normal, 3:1 texto grande e controles informativos; foco visível. Destaques devem permanecer legíveis em claro/escuro/sépia e não depender apenas da cor. Corrigir contador e chip do domínio primeiro. Sépia afeta canvas e conteúdo de leitura, não os diálogos globais.
+| canvas / background | #F4F1E9 | #20231E |
+| surface | #FBF9F4 | #292D26 |
+| surfaceContainerHigh / muted | #ECE9E0 | #32372F |
+| ink / onSurface | #252922 | #F0EBDD |
+| secondary text / onSurfaceVariant | #64675F | #C1C2B7 |
+| primary / olive | #58664C | #B8C99F |
+| primaryContainer / oliveSoft | #E4E8DB | #3B4634 |
+| secondary / clay | #944E37 | #E2A087 |
+| tertiary / offline | #536B53 | #B5CBAF |
+| border / outlineVariant | #DFDDD4 | #484D43 |
+
+Erros, avisos e informação mantêm papéis semânticos distintos; não reutilizar o oliva para comunicar falha. Texto secundário usa onSurfaceVariant, não alpha arbitrário. Pares de texto/contêiner devem manter WCAG AA: 4,5:1 texto normal, 3:1 texto grande e controles informativos. Destaques devem permanecer legíveis em claro/escuro/sépia e não depender apenas da cor. Sépia afeta canvas e conteúdo de leitura, não os diálogos globais.
 
 ## Tipografia
 MaterialTheme.typography para interface: display/headline apenas em títulos relevantes; titleLarge/Medium para cabeçalhos e artigos; bodyMedium/Large para conteúdo; labelMedium/Large para controles. Não esconder informação essencial em microtexto. Uma família sans de sistema na interface e serif de sistema opcional no corpo editorial (não rotular como Fraunces sem fonte real). Leitor: default 17sp confortável, interlinha proporcional e preferências existentes; título pode ser sans/serif conforme proposta validada. Fonte até 200%, sem ellipsis em ações essenciais. Conteúdo da leitura não se torna decoração.

@@ -10,7 +10,7 @@
 ## Matriz visual
 | Caso | Variantes | Aceite |
 |---|---|---|
-| Todos os destinos e overlays | Claro, escuro, cores dinâmicas claras/escuras | Contraste AA, sem tokens de legado, foco e seleção distinguíveis |
+| Todos os destinos e overlays | Claro/escuro com paleta oliva original; sépia isolado no leitor | Identidade oliva consistente, contraste AA, foco e seleção distinguíveis; dynamic color não pode substituir a paleta por padrão |
 | Layout | 320dp, largura típica, expandida, fonte 100/150/200%, título longo, português | Sem clipping de ações, conteúdo acessível, toque >=48dp |
 | Lista | 0, 1, muitos artigos, sem thumbnail, título longo, lido/novo | Densidade, scroll até último item, filtros/ordem persistidos conforme contrato |
 | Busca | IME aberto, vazio, sem resultado, múltiplos resultados, Back | Campo e resultados utilizáveis, foco restaurado |
@@ -18,7 +18,7 @@
 | Preferências | presets, serif/sans, sépia, tamanho/interlinha | Rótulos completos, persistência, reset |
 | Ações | seleção, nota, arquivo/restauração, exclusão, captura | Feedback, confirmação/desfazer conforme contrato; nenhuma duplicação |
 | Operações | offline, falha, fila, restart, sync sem OAuth e com conta de teste | Texto local preservado, status honesto, retry seguro |
-| Movimento | normal, escala 0, interrupções, IME, Back | Sem salto, flicker, jank observado, atraso artificial ou foco perdido |
+| Movimento | normal, escala 0, interrupções, IME, Back, navegação rápida | FolioMotion consistente, sem salto, flicker, jank observado, atraso artificial ou foco perdido; escala 0 remove movimentos customizados |
 | TalkBack/teclado | Labels, estado selecionado, headings, Enter/Space | Ordem lógica, alternativa aos gestos, sem labels duplicados |
 
 ## Evidência atual

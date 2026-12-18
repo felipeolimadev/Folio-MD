@@ -1,14 +1,14 @@
 # Especificação visual por tela
 
-**Estado desejado**, revisão 18/12/2026. Preservar o layout e as interações do Folio original; resolver bugs sem redesign não solicitado. O leitor da Release 20 está aprovado visualmente. Componentes citados são candidatos AndroidX oficiais; confirmar disponibilidade no catálogo Gradle.
+**Estado desejado**, revisão 18/12/2026. Preservar o layout e as interações do Folio original; resolver bugs sem redesign não solicitado. O leitor da Release 20 está aprovado visualmente. A paleta oliva original do Folio é obrigatória em claro/escuro; cores dinâmicas do wallpaper não substituem a marca. Componentes citados são candidatos AndroidX oficiais; confirmar disponibilidade no catálogo Gradle.
 
 | Destino | Composição | Estados e critérios |
 |---|---|---|
 | Biblioteca | Cabeçalho compacto Folio, contador, adicionar e Ajustes; filtros e ordenação em uma linha; Card Material com título à esquerda, miniatura à direita, origem/autor e status/tempo abaixo | Preservar agrupamento por data, gestos e ações, último item alcançável, contraste, sem clipping. |
 | Navegação | Dock flutuante original com NavigationBar/NavigationBarItem oficiais, botão de busca separado, compactação ao rolar e continuidade com leitor | Preservar destino, foco, Back e scroll; validar fonte 200%/320dp. |
 | Busca global | SearchBar expandida com campo, voltar e limpar, resultados abaixo, filtros se úteis | Teclado não cobre ações/resultados; não retornar silenciosamente para aba incorreta. Vazio inicial, carregando, sem resultados, erro. Busca por título/autor/site e outros campos só conforme suporte real. |
-| Notas | Cabeçalho compacto compartilhado original, busca em largura útil, cards/lista de citações com artigo de origem e cor semântica | Vazio instrui como selecionar texto no leitor. Abrir âncora verificável; edição e exclusão confirmada/desfazer conforme política. |
-| Arquivo | Cabeçalho compacto compartilhado original, lista consistente com biblioteca, ações restaurar/excluir | Vazio com explicação; gestos não são único meio; ações acessíveis e confirmação destrutiva. |
+| Notas | Cabeçalho compacto compartilhado original, busca em largura útil, cards/lista de citações com artigo de origem e cor semântica | Vazio editorial com ícone oliva e instrução para selecionar texto no leitor; busca sem resultados distinta do estado sem notas. Abrir âncora verificável; edição e exclusão confirmada/desfazer conforme política. |
+| Arquivo | Cabeçalho compacto compartilhado original, lista consistente com biblioteca, ações restaurar/excluir | Vazio editorial com ícone oliva; diferenciar arquivo vazio de busca sem resultados. Gestos não são único meio; ações acessíveis e confirmação destrutiva. |
 | Filtros e organização | Bottom sheet de altura conforme conteúdo, chips de estado e tags, grupos de coleções, limpar apenas quando aplicável | Seleção e contagem real, estados sem coleções/tags com ação contextual, labels simples. Seleção múltipla acessível. |
 | Adicionar links | Sheet compacta com título, instrução curta, TextField/OutlinedTextField, colar, salvar | Um link ou até 20 URLs por linha conforme validação existente; IME, multilinha e erro por entrada; sem 80% de altura para formulário mínimo. |
 | Captura compartilhada | Surface/sheet compacta com título real e origem quando disponíveis, ícone e indicador de estado | Recebido, na fila, processando, salvo, erro; nunca inventar percentual; sucesso breve auto-dispensável com opção abrir, erro permanece com retry seguro. |

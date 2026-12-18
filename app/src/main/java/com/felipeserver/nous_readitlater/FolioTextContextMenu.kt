@@ -194,7 +194,7 @@ internal fun FolioSelectionMenu(actions: List<FolioMenuAction>) {
     var appeared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appeared = true }
     val progress by animateFloatAsState(if (appeared || reduceMotion) 1f else 0f,
-        animationSpec = tween(if (reduceMotion) 0 else 140), label = "selection menu")
+        animationSpec = FolioMotion.standard<Float>(reduceMotion, FolioMotion.FastDuration), label = "selection menu")
     FolioCard(
         modifier = Modifier.widthIn(max = 340.dp).graphicsLayer {
             alpha = progress

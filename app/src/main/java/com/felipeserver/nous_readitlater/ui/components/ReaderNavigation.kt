@@ -51,9 +51,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Application preference in addition to the platform animation duration scale. */
-val LocalReaderReduceMotion = compositionLocalOf { false }
-
 /** Deterministic frame sampling for design previews. Production leaves this null
  * and uses the live Compose animation. */
 internal val LocalReaderDockPreviewFrame = compositionLocalOf<Float?> { null }
@@ -112,20 +109,16 @@ fun ReaderFloatingNavigationBar(
     }
 
     val density = LocalDensity.current
-    val reduceMotion = LocalReaderReduceMotion.current || inspection
+    val reduceMotion = LocalReduceMotion.current || inspection
     val compactAnimation = androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (compact && !searchExpanded) 1f else 0f,
-        animationSpec = if (reduceMotion) snap() else androidx.compose.animation.core.tween(
-            durationMillis = 280, easing = androidx.compose.animation.core.FastOutSlowInEasing,
-        ),
+        animationSpec = FolioMotion.standard<Float>(reduceMotion, 280),
         label = "FolioDockCompactMorph",
     )
     val compactProgress = compactAnimation.value.coerceIn(0f, 1f)
     val morphState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (readerMode && readingContent != null) 1f else 0f,
-        animationSpec = if (reduceMotion || LocalReduceMotion.current) snap() else androidx.compose.animation.core.tween(
-            durationMillis = 320, easing = androidx.compose.animation.core.FastOutSlowInEasing,
-        ),
+        animationSpec = FolioMotion.standard<Float>(reduceMotion, FolioMotion.SpatialDuration),
         label = "FolioScreenDockMorph",
     )
     val morph = (LocalReaderDockPreviewFrame.current ?: morphState.value).coerceIn(0f, 1f)
@@ -136,7 +129,7 @@ fun ReaderFloatingNavigationBar(
     val ime = if (imeAlreadyConsumed) 0.dp else with(density) { WindowInsets.ime.getBottom(this).toDp() }
     val expansion by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (searchExpanded) 1f else 0f,
-        animationSpec = if (LocalReaderReduceMotion.current || inspection) snap() else if (searchExpanded) androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy) else androidx.compose.animation.core.tween(180),
+        animationSpec = FolioMotion.reveal<Float>(reduceMotion, searchExpanded),
         label = "ArtefactSearchMorph",
     )
     val fraction = expansion.coerceIn(0f, 1f)
