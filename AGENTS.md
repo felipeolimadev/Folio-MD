@@ -1,7 +1,7 @@
 # Material Expressive — instruções permanentes
 
 ## Missão
-Edição Android independente do Folio, dedicada à leitura editorial e à linguagem oficial Google Material 3 Expressive. A auditoria física de 18/12/2026 orienta a segunda migração: redesenhar a composição, não apenas substituir widgets. Leia [DESIGN](docs/DESIGN.md), [TELAS](docs/SCREEN-SPEC.md), [MOVIMENTO](docs/MOTION.md), [VALIDAÇÃO](docs/VALIDATION.md) e [TODO](TODO.md) antes de editar UI.
+Edição Android independente do Folio, dedicada à leitura editorial e à linguagem oficial Google Material 3 Expressive. A auditoria física de 18/12/2026 orienta a segunda migração: preservar composição, identidade funcional e interações do Folio original, substituindo componentes por equivalentes oficiais Material 3 Expressive. A aprovação do leitor pelo proprietário impede redesign visual sem solicitação expressa. Leia [DESIGN](docs/DESIGN.md), [TELAS](docs/SCREEN-SPEC.md), [MOVIMENTO](docs/MOTION.md), [VALIDAÇÃO](docs/VALIDATION.md) e [TODO](TODO.md) antes de editar UI.
 
 ## Continuidade obrigatória entre agentes
 
@@ -10,6 +10,7 @@ Edição Android independente do Folio, dedicada à leitura editorial e à lingu
 - Não exigir um handoff separado nem perguntar novamente informações já registradas. Não deixar estado crítico apenas no chat ou em checkout temporário. Mudança exclusivamente documental não dispara build.
 
 ## Regras obrigatórias
+- Diretriz revisada por Felipe em 18/12/2026: a Biblioteca deve conservar o cabeçalho compacto, dock flutuante e cards editoriais originais; não trocar por um layout convencional só por ser Material. O leitor atual está visualmente aprovado. Corrigir bugs, acessibilidade e dependências legadas sem descaracterizar a interface. A busca oficial full-screen já validada é preservada, acionada pelo dock.
 - Trabalhar exclusivamente em `felipeolimadev/material-expressive`, branch `main`; não criar branches sem autorização expressa. Não tocar no upstream `felipeolimadev/Folio-by-NOUS` (baseline b222a498c0400b359de5742577b0a4f141d586e8), releases, assinatura, dados ou credenciais dele. Preservar trabalho concorrente; reler HEAD antes de publicar.
 - Application ID `com.felipeolimadev.folio.materialexpressive`; namespace legado não implica dependência visual. Não alterar contratos persistidos, IDs, dados ou pacote por estética.
 - UI exclusivamente AndroidX Jetpack Compose e Material 3 Expressive oficial. Composições próprias com layouts Foundation são permitidas; não recriar componente existente, importar NOUS DS, Artefact, Haze, liquid glass, shaders decorativos ou renderer UI externo. Klead, JetBrains Markdown, Coil, Room e demais bibliotecas não-UI permanecem.
