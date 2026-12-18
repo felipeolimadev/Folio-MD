@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -43,8 +44,15 @@ class FolioMarkdownSelectionTest {
 
     @Test fun selectionMenuSavesActualRenderedTextWithoutClipboard() = exercise(false, "light")
     @Test fun selectionMenuDark() = exercise(true, "dark")
+    @Test fun selectionDockRemainsAccessibleAt320DpAnd200PercentFontScale() =
+        exercise(false, "compact-200", widthDp = 320, fontScale = 2f)
 
-    private fun exercise(dark: Boolean, suffix: String) {
+    private fun exercise(
+        dark: Boolean,
+        suffix: String,
+        widthDp: Int? = null,
+        fontScale: Float = 1f,
+    ) {
         var quote: String? = null
         var highlight: String? = null
         var block: Int? = null
@@ -53,20 +61,25 @@ class FolioMarkdownSelectionTest {
         val document = ReaderDocument(parseMarkdown(markdown), null)
         val progress = mutableStateOf(61f)
         compose.setContent {
-            val selection = remember { SelectionState() }
-            FolioTheme(darkTheme = dark, reduceMotion = true) {
-                val actions = rememberFolioDockSelectionActions(selection,
-                    onNote = { quote = it },
-                    onHighlight = { text, item -> highlight = text; block = item; if (item != null) saved.value = mapOf(item to listOf(text)) },
-                    highlightMatches = { text, item -> if (saved.value[item]?.contains(text) == true) listOf("test") else emptyList() },
-                    onRemoveHighlight = { ids -> if ("test" in ids) saved.value = emptyMap() })
-                Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("selection-preview-root")) {
-                    Column(Modifier.fillMaxSize()) {
-                        Spacer(Modifier.height(150.dp))
-                        MarkdownArticle(markdown, MarkdownRenderer.MATERIAL, Modifier.fillMaxSize().padding(horizontal = 20.dp),
-                            document = document, managedDocument = true, selectionState = selection, savedHighlightFragments = saved.value)
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides baseDensity.copy(fontScale = fontScale)) {
+                val selection = remember { SelectionState() }
+                FolioTheme(darkTheme = dark, reduceMotion = true) {
+                    val actions = rememberFolioDockSelectionActions(selection,
+                        onNote = { quote = it },
+                        onHighlight = { text, item -> highlight = text; block = item; if (item != null) saved.value = mapOf(item to listOf(text)) },
+                        highlightMatches = { text, item -> if (saved.value[item]?.contains(text) == true) listOf("test") else emptyList() },
+                        onRemoveHighlight = { ids -> if ("test" in ids) saved.value = emptyMap() })
+                    val rootModifier = if (widthDp == null) Modifier.fillMaxSize()
+                        else Modifier.width(widthDp.dp).height(700.dp)
+                    Box(rootModifier.background(FolioPalette.Canvas).testTag("selection-preview-root")) {
+                        Column(Modifier.fillMaxSize()) {
+                            Spacer(Modifier.height(150.dp))
+                            MarkdownArticle(markdown, MarkdownRenderer.MATERIAL, Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                                document = document, managedDocument = true, selectionState = selection, savedHighlightFragments = saved.value)
+                        }
+                        ReadingProgressIndicator(progress.value, 189, 0.dp, modifier = Modifier.align(Alignment.BottomCenter), selectionActions = actions)
                     }
-                    ReadingProgressIndicator(progress.value, 189, 0.dp, modifier = Modifier.align(Alignment.BottomCenter), selectionActions = actions)
                 }
             }
         }
