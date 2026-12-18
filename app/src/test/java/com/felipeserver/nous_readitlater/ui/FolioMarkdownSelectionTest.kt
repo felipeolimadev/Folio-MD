@@ -54,7 +54,7 @@ class FolioMarkdownSelectionTest {
         val progress = mutableStateOf(61f)
         compose.setContent {
             val selection = remember { SelectionState() }
-            FolioTheme(darkTheme = false, reduceMotion = true) {
+            FolioTheme(darkTheme = dark, reduceMotion = true) {
                 val actions = rememberFolioDockSelectionActions(selection,
                     onNote = { quote = it },
                     onHighlight = { text, item -> highlight = text; block = item; if (item != null) saved.value = mapOf(item to listOf(text)) },
