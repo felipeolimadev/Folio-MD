@@ -2,8 +2,10 @@
 
 **Normativo · revisão 18/12/2026.** Diretriz atual do proprietário: preservar a composição e as interações do Folio original, migrando seus componentes para Material 3 Expressive oficial. Não redesenhar por convenção estética. O leitor da Release 20 está visualmente aprovado.
 
-## Diagnóstico físico
-Tema escuro no POCO: lista espaçada demais e pouco agrupada, contador e etiqueta do site com contraste insuficiente, cabeçalho repetido entre destinos, busca sobreposta ao conteúdo ao abrir IME, navegação flutuante encobrindo o fim da lista, ajustes com blocos cinza pesados, sheet de adicionar link alta demais, controles tipográficos truncados, metadados técnicos no leitor, separador Markdown incorreto. Notas e Arquivo vazios usam tratamentos inconsistentes. O índice e o progresso expansível têm valor funcional. Tema claro, animações e estados raros não foram avaliados integralmente.
+## Diagnóstico visual — baseline Release 37 e rodada ME-09
+A auditoria do Release 37 no POCO identificou o tema monocromático como regressão de identidade: dynamic color do wallpaper substituía a paleta oliva original. A causa foi confirmada e a restauração da paleta está implementada; previews Roborazzi claro/escuro já mostram o verde oliva e CI 50377101174 aprovou compile, testes, previews, lint, APK assinado e regressão Android para o primeiro passe.
+
+Correções adicionais em validação: estados vazios editoriais de Notas/Arquivo; dock com cor selecionada oliva explícita e altura compacta real; FolioBottomSheet agora deve envolver conteúdo curto e limitar folhas longas, com teste de altura para o formulário de link. Ainda exigem revisão física no POCO: espaçamento/agrupamento da Biblioteca, alcance do último card sob o dock, IME na busca, densidade dos Ajustes, metadados técnicos no leitor e transições em navegação rápida. Não declarar ME-09 concluída até validar claro/escuro e movimento no dispositivo.
 
 ## Sistema de cor
 
