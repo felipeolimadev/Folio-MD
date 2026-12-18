@@ -340,3 +340,5 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 - [folio-capture-035] [main] **Correções:** Serializa conexão e desconexão do Drive e desativa vínculos inconsistentes após interrupção, preservando biblioteca e operações pendentes; exige reconexão explícita. Validação pendente.
 
 - [material-expressive-20261217] [main] **Design:** Edição independente com Material 3 Expressive, cores dinâmicas, componentes Material, renderizador Markdown nativo e ID de instalação separado.
+
+- [material-expressive-20261218-02] [main] **Correções:** Exercita âncoras e notas de rodapé com documentos suficientemente longos e verifica a entrada e saída dos destinos na área visível. Adota NavigationBar/NavigationBarItem oficiais do Material 3 para investigar a distribuição e acessibilidade das abas; tema Expressive preservado. Validação CI pendente (execução 50290790306).
