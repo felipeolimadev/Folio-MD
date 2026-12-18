@@ -129,7 +129,9 @@ internal fun MaterialMarkdownBlock(node: ASTNode, state: State.Success, styles: 
                 RenderText(n, styles.headings[index], heading)
             }
             n.type == E.PARAGRAPH -> {
-                if (n.find(E.IMAGE) != null) {
+                if (isHorizontalRuleText(state.raw(n))) {
+                    HorizontalDivider(modifier = Modifier.testTag("folio-markdown-horizontal-rule"))
+                } else if (n.find(E.IMAGE) != null) {
                     RenderText(n)
                     fun images(c: ASTNode): List<ASTNode> = if (c.type == E.IMAGE) listOf(c) else c.children.flatMap(::images)
                     images(n).forEach { RenderImage(it) }
@@ -171,12 +173,12 @@ internal fun MaterialMarkdownBlock(node: ASTNode, state: State.Success, styles: 
                     }
                 }
             }
-            n.type == T.HORIZONTAL_RULE -> HorizontalDivider()
+            n.type == T.HORIZONTAL_RULE -> HorizontalDivider(modifier = Modifier.testTag("folio-markdown-horizontal-rule"))
             n.type == E.LINK_DEFINITION || n.type == T.EOL || n.type == T.WHITE_SPACE -> Unit
             n.type == E.HTML_BLOCK -> Unit
             else -> {
                 val raw = state.raw(n)
-                if (raw.isNotBlank() && isHorizontalRuleText(raw)) HorizontalDivider()
+                if (raw.isNotBlank() && isHorizontalRuleText(raw)) HorizontalDivider(modifier = Modifier.testTag("folio-markdown-horizontal-rule"))
                 else if (raw.isNotBlank()) RenderText(n)
             }
         }
