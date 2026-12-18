@@ -259,7 +259,7 @@ class FolioImageViewerTest {
             ## Details
 
             Details content.
-        """.trimIndent()
+        """.trimIndent().replace("## Details", (1..35).joinToString("\n\n") { "Intervening paragraph $it." } + "\n\n## Details") + "\n\n" + (1..35).joinToString("\n\n") { "Following paragraph $it." }
         val rendered = ReaderInternalLinks.promoteFragmentLinks(markdown)
         val parsed = parseMarkdown(rendered) as com.felipeserver.nous_readitlater.markdown.State.Success
         val navigation = readerNavigationContent(parsed)
@@ -285,9 +285,10 @@ class FolioImageViewerTest {
         val detailsItem = navigation.itemForAnchor("details")!!
         val detailsLink = compose.onNodeWithText("Go to details", substring = true, useUnmergedTree = true)
         detailsLink.assertExists()
+        compose.runOnIdle { assertTrue(readerState.layoutInfo.visibleItemsInfo.none { it.index == detailsItem }) }
         detailsLink.performClickAtTextOffset(1)
         compose.waitForIdle()
-        compose.runOnIdle { assertEquals(detailsItem, readerState.firstVisibleItemIndex) }
+        compose.runOnIdle { assertTrue(readerState.layoutInfo.visibleItemsInfo.any { it.index == detailsItem }) }
     }
 
     @Test fun footnoteBacklinkReturnsToOriginalReferenceBlock() {
@@ -301,7 +302,7 @@ class FolioImageViewerTest {
             Details content.
 
             [^source]: Footnote explanation.
-        """.trimIndent()
+        """.trimIndent().replace("## Details", (1..35).joinToString("\n\n") { "Intervening paragraph $it." } + "\n\n## Details")
         val rendered = ReaderInternalLinks.promoteFragmentLinks(ReaderFootnotes.expand(markdown))
         val parsed = parseMarkdown(rendered) as com.felipeserver.nous_readitlater.markdown.State.Success
         val navigation = readerNavigationContent(parsed)
@@ -328,15 +329,18 @@ class FolioImageViewerTest {
         val footnoteItem = navigation.itemForAnchor("nota-1")!!
         val referenceLink = compose.onNodeWithText("1", substring = false, useUnmergedTree = true)
         referenceLink.assertExists()
+        compose.runOnIdle { assertTrue(readerState.layoutInfo.visibleItemsInfo.none { it.index == footnoteItem }) }
         referenceLink.performClickAtTextOffset(0)
         compose.waitForIdle()
-        compose.runOnIdle { assertEquals(footnoteItem, readerState.firstVisibleItemIndex) }
+        compose.runOnIdle { assertTrue(readerState.layoutInfo.visibleItemsInfo.any { it.index == footnoteItem })
+            assertTrue(readerState.layoutInfo.visibleItemsInfo.none { it.index == sourceItem }) }
 
         val backlink = compose.onNodeWithText("↩ Voltar", substring = true, useUnmergedTree = true)
         backlink.assertExists()
         backlink.performClickAtTextOffset(0)
         compose.waitForIdle()
-        compose.runOnIdle { assertEquals(sourceItem, readerState.firstVisibleItemIndex) }
+        compose.runOnIdle { assertTrue(readerState.layoutInfo.visibleItemsInfo.any { it.index == sourceItem })
+            assertTrue(readerState.layoutInfo.visibleItemsInfo.none { it.index == footnoteItem }) }
     }
 
     @Test fun safeUriHandlerKeepsExternalHttpAndFragmentNavigationSeparate() {
