@@ -31,13 +31,16 @@ class MaterialNavigationTest {
 
     @Test fun primaryDestinationsRemainReachableAtDoubleFontScale() {
         val selected = mutableStateOf(ReaderScreen.Library)
+        var searchOpened = false
         compose.setContent {
             FolioTheme(darkTheme = false, dynamicColor = false, reduceMotion = true) {
                 CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
                     Box(Modifier.width(320.dp)) {
-                        MainNavigationBar(
+                        ReaderFloatingToolbar(
                             selected = selected.value,
+                            bottomInset = 0.dp,
                             onSelect = { selected.value = it },
+                            onSearchOpen = { searchOpened = true },
                         )
                     }
                 }
@@ -56,5 +59,7 @@ class MaterialNavigationTest {
         compose.onNodeWithContentDescription("Arquivo").performClick()
         compose.runOnIdle { assertEquals(ReaderScreen.Archive, selected.value) }
         compose.onNodeWithContentDescription("Arquivo").assertIsSelected()
+        compose.onNodeWithContentDescription("Buscar artigos").performClick()
+        compose.runOnIdle { assertEquals(true, searchOpened) }
     }
 }
