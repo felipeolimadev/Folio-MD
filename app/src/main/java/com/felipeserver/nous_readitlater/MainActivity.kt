@@ -1786,7 +1786,7 @@ private fun materialPreviewArticle(
         excerpt = null,
         sourceKind = SourceKind.LINK,
         snapshotFile = null,
-        primaryMarkdown = "# $title\\n\\nConteúdo de demonstração para a prévia da Biblioteca.",
+        primaryMarkdown = "# $title\n\nConteúdo de demonstração para a prévia da Biblioteca.",
         primaryProcessor = null,
         createdAt = savedAt,
         error = null,
