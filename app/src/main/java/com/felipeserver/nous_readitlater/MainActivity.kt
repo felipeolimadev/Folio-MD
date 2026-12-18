@@ -3179,7 +3179,7 @@ private fun ArticleRowContent(
     onManageLabels: (() -> Unit)? = null,
 ) {
     FolioCard(
-        modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
+        modifier = modifier.fillMaxWidth().padding(bottom = 8.dp)
             .semantics { contentDescription = "Abrir artigo ${article.title}" }
             .folioClick(onClick = onClick, onLongClick = onLongClick),
         shape = MaterialTheme.shapes.large,
