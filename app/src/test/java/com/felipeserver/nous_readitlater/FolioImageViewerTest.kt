@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.SelectionState
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Modifier
@@ -183,6 +185,7 @@ class FolioImageViewerTest {
                     document = document,
                     managedDocument = true,
                     lazyListState = readerState,
+                    selectionState = selection,
                 )
             }
         }
@@ -222,6 +225,7 @@ class FolioImageViewerTest {
 
         compose.setContent {
             FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+                val selection = remember { SelectionState() }
                 readerState = rememberLazyListState()
                 MarkdownArticle(
                     markdown = rendered,
@@ -230,6 +234,7 @@ class FolioImageViewerTest {
                     document = document,
                     managedDocument = true,
                     lazyListState = readerState,
+                    selectionState = selection,
                 )
             }
         }
@@ -262,6 +267,7 @@ class FolioImageViewerTest {
 
         compose.setContent {
             FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+                val selection = remember { SelectionState() }
                 readerState = rememberLazyListState()
                 MarkdownArticle(
                     markdown = rendered,
@@ -270,6 +276,7 @@ class FolioImageViewerTest {
                     document = document,
                     managedDocument = true,
                     lazyListState = readerState,
+                    selectionState = selection,
                 )
             }
         }
