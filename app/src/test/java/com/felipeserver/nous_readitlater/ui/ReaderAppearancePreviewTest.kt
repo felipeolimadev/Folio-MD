@@ -117,7 +117,7 @@ class ReaderAppearancePreviewTest {
     fun typographyChoicesRemainReachableAt320DpAnd200PercentFontScale() {
         compose.setContent {
             val baseDensity = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides baseDensity.copy(fontScale = 2f)) {
+            CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density, 2f)) {
                 FolioTheme(darkTheme = false, reduceMotion = true) {
                     Box(
                         Modifier.width(320.dp).height(700.dp)
