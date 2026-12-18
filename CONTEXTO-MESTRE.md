@@ -2,17 +2,18 @@
 
 > Memória operacional compartilhada entre agentes. Criado em 18/12/2026. Atualizar a cada etapa relevante, antes de encerrar uma sessão ou transferir trabalho. Não é necessário criar handoffs separados.
 >
-> Último HEAD remoto observado: `6b30aa4` (main). Último APK publicado: Release 26, construído do commit `5517bb0`; main contém refinamentos de renderer/testes posteriores ainda não publicados.
+> Último HEAD remoto observado: `a491191f7ec19368cf4b70820ffa807d469cd2a7` (main; código e testes). Último APK publicado: [Release 37, `material-37-1`](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-37-1), construído desse mesmo commit; CI `50360584518` aprovou validate, android-regression e publish.
 
 ## 1. Retomada em menos de um minuto
 
 - **Decisão expressa de Felipe, 18/12/2026:** o fork deve manter a composição e interações do Folio original, substituindo os componentes visuais por Material 3 Expressive oficial. O leitor atual da Release 20 foi aprovado; cancelar seu redesign (ME-04), limitar mudanças a bugs, limpeza de legado e validação. Não usar o plano de redesign anterior como instrução.
 - Trabalhar exclusivamente em [felipeolimadev/Folio-MD](https://github.com/felipeolimadev/Folio-MD), branch main. Não tocar no Folio upstream.
-- **Checkpoint do código em 18/12/2026:** main em `6b30aa4`. Release 26 (`material-26-1`) foi publicada do commit `5517bb0` (APK assinado, CI completo); os commits posteriores em main refinaram fallback e cobertura de teste, mas ainda não estão em APK.
+- **Checkpoint do código em 18/12/2026:** main em `a491191`. Release 37 (`material-37-1`) foi publicada desse commit; inclui ME-04 hardening e ME-05. APK assinado v2, galeria Roborazzi, SHA256SUMS e signing.txt conferidos.
 - ME-02/03 revisados: commits bd99927, 7292862, 225e753 e 9958763 restauram o cabeçalho compacto Folio, filtros/ordenação em uma linha, cards com títulos à esquerda e miniatura à direita, dock flutuante Material com busca oficial full-screen acionada pelo dock e morphing existente para o progresso. Espaço inferior da lista de notas/arquivo reservado; testes/previews atualizados. Não houve redesign de ArticleScreen/ReaderTopActions/ReadingProgressIndicator.
 - **CI 22 (run 50328107719, sha 08499e7):** jobs `validate` e `publish` aprovados; `android-regression` falhou. Causa raiz confirmada no log de 50321058454: `android-emulator-runner` detectava ambiente sem aceleração de hardware, passava `-accel off`, e o emulador 37.3.10 abortava com `Software CPU emulation (-accel off) is not supported... (or set ANDROID_I_WANT_MY_TCG=yes)`; seguia timeout de 600s no boot.
 - **Correção de CI validada (run 50331739452, commit f8fb982):** workflow ganhou step `Enable KVM` (regra udev canônica), `emulator-boot-timeout: 900`, `timeout-minutes: 40` e input de dispatch `publish` (default true). O run terminou `completed/success`: `validate` success, `android-regression` success (log: `disable Linux hardware acceleration: false`, `Boot completed in 27823 ms`, `Running tests on devices: test(AVD) - 15`, `BUILD SUCCESSFUL in 3m 43s`), `publish` corretamente skipped por `publish=false`. Regressão Android instrumentada passou a executar de fato no CI.
-- **ME-04 follow-up em andamento:** Release 26 contém a limpeza inicial; commits posteriores adicionaram fallback por parágrafo e testes de renderização. O follow-up atual endurece a semântica do marcador, preserva code spans, cobre blockquotes e grava previews claro/escuro.
+- **ME-04 concluído:** renderer de separadores endurecido para runs uniformes, com preservação de escapes, code spans, fenced code e blockquotes; testes de classificação e renderização real em claro/escuro aprovados no CI.
+- **ME-05 concluído:** rótulos de tipografia corrigidos, wrap responsivo 320dp/200%, estados selecionados e regressão do dock de seleção em escala ampliada. Nenhuma mudança na persistência ou no desenho aprovado do leitor.
 - **Smoke físico da Release 22 no POCO X8 Pro (18/12/2026):** instalada por atualização sobre a Release 20 (versionName `1.0.19-ci.22.1`, versionCode 22001), cinco artigos preservados. Validados: Biblioteca restaurada (cabeçalho "Folio" + "5 para ler", +/ajustes, linha "Todos · 5"/"Recentes", cards editoriais com miniatura, status e metadados, dock Biblioteca/Notas/Arquivo + botão de busca), rolagem até os últimos artigos (quarto e quinto renderizados; quinto parcialmente encoberto pelo dock na parada capturada — cobertura total do último item ainda não confirmada), Notas (busca + vazio "Nenhuma anotação encontrada."), Arquivo (vazio "Nenhum artigo arquivado"), busca full-screen com filtro Tudo, digitação "Neuralink" → "1 resultado", Back em dois passos fechando IME depois overlay, abertura do artigo Neuralink no leitor (site, data, título, autor, tempo de leitura, contagem de imagens offline, barra com Voltar/Aa/Lido) e retorno, tema claro após force-stop/relançamento e fonte 200% após force-stop/relançamento. Configurações do dispositivo restauradas para `font_scale=0.9` e `cmd uimode night yes`. Logcat filtrado não mostrou `FATAL EXCEPTION`/`AndroidRuntime`; não é prova global de ausência de ANR. Não foram testados nesta revisão: estado LIDO, exclusão, organização, ajustes, captura, Drive/OAuth.
 - **CI Release 26:** run 50353899042 passou em validate, android-regression e publish para o commit 5517bb0. Main avançou depois até 6b30aa4; o follow-up atual precisa de nova validação antes de Release 27.
 
@@ -250,23 +251,33 @@ Pendências e bloqueios:
 
 Próxima ação concreta: instalar a Release 26 no POCO por atualização sobre a Release 22 e validar o artigo Neuralink. O conector Poco_X8_Pro não estava disponível nesta sessão; smoke físico permanece pendente.
 
-### 2026-12-18 — ME-04 follow-up pós-Release 26
+### 2026-12-18 — ME-04 e ME-05 concluídos; Release 37 publicada
 
-Base remota: main 6b30aa4. Release 26 (material-26-1) foi construída do commit 5517bb0 e passou em validate, android-regression e publish no run 50353899042. Os commits posteriores em main adicionaram fallback de parágrafo e teste de renderização, mas ainda não foram publicados em APK.
+HEAD de código/testes: `a491191f7ec19368cf4b70820ffa807d469cd2a7` (main).
 
-Alterações locais ainda não commitadas:
-- MaterialMarkdown.kt: helper isHorizontalRuleText agora reconhece apenas runs uniformes de pelo menos três marcadores (_, - ou *), com espaços/tabs opcionais; sequências mistas como _-* não viram separador.
-- Removida a supressão no caminho inline: code spans e texto literal não desaparecem. O renderer trata parágrafos, blockquotes e fallback de nó; todos os divisores usam testTag folio-markdown-horizontal-rule.
-- MarkdownSeparatorTest cobre marcadores mistos, runs espaçados, escapes, HTML e strings que parecem code.
-- MarkdownSeparatorRenderingTest cobre cinco divisores reais, texto escapado, marcador misto, inline/fenced code, blockquote e conteúdo ao redor; gera previews Roborazzi claro/escuro.
-- material-android.yml: o job publish agora depende de validate e android-regression, para impedir release quando a regressão instrumentada falhar.
+Release e CI:
+- Release [`material-37-1`](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-37-1), criada do HEAD acima.
+- Run [50360584518](https://github.com/felipeolimadev/Folio-MD/actions/runs/50360584518): `validate`, `android-regression` e `publish` aprovados.
+- Compile, testes Compose/Robolectric, Roborazzi, galeria HTML, lintRelease, assembleRelease, apksigner v2 e applicationId conferidos.
+- Android ICU instrumentado passou em emulador API 35.
+- APK: `1.0.19-ci.37.1`, versionCode `37001`, package `com.felipeolimadev.folio.materialexpressive`, SHA-256 `1d43ddcbf1de711646c5a72e2e61a68af9338748803632a3ec12eacf13e711dc`.
+- Certificado v2 SHA-1 `1dba0d71f2a48fb747a7a1821e0d383181296994`, igual ao das releases anteriores do fork; atualização por cima da instalação existente mantém compatibilidade de assinatura.
+- Limitação: `MATERIAL_GOOGLE_WEB_CLIENT_ID` não configurado. Release offline-only; Google Drive login/sync indisponível até configurar o OAuth Web client ID.
+- Smoke físico POCO não executado: conector de dispositivo indisponível nesta sessão.
 
-Decisão semântica: \_\_\_ explicitamente escapado permanece texto literal. O artigo Neuralink da Release 22 deve ser usado no smoke físico para confirmar se a captura salvou ___ ou \_\_\_; se persistiu escapado, corrigir o conversor de captura/HTML em vez de reinterpretar escapes no renderer.
+ME-04:
+- Classificador Markdown reconhece apenas runs uniformes de três ou mais marcadores, com espaços/tabs opcionais.
+- Renderização cobre parágrafos, blockquotes e nós de regra; inline escapes, code spans e fenced code continuam literais.
+- Testes de unidade e renderização real cobrem cinco divisores, blockquote, marcadores mistos, escapes e code spans; previews claro/escuro incluídos.
 
-Validação:
-- Gradle local não está disponível: o SDK temporário /tmp/nms.BhkSZXEG/sdk não existe mais; /usr/lib/android-sdk contém apenas build-tools, sem sdkmanager/adb/emulator.
-- Não foi possível conectar o dispositivo pelo conector Poco_X8_Pro nesta sessão; smoke físico pendente.
-- O follow-up ainda não foi validado no CI. Não atribuir a ele os resultados do Release 26.
-- Nenhuma branch criada; nenhum force-push. Preservar mudanças concorrentes.
+ME-05:
+- “Editorial (Fraunces)” e “Moderna (ReaderSansFont)” foram substituídos por “Com serifa” e “Sem serifa”, correspondentes às famílias reais do sistema.
+- Presets, família, tamanho e espaçamento podem quebrar linha sem truncamento em layouts compactos.
+- Testes verificam estado selecionado de família/interlinha e folha tipográfica em 320dp/200%.
+- Teste de seleção em 320dp/200% cobre dock contextual, salvar nota, destacar, remover destaque e copiar. A revisão de código confirmou ações Compose acessíveis e preservou o comportamento existente.
 
-Próxima ação: revisar diff, sincronizar origin/main, commitar/push em main com trailer Changelog, executar material-android.yml publish=false, verificar validate + android-regression e Roborazzi; depois publish=true para Release 27, confirmar assinatura/SHA/galeria e instalar no POCO sem desinstalar ou limpar dados.
+Próxima etapa — ME-06 (Notas e Arquivo):
+- A auditoria encontrou que Notas já tem busca, swipe-to-delete e confirmação, mas usa estado vazio genérico e cabeçalho global “Folio” com contador/ação de adicionar link.
+- Arquivo já permite restaurar/excluir por gesto e ações acessíveis, porém não tem busca própria nem vazio distinto para “sem artigos arquivados” vs “sem resultados”.
+- Implementar cabeçalhos específicos para Notas/Arquivo; busca no Arquivo; vazios diferenciados; manter confirmação, restauração, custom accessibility actions e persistência.
+- Trabalhar apenas em `main`, sem branch, sem alterar o banco ou contratos de sync; validar 320dp/200%, claro/escuro e regressão de navegação.
