@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.*
@@ -50,7 +51,12 @@ private val linkTypes = setOf(E.INLINE_LINK,E.FULL_REFERENCE_LINK,E.SHORT_REFERE
 private fun decode(text: String): String = text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
     .replace("&nbsp;", " ").replace("&quot;", "\"").replace("&#39;", "'")
 
-private fun State.Success.inline(node: ASTNode, linkStyle: TextLinkStyles, codeBackground: androidx.compose.ui.graphics.Color): AnnotatedString =
+private fun State.Success.inline(
+    node: ASTNode,
+    linkStyle: TextLinkStyles,
+    codeBackground: androidx.compose.ui.graphics.Color,
+    openUri: (String) -> Unit,
+): AnnotatedString =
     buildAnnotatedString {
         fun appendNode(n: ASTNode, skipDelimiters: Boolean = false) {
             val source = raw(n)
@@ -58,7 +64,15 @@ private fun State.Success.inline(node: ASTNode, linkStyle: TextLinkStyles, codeB
                 n.type in linkTypes || n.type == GFMTokenTypes.GFM_AUTOLINK -> {
                     val url = if (n.type == E.AUTOLINK || n.type == GFMTokenTypes.GFM_AUTOLINK) source.removeSurrounding("<", ">") else destination(n)
                     val title = if (n.type == E.AUTOLINK || n.type == GFMTokenTypes.GFM_AUTOLINK) url else textOfLink(n)
-                    if (url.isBlank()) append(decode(title)) else withLink(LinkAnnotation.Url(url, linkStyle)) {
+                    if (url.isBlank()) append(decode(title)) else withLink(
+                        LinkAnnotation.Url(
+                            url,
+                            linkStyle,
+                            linkInteractionListener = LinkInteractionListener { link ->
+                                openUri((link as LinkAnnotation.Url).url)
+                            },
+                        ),
+                    ) {
                         append(decode(title))
                     }
                 }
@@ -82,9 +96,10 @@ private fun State.Success.inline(node: ASTNode, linkStyle: TextLinkStyles, codeB
 internal fun MaterialMarkdownBlock(node: ASTNode, state: State.Success, styles: ReaderMarkdownStyle, onImageClick: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val linkStyle = TextLinkStyles(style = SpanStyle(color = scheme.primary, textDecoration = TextDecoration.Underline))
+    val uriHandler = LocalUriHandler.current
     val marker = LocalReaderBlockHighlight.current
     @Composable fun RenderText(n: ASTNode, style: TextStyle = styles.body, override: String? = null) {
-        val text = if (override != null) AnnotatedString(override) else state.inline(n, linkStyle, scheme.surfaceContainerHighest)
+        val text = if (override != null) AnnotatedString(override) else state.inline(n, linkStyle, scheme.surfaceContainerHighest, uriHandler::openUri)
         if (text.isNotBlank()) Text(decorateReaderText(text, marker), style = style, modifier = Modifier.fillMaxWidth())
     }
     @Composable fun RenderImage(n: ASTNode) {
