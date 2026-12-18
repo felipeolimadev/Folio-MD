@@ -62,7 +62,7 @@ class FolioMarkdownSelectionTest {
         val progress = mutableStateOf(61f)
         compose.setContent {
             val baseDensity = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides baseDensity.copy(fontScale = fontScale)) {
+            CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density, fontScale)) {
                 val selection = remember { SelectionState() }
                 FolioTheme(darkTheme = dark, reduceMotion = true) {
                     val actions = rememberFolioDockSelectionActions(selection,
