@@ -50,7 +50,7 @@ private val markup = Regex("""(?m)^ {0,3}(#{1,6}\s+|>\s*|[-+*]\s+|\d+[.)]\s+)|[\
 // Some publishers encode section titles as standalone styled paragraphs, not h1–h6.
 private val numberedSection = Regex("""(?i)^(?:part|chapter|section|parte|capítulo|seção)\s+(\d{1,3})([a-z]?)\s*[:.：–—-]\s+.{1,150}$""")
 private val fragmentLink = Regex("""\[([^]\n]+)]\((?:https?://[^\s)#]+)?#[^\s)]+\)""")
-private val explicitHeadingAnchor = Regex("""\{#([^}\s]+)}""")
+private val explicitHeadingAnchor = Regex("""\{#([^\}\s]+)\}""")
 private val htmlAnchorAttribute = Regex("""(?i)\b(?:id|name)\s*=\s*(['\"])(.*?)\1""")
 private val footnoteReferenceLink = Regex(
     """\[[^]]+]\(https://folio\.invalid/#nota-(\d+)\)""",
