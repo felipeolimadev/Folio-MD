@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [material-expressive-android-icu-20261218-01] [main] **Compatibilidade Android:** Escapa chaves literais na regex de âncoras explícitas Markdown para evitar falha do ICU Android e executa uma regressão instrumentada em emulador API 35 antes de publicar. Validação CI pendente.
+
 - [material-expressive-previews-20261218-01] [main] **Previews:** Gera uma galeria HTML a partir das capturas Robolectric e publica `Material-Expressive-Previews.zip` junto ao APK e aos fingerprints. Validação CI pendente.
 
 - [material-expressive-signing-20261218-01] [main] **Correções:** Exige o keystore Material apenas em tarefas que geram ou distribuem APK/AAB; compilação, testes JVM e previews não dependem da chave. Validação CI pendente.
