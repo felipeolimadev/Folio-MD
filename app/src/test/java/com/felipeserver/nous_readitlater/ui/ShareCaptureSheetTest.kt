@@ -384,7 +384,7 @@ class ShareCaptureSheetTest {
         var retries = 0
         var closes = 0
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceMotion = true) {
+            FolioTheme(darkTheme = dark, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("capture-preview")) {
                     ShareOverlayContent(state.value, { retries++ }, { closes++ }, { opened = it }, waveEventId = 1L)
                 }
