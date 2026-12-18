@@ -3,6 +3,8 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [material-expressive-signing-20261218-01] [main] **Correções:** Exige o keystore Material apenas em tarefas que geram ou distribuem APK/AAB; compilação, testes JVM e previews não dependem da chave. Validação CI pendente.
+
 - [material-expressive-cleanup-20261218-01] [main] **Independência:** Remove assets e ferramentas de UI herdados e não utilizados, atualiza créditos, identidade visual, OAuth para o applicationId independente e exige a chave própria de assinatura nos builds distribuíveis. Validação CI pendente.
 
 - [material-expressive-diagnostic-20261218-01] [main] **Testes:** Adiciona rastreamento temporário da rota de links internos e da árvore semântica da navegação para isolar as cinco falhas Robolectric remanescentes. Diagnóstico temporário; validação CI pendente.

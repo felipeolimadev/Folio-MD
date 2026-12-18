@@ -58,9 +58,8 @@ val runtimeGraphOnly = gradle.startParameter.taskNames in listOf(
 )
 val jvmOnly = runtimeGraphOnly ||
     (requestedTasks.isNotEmpty() && requestedTasks.all { it in fastFeedbackTasks })
-val signingRequired = (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" && !jvmOnly) ||
-    requestedTasks.any { it.startsWith("assemble") || it.startsWith("bundle") ||
-        it.startsWith("install") || it.startsWith("package") || it == "build" }
+val signingRequired = requestedTasks.any { it.startsWith("assemble") || it.startsWith("bundle") ||
+    it.startsWith("install") || it.startsWith("package") || it == "build" }
 require(!ciSigningEnabled || file(requireNotNull(ciKeystorePath)).isFile) { "Material Expressive signing keystore missing" }
 require(!signingRequired || ciSigningEnabled) { "A Material Expressive signing keystore is required for distributable builds" }
 
