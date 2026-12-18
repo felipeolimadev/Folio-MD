@@ -40,6 +40,20 @@ class FolioReaderDestinationPreviewTest {
     @Test fun light() = exercise(false, "light")
     @Test fun dark() = exercise(true, "dark")
 
+    @Test fun libraryDestinationLight() = exerciseLibraryDestination(false, "light")
+    @Test fun libraryDestinationDark() = exerciseLibraryDestination(true, "dark")
+
+    private fun exerciseLibraryDestination(dark: Boolean, suffix: String) {
+        compose.setContent { MaterialLibraryDestinationPreview(dark) }
+        compose.onNodeWithText("5 artigos · 4 não lidos", substring = false).assertExists()
+        compose.onNodeWithText("Todos 5", substring = false).assertExists()
+        compose.onNodeWithText("Tim Urban", substring = false).assertExists()
+        compose.onNodeWithText("waitbutwhy.com", substring = false).assertExists()
+        compose.onNodeWithText("NÃO LIDO", substring = false).assertExists()
+        compose.onNodeWithText("LIDO", substring = false).assertExists()
+        capture("library-destination-$suffix")
+    }
+
     @Test fun annotationCardsLight() = exerciseAnnotationCards(false, "light")
     @Test fun annotationCardsDark() = exerciseAnnotationCards(true, "dark")
 
