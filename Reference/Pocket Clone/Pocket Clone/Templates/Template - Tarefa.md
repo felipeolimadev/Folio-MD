@@ -1,55 +1,18 @@
----
-id: TASK-XXX
-title: Título da tarefa
-type: technical
-status: planejado
-phase: M0
-priority: P0
-area: dados
-created: YYYY-MM-DD
-updated: YYYY-MM-DD
-tags:
-  - projeto/reader-local-first
----
+# Tarefa — título
 
-# TASK-XXX — Título da tarefa
+ID ME, prioridade e status (pendente/em execução/validado/bloqueado/fora do escopo).
 
-## Objetivo
-Descrever o objetivo da tarefa em uma frase.
+## Problema e objetivo
+Evidência observada, impacto e referência de SCREEN-SPEC.
 
-## Contexto
-Por que esta tarefa é necessária e em que momento do projeto ela se insere.
+## Implementação
+Componentes oficiais, arquivos, invariantes do core, acessibilidade e movimento.
 
-## Justificativa
-Qual requisito ou decisão motesta esta tarefa.
+## Aceite
+Claro/escuro, fonte 200%, estado real, testes e preview HTML, dispositivo quando possível.
 
-## Escopo
-O que está incluído nesta tarefa.
+## Evidências
+SHA, run, release quando aplicável, pendências; changelog factual.
 
-## Fora de escopo
-O que está explicitamente excluído desta tarefa.
 
-## Critérios de aceitação
-- [ ] Critério 1 verificável.
-- [ ] Critério 2 verificável.
-
-## Dependências
-Lista de tarefas ou componentes dos quais esta depende.
-
-## Requisitos relacionados
-FR-XXX ou NFR-XXX relacionados.
-
-## Componentes afetados
-Quais componentes do sistema serão tocados.
-
-## Estratégia de implementação
-Como a tarefa será executada.
-
-## Testes necessários
-Quais testes devem ser feitos para validar.
-
-## Evidências de conclusão
-Quais arquivos, commits ou resultados comprovam a conclusão.
-
-## Histórico de alterações
-- YYYY-MM-DD: tarefa criada com status planejado.
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/Templates/Template%20-%20Tarefa.md). As propostas anteriores não são instruções ativas.

@@ -1,49 +1,12 @@
-# ADR-0002 — Formato canônico JSON + Markdown
+# ADR-0002 — Formato JSON + Markdown
 
-- **Identificador:** ADR-0002
-- **Título:** Formato canônico JSON + Markdown
-- **Data:** 2026-11-26
-- **Estado:** proposta
-
-## Contexto
-O sistema precisa de um formato comum para representar artigos entre extensão, Android e backend.
-
-## Problema
-Qual formato usar para armazenar e trocar artigos sem criar modelos incompatíveis entre camadas?
-
-## Alternativas avaliadas
-1. **JSON puro:** conteúdo armazenado como string escapada ou base64.
-   - Vantagem: simples de serializar.
-   - Desvantagem: conteúdo não legível diretamente, difícil de versionar.
-2. **Markdown puro:** sem metadados estruturados.
-   - Vantagem: legível.
-   - Desvantagem: não guarda metadados (URL, autor, hash, assets).
-3. **JSON UTF-8 com conteúdo em Markdown:** metadados em JSON, corpo em Markdown dentro do JSON.
-   - Vantagem: metadados estruturados + conteúdo legível.
-   - Desvantagem: requer parsing de JSON para acessar o conteúdo.
+**Status:** Ativa com ressalva (revisão normativa 18/12/2026).
 
 ## Decisão
-Adotar JSON UTF-8 com conteúdo em Markdown (proposta, não aprovada).
+Markdown processado e metadados persistidos, segmentos V2 gzip JSON e packs ZIP conforme código. Não criar contrato genérico novo.
 
-## Justificativa
-Oferece o melhor equilíbrio entre estrutura (metadados) e legibilidade (Markdown), e é portável entre todas as camadas.
+## Consequências e verificação
+Testar restore antigo e integridade, preservar primaryProcessor. O redesenho Material Expressive não autoriza alteração de contrato ou nova infraestrutura. Consulte CORE-RELIABILITY, DRIVE-SYNC e DESIGN na raiz.
 
-## Consequências positivas
-- Mesmo contrato em Android, extensão e backend.
-- Conteúdo legível diretamente.
-- Fácil de exportar/importar.
 
-## Consequências negativas
-- Overhead de parsing JSON.
-- Cuidado com escapes de caracteres especiais no Markdown dentro do JSON.
-
-## Componentes afetados
-- ArticleDocument (contrato de dados).
-- Todas as camadas de persistência.
-
-## Referências
-- [Modelo de Dados](../../04 - Dados e Contratos/Modelo de Dados.md)
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #adr #dados`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/07%20-%20Decis%C3%B5es/ADR/ADR-0002%20-%20Formato%20canonico%20JSON%20Markdown.md). As propostas anteriores não são instruções ativas.

@@ -1,34 +1,12 @@
-# Runbook — Reader Local-First
+# Runbook
 
-## Procedimentos operacionais
+## Direção atual
+Crash: capturar stack trace do package no Android, identificar primeira causa e arquivo, reproduzir e acrescentar regressão real. CI: verificar job que falhou e logs; se publish falhar com build válido, preservar artefato e hash. OAuth: conferir package/certificado/Cloud/consentimento. Assinatura incompatível: preservar biblioteca antes de qualquer ação.
 
-### Falha de sincronização
-1. Verificar se o backend está online.
-2. Verificar conectividade de rede do dispositivo.
-3. Verificar fila de operações pendentes no dispositivo.
-4. Tentar sincronização manual.
+## Critérios e evidência
+Não desinstalar, resetar, mudar branch ou segredo sem autorização. Registrar SHA, ambiente, ação e resultado.
 
-### Backup falhou
-1. Verificar espaço disponível no Object Storage.
-2. Verificar credenciais de acesso ao storage.
-3. Verificar logs do backend.
-4. Reexecutar backup manualmente.
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-### Restauração falhou
-1. Validar chave de recuperação informada.
-2. Validar integridade do backup (SHA-256).
-3. Verificar versão do formato de backup vs. versão do app.
-4. Se corrompido, usar backup anterior válido.
 
-### Artigo não aparece em outro dispositivo
-1. Verificar se o dispositivo de origem enviou o evento (ACK recebido).
-2. Verificar se o dispositivo de destino consultou eventos pendentes.
-3. Verificar WorkManager (proposto) no Android.
-4. Verificar notificações FCM (propostas).
-
-## Observações
-- Este runbook será expandido conforme a implementação avança e problemas reais forem encontrados.
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #operacao #runbook`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/09%20-%20Opera%C3%A7%C3%A3o/Runbook.md). As propostas anteriores não são instruções ativas.

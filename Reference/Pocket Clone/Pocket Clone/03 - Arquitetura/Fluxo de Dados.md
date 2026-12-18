@@ -1,49 +1,12 @@
-# Fluxo de Dados
+# Fluxo de dados
 
-## Fluxo principal — salvar artigo (computador → celular)
+## Direção atual
+Intent/entrada → captura validada → journal WorkManager → extração Klead → commit Room/snapshot/outbox → projeção observável → UI. Leitura carrega Markdown/cache AST, índice e posição; preferências, notas e progresso persistem independentemente. Drive consome outbox, valida bytes e aplica mudanças localmente.
 
-```
-Usuário abre artigo no navegador
-        │
-        ▼
-[Extensão] captura aba atual ──> Readability extrai conteúdo principal ──> Turndown converte HTML→Markdown
-        │                                                                                      │
-        ▼                                                                                      ▼
-Metadados + imagens extraídos                                                          Conteúdo otimizado salvo em IndexedDB
-        │                                                                                      │
-        └───────────────────────────────> Fila de operações pendentes ──────────────────────────┘
-                                                      │
-                                                      ▼ (quando houver conexão)
-                                          [Backend API] recebe artigo ──> grava SyncEvent ──> ACK
-                                                      │
-                                                      ▼
-                                          Dispositivos vinculados notificados (FCM proposto)
-                                                      │
-                                                      ▼
-                                          [Android WorkManager] baixa artigo ──> valida ──> armazena em Room
-                                                      │
-                                                      ▼
-                                          Usuário lê offline
-```
+## Critérios e evidência
+UI não falsifica estado nem executa I/O pesado no main; transações, cancellation e retries preservados.
 
-### Entradas, saídas, componentes, erros e condições de sucesso
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-| Etapa | Entrada | Saída | Componente | Erros possíveis | Condição de sucesso |
-|---|---|---|---|---|---|
-| Captura | URL da aba | HTML da página | Extensão | Página bloqueada, JS necessário | HTML obtido |
-| Extração | HTML | Conteúdo principal | Readability | Página sem conteúdo principal | Conteúdo extraído |
-| Conversão | Conteúdo HTML | Markdown | Turndown | HTML malformado | Markdown válido |
-| Armazenamento local | Markdown + assets | Registro em IndexedDB | Extensão | Sem espaço, quota excedida | Artigo na fila local |
-| Upload | Registro IndexedDB | Artigo no backend | Extensão/Backend | Sem conexão, erro 5xx | ACK recebido |
-| Sincronização | Evento no backend | Artigo no Android | Backend/WorkManager | Falha de rede, conflito | Artigo na Room local |
-| Leitura offline | Registro na Room | Artigo renderizado | Android | Arquivo corrompido | Artigo lido sem rede |
 
----
-
-## Fluxo inverso — salvar artigo (celular → computador)
-
-O mesmo fluxo se aplica no sentido inverso: o Android compartilha um link, o backend processa, e a extensão/navegador recebe a atualização ao abrir.
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #arquitetura #fluxo-de-dados`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/03%20-%20Arquitetura/Fluxo%20de%20Dados.md). As propostas anteriores não são instruções ativas.

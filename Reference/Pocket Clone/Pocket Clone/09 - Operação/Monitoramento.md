@@ -1,22 +1,12 @@
-# Monitoramento — Reader Local-First
+# Monitoramento
 
-## O que será monitorado (proposto)
-- Disponibilidade da API do backend.
-- Taxa de sucesso de sincronização (ACK recebido).
-- Erros de captura na extensão.
-- Falhas de backup e restauração.
-- Uso de armazenamento no Object Storage.
+## Direção atual
+Logs sanitizados para captura/Drive e crash do app. Logcat AndroidRuntime focado no package, FolioSyncV2/FolioGoogleAuth conforme suporte, evidências de CI. Não coletar conteúdo, tokens ou dados pessoais para auditoria visual.
 
-## Alertas (propostos)
-- API fora do ar.
-- Falha repetida de sincronização em um dispositivo.
-- Backup falhou.
-- Erro de autenticação/criptografia.
+## Critérios e evidência
+Testar falhas reais, startup e regressão; medição de jank/latência só com método explícito.
 
-## Observações
-- Nenhuma ferramenta de monitoramento foi escolhida ainda.
-- Métricas específicas serão definidas conforme a implementação avança (NFR-010 desempenho ainda sem limites numéricos definidos).
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #operacao #monitoramento`
+
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/09%20-%20Opera%C3%A7%C3%A3o/Monitoramento.md). As propostas anteriores não são instruções ativas.

@@ -1,45 +1,12 @@
-# ADR-0003 — Readability + Turndown para captura
+# ADR-0003 — Readability + Turndown
 
-- **Identificador:** ADR-0003
-- **Título:** Readability + Turndown para captura
-- **Data:** 2026-11-26
-- **Estado:** proposta
-
-## Contexto
-A extensão do navegador precisa extrair o conteúdo principal de páginas da web e convertê-lo para Markdown.
-
-## Problema
-Quais bibliotecas usar para extração de conteúdo e conversão para Markdown?
-
-## Alternativas avaliadas
-1. **Mozilla Readability + Turndown:** leitura de conteúdo + conversão para Markdown.
-   - Vantagem: padrão da indústria, código aberto.
-   - Desvantagem: Readability pode falhar em páginas complexas.
-2. **Extrator customizado:** regex ou DOM próprio.
-   - Vantagem: controle total.
-   - Desvantagem: alto custo de desenvolvimento e manutenção.
-3. **Firecrawl Local:** extração alternativa para páginas com JavaScript (proposta como alternativa, não como primária).
+**Status:** Superada (revisão normativa 18/12/2026).
 
 ## Decisão
-Adotar Mozilla Readability para extração e Turndown para conversão HTML → Markdown (proposta, não aprovada).
+Klead é extrator atual e JetBrains Markdown + Compose Material é renderer próprio. Não reintroduzir pipeline JS antigo.
 
-## Justificativa
-Readability é o padrão de fato para extração de conteúdo principal; Turndown é amplamente usado para conversão para Markdown.
+## Consequências e verificação
+Fixtures de extração e Markdown, snapshots e reprocessamento explícito. O redesenho Material Expressive não autoriza alteração de contrato ou nova infraestrutura. Consulte CORE-RELIABILITY, DRIVE-SYNC e DESIGN na raiz.
 
-## Consequências positivas
-- Bibliotecas maduras e testadas.
-- Código aberto, sem custo de licenciamento.
 
-## Consequências negativas
-- Pode falhar em páginas que exigem JavaScript pesado (mitigado por Firecrawl Local como alternativa).
-- Manutenção de dependências externas.
-
-## Componentes afetados
-- Extensão do navegador.
-
-## Referências
-- [Captura de Artigos](../../05 - Fluxos/Captura de Artigos.md)
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #adr #captura`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/07%20-%20Decis%C3%B5es/ADR/ADR-0003%20-%20Readability%20Turndown%20para%20captura.md). As propostas anteriores não são instruções ativas.

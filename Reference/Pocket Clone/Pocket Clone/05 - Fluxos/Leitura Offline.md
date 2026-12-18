@@ -1,51 +1,12 @@
-# Fluxo — Leitura Offline
+# Leitura offline
 
-## Descrição
-O usuário lê um artigo salvo sem conexão com a internet. Todo o conteúdo necessário está armazenado localmente no dispositivo.
+## Direção atual
+Texto persistido pode ser lido sem rede; mídia elegível tem aquisição/restore separados. Mostrar status discreto e detalhe em Ajustes, sem confundir conteúdo parcial com artigo completo. Cache AST reconstruível sem reextração.
 
-## Diagrama (Mermaid)
+## Critérios e evidência
+Modo avião após restart, imagem faltante, retry em rede não tarifada, exclusão de órfãos segura, posição e notas preservadas.
 
-```mermaid
-flowchart TD
-    A[Usuário abre o app Android sem internet] --> B[App lista artigos da biblioteca Room]
-    B --> C[Usuário seleciona um artigo]
-    C --> D[App carrega ArticleDocument do Room]
-    D --> E[App renderiza Markdown + assets locais]
-    E --> F[Usuário lê o artigo offline]
-    F --> G[App salva estado de leitura localmente]
-    G -->|quando houver conexão| H[Sincroniza estado com o backend]
-```
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-## Entradas
-- Artigo já salvo no banco local (Room no Android).
-- Ação do usuário (seleção do artigo na biblioteca).
 
-## Saídas
-- Artigo renderizado na tela (Markdown + imagens locais).
-- Estado de leitura atualizado localmente (posição, lido/não lido).
-
-## Componentes envolvidos
-- Aplicativo Android (Jetpack Compose proposto).
-- Banco Room/SQLite local.
-- Cache de assets (imagens locais).
-- WorkManager (proposta, para sincronização posterior).
-
-## Erros possíveis
-- Artigo não foi baixado completamente (falha na captura/sincronização anterior).
-- Asset (imagem) ausente ou corrompido.
-- Banco Room corrompido.
-- Dispositivo sem espaço para novos downloads.
-
-## Condições de sucesso
-- Biblioteca aberta sem conexão.
-- Artigo renderizado completamente offline (texto e imagens locais).
-- Estado de leitura salvo localmente e sincronizado quando houver conexão.
-
-## Cenários negativos
-- **Imagem ausente:** exibir placeholder ou texto alternativo sem quebrar a leitura.
-- **Artigo incompleto:** permitir leitura do conteúdo disponível e avisar que alguns recursos não estão offline.
-- **Banco corrompido:** oferecer restauração a partir do backup.
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #fluxos #offline`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/05%20-%20Fluxos/Leitura%20Offline.md). As propostas anteriores não são instruções ativas.

@@ -1,28 +1,12 @@
-# Status Atual
+# Status atual
 
-## Fase corrente
-**M0 — Fundação documental** — estruturação do vault e documentação do projeto Reader Local-First.
+## Direção atual
+Auditoria física no tema escuro: biblioteca, notas, arquivo, busca, ajustes, leitor, tipografia, índice, menu, filtros e entrada manual observados. Crash ICU corrigido no build 12, abertura do artigo observada. Design completo ainda pendente; Drive indisponível no APK observado, tema claro/seleção/motion não integralmente validados.
 
-## O que está pronto
-- Estrutura de pastas do projeto criada em `03 - Projetos/Pocket Clone/`.
-- Contexto do produto registrado (visão, decisões confirmadas, tecnologias propostas).
-- Stack de tecnologias proposta documentada (não aprovada definitivamente).
+## Critérios e evidência
+Não marcar redesign, sync ou regressão instrumentada como concluídos sem evidência.
 
-## O que está em andamento
-- Criação dos documentos obrigatórios da documentação (painel, produto, requisitos, arquitetura, dados, fluxos, planejamento, decisões, qualidade, operação, histórico, referências, canvas, templates).
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-## O que está bloqueado
-- Implementação de código: aguarda conclusão da documentação de fundação (M0).
-- Definição definitiva de tecnologias: aguarda aprovação via ADR.
 
-## O que falta implementar
-- Todo o aplicativo (Android, extensão, backend).
-- Infraestrutura (Caddy, Object Storage, FCM, etc.).
-- Testes e deploy.
-
-## Métricas (não inventadas)
-Não há métricas de desempenho, cobertura ou prazos definidos nesta fase.
-
----
-**Última atualização:** 2026-11-26  
-**Tag:** `#projeto/reader-local-first`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/00%20-%20Painel/Status%20Atual.md). As propostas anteriores não são instruções ativas.

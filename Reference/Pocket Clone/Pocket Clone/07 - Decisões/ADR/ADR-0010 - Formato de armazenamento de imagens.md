@@ -1,47 +1,12 @@
-# ADR-0010 — Formato de armazenamento de imagens
+# ADR-0010 — Formato de imagens
 
-- **Identificador:** ADR-0010
-- **Título:** Formato de armazenamento de imagens
-- **Data:** 2026-11-26
-- **Estado:** proposta
-
-## Contexto
-Imagens de artigos precisam ser otimizadas para armazenamento local e offline.
-
-## Problema
-Qual formato de imagem usar?
-
-## Alternativas avaliadas
-1. **AVIF:** alta compressão, qualidade boa.
-   - Vantagem: tamanhos pequenos.
-   - Desvantagem: suporte mais limitado em versões antigas do Android.
-2. **WebP:** bom equilíbrio, amplo suporte.
-   - Vantagem: bem suportado no Android e navegadores.
-   - Desvantagem: compressão um pouco inferior ao AVIF.
-3. **Manter original (JPEG/PNG):** sem conversão.
-   - Vantagem: simples, sem perda.
-   - Desvantagem: arquivos maiores.
+**Status:** Ativa com ressalva (revisão normativa 18/12/2026).
 
 ## Decisão
-Usar AVIF ou WebP (proposta, não aprovada — decisão ainda em aberto).
+Preservar raw ref, validar raster/digest, SVG rasterizado seguro e limites; sem migração AVIF/WebP indiscriminada.
 
-## Justificativa
-Ambos reduzem tamanho significativamente. A escolha final depende do suporte alvo no Android.
+## Consequências e verificação
+Testar imagem corrupta, parcial, offline e pack. O redesenho Material Expressive não autoriza alteração de contrato ou nova infraestrutura. Consulte CORE-RELIABILITY, DRIVE-SYNC e DESIGN na raiz.
 
-## Consequências positivas
-- Menor consumo de armazenamento.
-- Download mais rápido.
 
-## Consequências negativas
-- Necessidade de biblioteca de conversão de imagens.
-- Possível necessidade de fallback para formatos mais antigos.
-
-## Componentes afetados
-- Extensão, Android, backend.
-
-## Referências
-- [Otimização de imagens - Fluxo de dados não tem arquivo dedicado; ver Infraestrutura](../../03 - Arquitetura/Infraestrutura.md)
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #adr #imagens`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/07%20-%20Decis%C3%B5es/ADR/ADR-0010%20-%20Formato%20de%20armazenamento%20de%20imagens.md). As propostas anteriores não são instruções ativas.

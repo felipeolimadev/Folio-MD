@@ -1,58 +1,12 @@
-# Estratégia de Testes — Reader Local-First
+# Estratégia de testes
 
-## Abordagem
-A estratégia de testes cobre as camadas do sistema (extensão, Android, backend) com foco em fluxos críticos: captura, leitura offline, sincronização, backup e restauração.
+## Direção atual
+Unitários de regras, Robolectric/Compose para estados e semântica, Roborazzi para previews reais, instrumentação Android para ICU e APIs reais; físico POCO para fluxo, desempenho e movimento. Gate de release assinado separado do resultado de job instrumentado.
 
-## Tipos de teste
+## Critérios e evidência
+Matriz claro/escuro/dinâmico, fontes 200%, IME, Back, offline, restore, migrações; anexar galeria e logs.
 
-### Testes de unidade
-Validam funções isoladas (ex: conversão HTML → Markdown, geração de hash SHA-256, validação de contratos JSON).
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-### Testes de integração
-Validam a interação entre componentes (ex: extensão → IndexedDB, Android → Room, backend → SQLite).
 
-### Testes de ponta a ponta (e2e)
-Validam fluxos completos do usuário (ex: salvar artigo no computador e ler no celular offline).
-
-### Testes de falha
-Validam comportamento em cenários de erro (falha de rede, artigo corrompido, evento duplicado, chave de recuperação perdida).
-
-## Cenários obrigatórios
-
-### Captura
-- Página com conteúdo principal → extração bem-sucedida.
-- Página sem conteúdo principal → aviso ao usuário.
-- Página com JavaScript → tentativa via Firecrawl Local (proposta).
-- Página com imagens → assets baixados e referenciados.
-- Página com tabelas e blocos de código → preservados na conversão.
-- URL duplicada → não cria artigo duplicado.
-
-### Leitura offline
-- Abrir biblioteca sem rede → artigos listados.
-- Abrir artigo salvo → renderizado completamente (texto + imagens locais).
-- Dispositivo offline por longos períodos → leitura continua funcionando.
-
-### Sincronização
-- Enviar artigo PC → celular → aparece no celular.
-- Enviar artigo celular → PC → aparece no PC.
-- Eventos recebidos duas vezes → não duplica artigos (idempotência).
-- Falha de conexão → eventos ficam na fila e retry automático.
-- Conflito de atualização → estratégia de resolução aplicada.
-
-### Backup e restauração
-- Criar backup → arquivo criptografado no Object Storage.
-- Validar integridade → SHA-256 confere.
-- Restaurar em dispositivo novo → biblioteca recuperada.
-- Falha durante restauração → biblioteca não fica inconsistente.
-
-### Segurança
-- API apenas via HTTPS.
-- Backup criptografado.
-- Chave de recuperação necessária para descriptografia.
-
-## Critérios de conclusão
-Uma funcionalidade só é considerada concluída quando os testes definidos foram executados e passaram, com evidência registrada.
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #qualidade #testes`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/08%20-%20Qualidade/Estrat%C3%A9gia%20de%20Testes.md). As propostas anteriores não são instruções ativas.

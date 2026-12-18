@@ -1,22 +1,12 @@
-# Deploy — Reader Local-First
+# Deploy
 
-## Estratégia de deploy (proposta)
-Não há deploy realizado ainda. O documento será preenchido conforme a implementação avança.
+## Direção atual
+Distribuição atual é GitHub Releases com APK assinado, hashes, certificado e galeria quando gerada. Workflow dispatch main; validar SHA, lint, assinatura e package; testar instalação in-place.
 
-## Componentes a implantar
-- Backend API (Go, proposta).
-- Proxy reverso (Caddy, proposto).
-- Object Storage compatível com S3 (proposto).
-- Extensão para Chrome Web Store.
-- Aplicativo Android para distribuição.
+## Critérios e evidência
+Se publish HTTP 403, recuperar artefato validado e diagnosticar autorização; sem backend deploy, servidor ou Play Store prometidos.
 
-## Passos planejados
-1. Configurar pipeline de CI/CD (TASK-056).
-2. Configurar Caddy com TLS (TASK-055).
-3. Fazer deploy em ambiente de homologação (TASK-057).
-4. Validar em homologação.
-5. Fazer deploy em produção (usuários piloto).
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #operacao #deploy`
+
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/09%20-%20Opera%C3%A7%C3%A3o/Deploy.md). As propostas anteriores não são instruções ativas.

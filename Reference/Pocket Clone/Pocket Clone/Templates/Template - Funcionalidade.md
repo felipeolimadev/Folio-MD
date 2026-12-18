@@ -1,30 +1,15 @@
-# Funcionalidade: Nome da Funcionalidade
+# Funcionalidade — nome
 
-## Descrição
-O que a funcionalidade faz.
+ID ME/RF, objetivo de usuário, destino e entrada/saída.
 
-## Requisito relacionado
-FR-XXX.
+## Interface
+Componentes oficiais, hierarquia, estados vazio/loading/erro/sucesso, tema claro/escuro, fonte 200%, foco/Back/IME.
 
-## Estado
-planejado | em_andamento | concluida | bloqueada | descartada
+## Contrato
+Estado persistido, ações, cancelamento, dados que não mudam.
 
-## Componente
-Qual componente implementa esta funcionalidade.
+## Aceite
+Casos testáveis, preview antes/depois e evidência Android.
 
-## Critérios de aceitação
-- [ ] Critério 1.
-- [ ] Critério 2.
 
-## Tarefas relacionadas
-TASK-XXX, TASK-YYY.
-
-## Testes
-Quais testes validam esta funcionalidade.
-
-## Evidências
-Onde encontrar a implementação e os testes.
-
----
-**Maturidade:** planejado · Última atualização: YYYY-MM-DD  
-**Tag:** `#projeto/reader-local-first #funcionalidade`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/Templates/Template%20-%20Funcionalidade.md). As propostas anteriores não são instruções ativas.

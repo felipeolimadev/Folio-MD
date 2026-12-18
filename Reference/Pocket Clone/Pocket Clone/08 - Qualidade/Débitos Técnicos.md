@@ -1,15 +1,12 @@
-# Débitos Técnicos
+# Débitos técnicos
 
-Nenhum débito técnico foi identificado ainda. O projeto está na fase de documentação (M0); nenhuma implementação foi iniciada.
+## Direção atual
+Mapear tokens ópticos legados para papéis Material e remover adaptadores obsoletos com segurança. Separar strings técnicas, alinhar insets, responsividade, preview real e testes Android. Débitos de sync físico, OAuth, offline, backup e TTS permanecem.
 
-Quando débitos técnicos forem identificados, deverão ser registrados com:
-- Identificador (TECH-DEBT-001, ...).
-- Descrição.
-- Localização (componente/arquivo).
-- Impacto.
-- Esforço estimado para correção.
-- Estado (identificado, planejado para correção, corrigido).
+## Critérios e evidência
+Não fazer refactor de persistência, dependências ou assinaturas por conveniência visual. Priorizar TODO.
 
----
-**Maturidade:** vazio (fase inicial) · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #qualidade #tecnico`
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
+
+
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/08%20-%20Qualidade/D%C3%A9bitos%20T%C3%A9cnicos.md). As propostas anteriores não são instruções ativas.

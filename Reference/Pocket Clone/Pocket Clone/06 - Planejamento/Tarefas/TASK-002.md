@@ -1,58 +1,14 @@
----
-id: TASK-002
-title: Documentar visão do produto e escopo MVP
-type: technical
-status: planejado
-phase: M0
-priority: P1
-area: produto
-created: 2026-11-26
-updated: 2026-11-26
-tags:
-  - projeto/reader-local-first
-  - fundacao
----
+# TASK-002 — Definir visão e escopo
 
-# TASK-002 — Documentar visão do produto e escopo MVP
+**Rastreabilidade:** ME-01. **Estado:** revisar e validar; não implica nova implementação nem conclusão.
 
-## Objetivo
-Documentar visão do produto e escopo MVP
+## Direção atual
+Leitura editorial local-first, identidade Material Expressive oficial; preservar funcionalidades.
 
-## Contexto
-Parte do planejamento do projeto Reader Local-First. Estado inicial: planejado, ainda não iniciado.
+## Critério de aceite
+Revisão da visão e de cada tela.
 
-## Justificativa
-Necessário para entregar o escopo definido em [Escopo e MVP](../../01 - Produto/Escopo e MVP.md).
+A autoridade para prioridade e implementação é [TODO](https://github.com/felipeolimadev/material-expressive/blob/main/TODO.md), [DESIGN](https://github.com/felipeolimadev/material-expressive/blob/main/docs/DESIGN.md) e [VALIDATION](https://github.com/felipeolimadev/material-expressive/blob/main/docs/VALIDATION.md). Preservar contratos, não duplicar backlog.
 
-## Escopo
-Documentar visão do produto e escopo MVP
 
-## Fora de escopo
-Qualquer implementação que não esteja diretamente relacionada a este item.
-
-## Critérios de aceitação
-- [ ] Tarefa implementada e comprovada.
-- [ ] Critérios específicos atendidos.
-- [ ] Documentação relacionada atualizada.
-- [ ] Evidência de conclusão registrada.
-
-## Dependências
-Nenhuma definida ainda.
-
-## Requisitos relacionados
-A ser preenchido conforme rastreabilidade em [Matriz de Rastreabilidade](../../02 - Requisitos/Matriz de Rastreabilidade.md).
-
-## Componentes afetados
-A ser definido na implementação.
-
-## Estratégia de implementação
-A ser definida ao iniciar a tarefa.
-
-## Testes necessários
-A ser definido ao iniciar a tarefa.
-
-## Evidências de conclusão
-A serem registradas ao concluir a tarefa.
-
-## Histórico de alterações
-- 2026-11-26: tarefa criada com status planejado.
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/06%20-%20Planejamento/Tarefas/TASK-002.md). As propostas anteriores não são instruções ativas.

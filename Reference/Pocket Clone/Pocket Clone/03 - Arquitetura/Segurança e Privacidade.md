@@ -1,34 +1,12 @@
-# Segurança e Privacidade
+# Segurança e privacidade
 
-## Comunicação
-- Toda comunicação entre clientes e backend usa **HTTPS** (TLS terminado pelo Caddy, proposto).
-- Não há envio de dados sensíveis em texto claro.
+## Direção atual
+Local-first, appDataFolder opcional, validação HTTPS e DNS público na mídia, limites de arquivos, digest e validação de formato. OAuth Credential Manager com RS256/claims/nonce e logs sanitizados. Nunca enviar seleção sem ação do usuário. Segredos somente em configuração autorizada.
 
-## Autenticação
-- Cadastro e autenticação de dispositivos (mecanismo a definir — proposta).
-- Cada dispositivo é vinculado ao usuário.
+## Critérios e evidência
+Não resetar dados nem autorizações; testar payload malformado, troca de conta, replay, zip e URL privados. Sem prometer criptografia ponta a ponta não verificada.
 
-## Armazenamento local
-- Artigos e metadados são armazenados localmente (IndexedDB, Room).
-- O dispositivo é responsável pela segurança de seus dados locais.
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-## Backup
-- Cópia criptografada da biblioteca mantida em Object Storage (proposto).
-- Algoritmos propostos: **AES-256-GCM** ou **XChaCha20-Poly1305**.
-- Chave de recuperação gerenciada pelo usuário.
-- Backup incremental e criptografado.
 
-## Integridade
-- Hash **SHA-256** (proposto) para artigos e manifestos de backup.
-- Detecção de corrupção na restauração.
-
-## Privacidade
-- Não é rede social: não há perfis públicos nem compartilhamento social de artigos.
-- Dados não são vendidos nem compartilhados com terceiros (princípio de design).
-
-## Estado das decisões
-Todas as escolhas de criptografia e segurança estão marcadas como **propostas** até aprovação via ADR.
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #arquitetura #seguranca`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/03%20-%20Arquitetura/Seguran%C3%A7a%20e%20Privacidade.md). As propostas anteriores não são instruções ativas.

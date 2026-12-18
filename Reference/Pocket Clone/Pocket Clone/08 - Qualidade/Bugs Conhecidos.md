@@ -1,16 +1,12 @@
-# Bugs Conhecidos
+# Bugs e limitações conhecidas
 
-Nenhum bug foi registrado ainda. O projeto está na fase de documentação (M0); nenhuma implementação foi iniciada.
+## Direção atual
+Auditados em escuro: contraste baixo de chips/contador, densidade da biblioteca, sobreposição da navegação/busca/IME, labels tipográficos truncados, sheet de links alta, separador Markdown literal, inconsistência de ajustes e estados vazios. Crash ICU corrigido no build 12 e não reproduzido na abertura observada; regressão instrumentada não confirmada. Drive indisponível no APK observado.
 
-Quando bugs forem encontrados, deverão ser registrados com:
-- Identificador (BUG-001, BUG-002, ...).
-- Descrição.
-- Passos para reproduzir.
-- Componente afetado.
-- Gravidade.
-- Estado (aberto, em correção, corrigido, fechado).
-- Evidência.
+## Critérios e evidência
+Reproduzir em SHA e dispositivo, separar bug confirmado de hipótese. Testar claro, seleção, sync e motion.
 
----
-**Maturidade:** vazio (fase inicial) · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #qualidade #bugs`
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
+
+
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/08%20-%20Qualidade/Bugs%20Conhecidos.md). As propostas anteriores não são instruções ativas.

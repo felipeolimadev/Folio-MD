@@ -1,29 +1,12 @@
-# Matriz de Testes
+# Matriz de testes
 
-| Área | Cenário | Tipo de teste | Estado | Evidência |
-|---|---|---|---|---|
-| Captura | Página com conteúdo principal | Unidade / Integração | Planejado | — |
-| Captura | Página sem conteúdo principal | Unidade | Planejado | — |
-| Captura | Página com JavaScript | Integração | Planejado | — |
-| Captura | Página com imagens | Integração | Planejado | — |
-| Captura | Página com tabelas e código | Integração | Planejado | — |
-| Captura | URL duplicada | Integração | Planejado | — |
-| Leitura offline | Biblioteca aberta sem rede | e2e | Planejado | — |
-| Leitura offline | Artigo renderizado offline | e2e | Planejado | — |
-| Sincronização | Artigo PC → celular | e2e | Planejado | — |
-| Sincronização | Artigo celular → PC | e2e | Planejado | — |
-| Sincronização | Evento duplicado | Unidade / Integração | Planejado | — |
-| Sincronização | Falha de conexão | Falha | Planejado | — |
-| Sincronização | Conflito de atualização | Falha / Integração | Planejado | — |
-| Backup | Criar backup criptografado | Integração | Planejado | — |
-| Backup | Validar SHA-256 | Unidade | Planejado | — |
-| Restauração | Restaurar em dispositivo novo | e2e | Planejado | — |
-| Restauração | Falha durante restauração | Falha | Planejado | — |
-| Segurança | API apenas via HTTPS | Integração | Planejado | — |
-| Segurança | Backup criptografado | Integração | Planejado | — |
+## Direção atual
+ME-01 cores/contraste; ME-02 abas/foco/IME; ME-03 lista e busca; ME-04 Markdown e posição; ME-05 preset/seleção; ME-06 notas e arquivo; ME-07 ajustes e erro; ME-08 share/link; ME-09 motion/reduce; ME-10 startup/ICU/assinatura. Variantes vazio, longo, erro, offline e 200% fonte.
 
-**Estado:** todos `Planejado` — nenhum teste executado ainda.
+## Critérios e evidência
+Para cada célula registrar estado real e evidência, não substituir casos por contagem total.
 
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #qualidade #matriz-de-testes`
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
+
+
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/08%20-%20Qualidade/Matriz%20de%20Testes.md). As propostas anteriores não são instruções ativas.

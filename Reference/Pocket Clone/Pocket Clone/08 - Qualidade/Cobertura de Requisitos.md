@@ -1,27 +1,12 @@
-# Cobertura de Requisitos
+# Cobertura de requisitos
 
-Conecta cada requisito aos respectivos testes.
+## Direção atual
+Rastrear RF e ME por teste JVM, Android, visual ou físico. CI 9 passou mas não detectou ICU; build 12 compilou e publicou, smoke leitor bem-sucedido. Não assumir cobertura total a partir disso.
 
-| Requisito | Teste relacionado | Estado |
-|---|---|---|
-| FR-001 Captura automática | Capturar artigo de página HTML | Planejado |
-| FR-002 Extração de conteúdo | Página sem conteúdo principal | Planejado |
-| FR-003 Conversão Markdown | Conversão de página HTML complexa | Planejado |
-| FR-004 Armazenamento local | Abrir artigo sem rede | Planejado |
-| FR-005 Leitura offline | Dispositivo offline | Planejado |
-| FR-006 Sincronização | Enviar artigo PC → celular | Planejado |
-| FR-006 Sincronização | Eventos recebidos duas vezes | Planejado |
-| FR-007 Imagens e recursos | Página com imagens | Planejado |
-| FR-008 Estado de leitura | Sincronizar estado de leitura | Planejado |
-| FR-009 Favoritos/tags/arquivamento | (não definido) | Planejado |
-| FR-010 Backup | Criar backup | Planejado |
-| FR-010 Backup | Corrupção de arquivos | Planejado |
-| FR-011 Restauração | Restaurar biblioteca | Planejado |
-| NFR-002 Privacidade | (não definido) | Planejado |
-| NFR-003 Integridade | SHA-256 de artigos e backups | Planejado |
-| NFR-004 Recuperação de falhas | Falha durante a restauração | Planejado |
-| NFR-005 Segurança | API apenas via HTTPS | Planejado |
+## Critérios e evidência
+Marcar cada caso como passou/falhou/não executado e anexar log/captura/commit.
 
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #qualidade #cobertura`
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
+
+
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/08%20-%20Qualidade/Cobertura%20de%20Requisitos.md). As propostas anteriores não são instruções ativas.

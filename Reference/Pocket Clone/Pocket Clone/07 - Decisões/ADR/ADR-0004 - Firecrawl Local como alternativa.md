@@ -1,44 +1,12 @@
-# ADR-0004 — Firecrawl Local como extração alternativa
+# ADR-0004 — Firecrawl Local
 
-- **Identificador:** ADR-0004
-- **Título:** Firecrawl Local como extração alternativa
-- **Data:** 2026-11-26
-- **Estado:** proposta
-
-## Contexto
-Algumas páginas da web dependem de JavaScript para renderizar o conteúdo, o que Readability pode não conseguir extrair.
-
-## Problema
-Como capturar conteúdo de páginas que exigem JavaScript?
-
-## Alternativas avaliadas
-1. **Firecrawl Local:** execução local de navegador headless para renderização.
-   - Vantagem: renderiza JavaScript.
-   - Desvantagem: mais pesado, consome mais recursos.
-2. **Não suportar páginas com JavaScript:** aceitar limitação.
-   - Vantagem: simplicidade.
-   - Desvantagem: muitos artigos modernos não seriam capturáveis.
+**Status:** Fora do escopo (revisão normativa 18/12/2026).
 
 ## Decisão
-Usar Firecrawl Local como mecanismo alternativo de extração (proposta, não aprovada).
+Não adicionar serviço de extração ou bypass de autenticação/paywall; usar captura e políticas existentes.
 
-## Justificativa
-Garante cobertura de páginas modernas sem tornar a captura primária dependente de um processo pesado.
+## Consequências e verificação
+Casos sem artigo geram erro recuperável. O redesenho Material Expressive não autoriza alteração de contrato ou nova infraestrutura. Consulte CORE-RELIABILITY, DRIVE-SYNC e DESIGN na raiz.
 
-## Consequências positivas
-- Captura de páginas com JavaScript.
-- Readability continua como primária (mais leve).
 
-## Consequências negativas
-- Maior consumo de recurso quando usado.
-- Complexidade adicional de manter dois caminhos de extração.
-
-## Componentes afetados
-- Extensão do navegador.
-
-## Referências
-- [Captura de Artigos](../../05 - Fluxos/Captura de Artigos.md)
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #adr #captura`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/07%20-%20Decis%C3%B5es/ADR/ADR-0004%20-%20Firecrawl%20Local%20como%20alternativa.md). As propostas anteriores não são instruções ativas.

@@ -1,40 +1,18 @@
-# ADR-XXXX — Título da Decisão
+# ADR — título
 
-- **Identificador:** ADR-XXXX
-- **Título:** Título da Decisão
-- **Data:** YYYY-MM-DD
-- **Estado:** proposta
+Status: proposta / aceita / superada / fora do escopo.
 
 ## Contexto
-Descrever o contexto que levou a esta decisão.
-
-## Problema
-Qual problema específico esta decisão resolve.
-
-## Alternativas avaliadas
-1. Alternativa A — vantagens e desvantagens.
-2. Alternativa B — vantagens e desvantagens.
+Problema observado e requisito ME/RF.
 
 ## Decisão
-Qual alternativa foi escolhida (ou "em aberto" se ainda não decidido).
+Componente oficial/API, alternativa, efeito nos dados e identidade da edição.
 
-## Justificativa
-Por que esta alternativa foi escolhida.
+## Consequências
+Contraste, acessibilidade, insets, movimento, desempenho, compatibilidade e risco.
 
-## Consequências positivas
-O que melhora com esta decisão.
+## Validação
+SHA, teste, captura real, limitações e autorização quando necessária.
 
-## Consequências negativas
-O que piora ou os riscos introduzidos.
 
-## Componentes afetados
-Quais componentes do sistema são impactados.
-
-## Referências
-Links para documentos relacionados.
-
-> **Estado:** substitua `proposta` por `aceita`, `rejeitada` ou `substituída` quando a decisão for formalmente aprovada ou descartada.
-
----
-**Maturidade:** proposta · Última atualização: YYYY-MM-DD  
-**Tag:** `#projeto/reader-local-first #adr`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/Templates/Template%20-%20ADR.md). As propostas anteriores não são instruções ativas.

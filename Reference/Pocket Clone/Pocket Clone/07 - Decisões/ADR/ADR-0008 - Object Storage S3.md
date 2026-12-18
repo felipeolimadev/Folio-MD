@@ -1,43 +1,12 @@
-# ADR-0008 — Object Storage compatível com S3
+# ADR-0008 — Object Storage S3
 
-- **Identificador:** ADR-0008
-- **Título:** Object Storage compatível com S3
-- **Data:** 2026-11-26
-- **Estado:** proposta
-
-## Contexto
-Backups criptografados precisam de um local de armazenamento durável.
-
-## Problema
-Onde armazenar os backups?
-
-## Alternativas avaliadas
-1. **Object Storage compatível com S3:** MinIO, AWS S3, ou similar.
-   - Vantagem: durável, acessível via HTTP, padrão da indústria.
-   - Desvantagem: custo ou infraestrutura adicional.
-2. **Armazenamento local no servidor de backend.**
-   - Vantagem: simples.
-   - Desvantagem: não durável se o servidor falhar, não é offsite.
+**Status:** Fora do escopo (revisão normativa 18/12/2026).
 
 ## Decisão
-Usar Object Storage compatível com S3 (proposta, não aprovada).
+Mídia local e Drive V2 conforme contrato, sem S3.
 
-## Justificativa
-Durabilidade e possibilidade de armazenamento offsite para backups.
+## Consequências e verificação
+Não alterar storage por design; validar packs/digests. O redesenho Material Expressive não autoriza alteração de contrato ou nova infraestrutura. Consulte CORE-RELIABILITY, DRIVE-SYNC e DESIGN na raiz.
 
-## Consequências positivas
-- Backups duráveis.
-- Acesso via API padronizada.
 
-## Consequências negativas
-- Custo de armazenamento ou necessidade de auto-hospedar (ex.: MinIO).
-
-## Componentes afetados
-- Backend, fluxo de backup e restauração.
-
-## Referências
-- [Backup e Restauração](../../05 - Fluxos/Backup e Restauração.md)
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #adr #infraestrutura`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/07%20-%20Decis%C3%B5es/ADR/ADR-0008%20-%20Object%20Storage%20S3.md). As propostas anteriores não são instruções ativas.

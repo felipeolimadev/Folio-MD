@@ -1,58 +1,14 @@
----
-id: TASK-007
-title: Criar Canvas Mapa Geral
-type: technical
-status: planejado
-phase: M0
-priority: P1
-area: canvas
-created: 2026-11-26
-updated: 2026-11-26
-tags:
-  - projeto/reader-local-first
-  - fundacao
----
+# TASK-007 — Mapa de fluxos
 
-# TASK-007 — Criar Canvas Mapa Geral
+**Rastreabilidade:** ME-02. **Estado:** revisar e validar; não implica nova implementação nem conclusão.
 
-## Objetivo
-Criar Canvas Mapa Geral
+## Direção atual
+Documentar captura → biblioteca → leitor → notas/arquivo; busca e Back.
 
-## Contexto
-Parte do planejamento do projeto Reader Local-First. Estado inicial: planejado, ainda não iniciado.
+## Critério de aceite
+Navegação e foco por destino.
 
-## Justificativa
-Necessário para entregar o escopo definido em [Escopo e MVP](../../01 - Produto/Escopo e MVP.md).
+A autoridade para prioridade e implementação é [TODO](https://github.com/felipeolimadev/material-expressive/blob/main/TODO.md), [DESIGN](https://github.com/felipeolimadev/material-expressive/blob/main/docs/DESIGN.md) e [VALIDATION](https://github.com/felipeolimadev/material-expressive/blob/main/docs/VALIDATION.md). Preservar contratos, não duplicar backlog.
 
-## Escopo
-Criar Canvas Mapa Geral
 
-## Fora de escopo
-Qualquer implementação que não esteja diretamente relacionada a este item.
-
-## Critérios de aceitação
-- [ ] Tarefa implementada e comprovada.
-- [ ] Critérios específicos atendidos.
-- [ ] Documentação relacionada atualizada.
-- [ ] Evidência de conclusão registrada.
-
-## Dependências
-Nenhuma definida ainda.
-
-## Requisitos relacionados
-A ser preenchido conforme rastreabilidade em [Matriz de Rastreabilidade](../../02 - Requisitos/Matriz de Rastreabilidade.md).
-
-## Componentes afetados
-A ser definido na implementação.
-
-## Estratégia de implementação
-A ser definida ao iniciar a tarefa.
-
-## Testes necessários
-A ser definido ao iniciar a tarefa.
-
-## Evidências de conclusão
-A serem registradas ao concluir a tarefa.
-
-## Histórico de alterações
-- 2026-11-26: tarefa criada com status planejado.
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/06%20-%20Planejamento/Tarefas/TASK-007.md). As propostas anteriores não são instruções ativas.

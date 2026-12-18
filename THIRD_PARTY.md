@@ -1,4 +1,6 @@
-# Atribuições de terceiros — Material Expressive
+# Licenças e atribuições — Material Expressive
+
+> Documento de atribuição, não especificação de design. As licenças, inventário e avisos existentes são preservados; conferir dependências resolvidas antes de qualquer alteração.
 
 Esta edição independente do Folio usa **Jetpack Compose + Material 3 Expressive oficial** como base de toda a interface, com layouts e composições específicos do app. O renderer Markdown é código do próprio aplicativo sobre a AST de JetBrains Markdown. Não são dependências de runtime: NOUS Design System, Artefact, Haze, Backdrop, AndroidLiquidGlass, Kyant Shapes, LiquidTracker, bot-avatars, Lucide/Feather ou Compose Multiplatform Markdown Renderer.
 

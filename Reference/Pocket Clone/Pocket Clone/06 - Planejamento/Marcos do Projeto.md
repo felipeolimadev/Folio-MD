@@ -1,18 +1,12 @@
-# Marcos do Projeto
+# Marcos do projeto
 
-| Marco | Foco | Critérios de conclusão | Estado |
-|---|---|---|---|
-| M0 | Fundação documental | Vault organizado, arquitetura, requisitos, contratos, canvas | Em andamento |
-| M1 | Modelo universal de dados | ArticleDocument, LibraryEntry, Asset, schemas, exemplos, testes de validação | Planejado |
-| M2 | Captura local no navegador | Extensão, Readability, Turndown, IndexedDB, captura automática | Planejado |
-| M3 | Leitor Android offline | App, Room, renderização Markdown, leitura offline, biblioteca | Planejado |
-| M4 | Backend e sincronização | API REST, dispositivos, eventos, ACK, sync bidirecional, retry | Planejado |
-| M5 | Recursos e armazenamento | Imagens, compressão, deduplicação, Object Storage, controle de espaço | Planejado |
-| M6 | Segurança e recuperação | Criptografia, chaves de recuperação, backup, restauração | Planejado |
-| M7 | Estabilização | Testes de integração, falhas de rede, performance, acessibilidade, deploy | Planejado |
+## Direção atual
+M0: documentação normativa e auditoria escura; M1: cor/forma/layout/navegação; M2: biblioteca e leitor; M3: destinos e estados secundários; M4: motion/acessibilidade; M5: validação Android e release. Nenhum marco deve ser marcado concluído só por proposta.
 
-**Nota:** todos os marcos além de M0 estão marcados como `Planejado` — nenhuma implementação foi iniciada ainda.
+## Critérios e evidência
+Cada marco exige diffs e evidência real; preservar branch main e não bloquear dados.
 
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #marcos #planejamento`
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
+
+
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/06%20-%20Planejamento/Marcos%20do%20Projeto.md). As propostas anteriores não são instruções ativas.

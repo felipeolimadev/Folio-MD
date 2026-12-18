@@ -1,82 +1,12 @@
-# Asset v1 — Contrato de Dados
+# Asset — contrato de referência
 
-**Status:** rascunho técnico sujeito à revisão.
+## Direção atual
+Mídia persistida com raw ref do Markdown, bytes raster validados, MIME/digest e pack Drive quando aplicável. URL absoluta é usada somente para fetch. Capa/preview segue política própria; não confundir imagem em cache Coil com offline persistente.
 
-## id
-Identificador único do asset.
+## Critérios e evidência
+Testar limites, MIME real, digest, SVG rasterizado, revisão/tombstone e offline parcial; consulte CORE e DRIVE.
 
-```json
-"id": "asset-001"
-```
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-## articleId
-Artigo ao qual o asset pertence.
 
-```json
-"articleId": "550e8400-e29b-41d4-a716-446655440000"
-```
-
-## url
-URL original do recurso na página.
-
-```json
-"url": "https://exemplo.com.br/img/capa.jpg"
-```
-
-## localPath
-Caminho local do arquivo baixado no dispositivo (relativo ao diretório da biblioteca).
-
-```json
-"localPath": "assets/article-001/capa.webp"
-```
-
-## mimeType
-Tipo MIME do recurso.
-
-```json
-"mimeType": "image/webp"
-```
-
-## sizeBytes
-Tamanho do arquivo em bytes.
-
-```json
-"sizeBytes": 45210
-```
-
-## sha256
-Hash SHA-256 do arquivo para verificação de integridade.
-
-```json
-"sha256": "e3b0c44298fc1c149afbf4c8996fb924..."
-```
-
-## width / height (opcional)
-Dimensões da imagem, quando aplicável.
-
-```json
-"width": 1200,
-"height": 630
-```
-
----
-
-### Exemplo JSON completo (válido)
-
-```json
-{
-  "id": "asset-001",
-  "articleId": "550e8400-e29b-41d4-a716-446655440000",
-  "url": "https://exemplo.com.br/img/capa.jpg",
-  "localPath": "assets/article-001/capa.webp",
-  "mimeType": "image/webp",
-  "sizeBytes": 45210,
-  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "width": 1200,
-  "height": 630
-}
-```
-
----
-**Maturidade:** rascunho técnico (proposta) · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #dados #contratos #asset`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/04%20-%20Dados%20e%20Contratos/Asset%20v1.md). As propostas anteriores não são instruções ativas.

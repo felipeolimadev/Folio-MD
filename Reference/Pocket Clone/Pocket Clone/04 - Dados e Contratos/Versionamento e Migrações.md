@@ -1,27 +1,12 @@
-# Versionamento e Migrações
+# Versionamento e migrações
 
-## Versionamento dos contratos
-Cada contrato de dados (ArticleDocument, LibraryEntry, Asset, etc.) tem uma versão indicada no nome do arquivo (ex.: `ArticleDocument v1.md`).
+## Direção atual
+Preservar Room 16 e migrações históricas existentes. Backup FORMAT_VERSION=1 e namespace V2 são contratos distintos; nomes internos antigos não são identidade visual. Alterações aditivas só por requisito explícito, com fixtures e upgrade físico.
 
-- Mudanças que quebram compatibilidade exigem novo plano de migração.
-- Mudanças aditivas (campos opcionais novos) devem manter retrocompatibilidade.
+## Critérios e evidência
+Sem fallbackToDestructiveMigration, sem apagar V1/Drive nem desinstalar para testar; verificar restore e assinatura.
 
-## Versionamento do backup
-O `BackupManifest` inclui um campo `version` que identifica o formato do backup. Backups de versões antigas devem ser migrados antes da restauração.
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-## Migrações
-Quando o modelo de dados muda:
-1. Criar um ADR documentando a mudança.
-2. Escrever scripts de migração para cada camada (IndexedDB, Room, SQLite do servidor).
-3. Testar migração com dados reais e sintéticos.
-4. Registrar a migração no changelog.
 
-## Estratégia de migração (proposta)
-- **Android (Room):** usar migrations do Room entre versões do banco.
-- **Extensão (IndexedDB):** versão do banco de dados com `onupgradeneeded`.
-- **Backend (SQLite):** scripts SQL de migração versionados.
-- **Backup:** ler o `version` do `BackupManifest` e aplicar migrações antes de restaurar.
-
----
-**Maturidade:** rascunho técnico (proposta) · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #dados #contratos #migracao`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/04%20-%20Dados%20e%20Contratos/Versionamento%20e%20Migra%C3%A7%C3%B5es.md). As propostas anteriores não são instruções ativas.

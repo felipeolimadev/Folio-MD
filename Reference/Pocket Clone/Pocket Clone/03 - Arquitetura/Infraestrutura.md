@@ -1,47 +1,12 @@
 # Infraestrutura
 
-## Servidor (backend)
-- Aplicação em **Go** (proposta).
-- Banco de dados **SQLite** (proposto).
-- Proxy reverso **Caddy** (proposto) com terminação TLS.
-- Hospedagem a definir.
+## Direção atual
+GitHub Actions no repositório independente: Kotlin/JVM, Roborazzi + HTML, lint/assembleRelease, verificação de assinatura, job Android API 35 paralelo e release. Ambiente físico POCO para smoke; Drive é serviço opcional do usuário. Sem infraestrutura Go/Caddy/S3 aprovada.
 
-## Armazenamento de objetos
-- **Object Storage compatível com S3** (proposto) para backups e possivelmente assets.
-- Provedor ou auto-hospedagem a definir.
+## Critérios e evidência
+Usar secrets/vars corretos, SHA de build, artefatos e resultados por job; não alegar sucesso de emulador a partir de publish.
 
-## Notificações
-- **Firebase Cloud Messaging** (proposto) para notificar dispositivos de novos artigos.
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-## Compressão
-- **Zstandard** (proposto) para compressão textual de artigos e backups.
 
-## Imagens
-- Formatos **AVIF / WebP** (propostos) para otimização de imagens dos artigos.
-
-## Resumo da pilha proposta (não aprovada)
-| Camada | Tecnologia | Status |
-|---|---|---|
-| Cliente Android | Kotlin + Jetpack Compose | Proposto |
-| Banco Android | Room / SQLite | Proposto |
-| Extensão | TypeScript | Proposto |
-| Banco extensão | IndexedDB | Proposto |
-| Extração | Mozilla Readability | Proposto |
-| Conversão | Turndown | Proposto |
-| Extração alternativa | Firecrawl Local | Proposto |
-| Backend | Go | Proposto |
-| API | REST + HTTPS | Proposto |
-| Banco servidor | SQLite | Proposto |
-| Proxy reverso | Caddy | Proposto |
-| Notificações | Firebase Cloud Messaging | Proposto |
-| Sincronização bg | WorkManager | Proposto |
-| Compressão | Zstandard | Proposto |
-| Imagens | AVIF / WebP | Proposto |
-| Armazenamento | Object Storage S3 | Proposto |
-| Backup | Incremental + criptografado | Proposto |
-| Integridade | SHA-256 | Proposto |
-| Criptografia | AES-256-GCM / XChaCha20-Poly1305 | Proposto |
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #arquitetura #infraestrutura`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/03%20-%20Arquitetura/Infraestrutura.md). As propostas anteriores não são instruções ativas.

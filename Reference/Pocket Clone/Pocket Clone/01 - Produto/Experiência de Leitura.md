@@ -1,30 +1,12 @@
-# Experiência de Leitura
+# Experiência de leitura
 
-## Interface minimalista
-- Ausência de anúncios, pop-ups, barras laterais e elementos de navegação da página original.
-- Foco exclusivo no texto do artigo e nas imagens essenciais.
-- Navegação simples entre artigos da biblioteca.
+## Direção atual
+Texto é protagonista: cabeçalho compacto, tipografia editorial configurável, progresso discreto expansível, toolbar contextual de ações, índice com hierarquia, busca e seleção acessíveis. Preservar links, notas de rodapé, imagens, posição e maior progresso. Remover linguagem interna e metadados técnicos do fluxo principal.
 
-## Tipografia
-- Fontes escolhidas para conforto na leitura prolongada.
-- Tamanho de texto, espaçamento entre linhas e contraste adequados.
-- Possibilidade de ajuste de tamanho da fonte pelo usuário.
+## Critérios e evidência
+Testar artigo longo/curto, serif/sans, sépia, fonte 200%, seleção, TTS, retorno ao scroll e Android ICU.
 
-## Organização
-- Biblioteca ordenada com filtros por favoritos, tags e arquivamento.
-- Estado de leitura (lido/não lido) visível em cada artigo.
-- Busca dentro da biblioteca (título, conteúdo).
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-## Disponibilidade offline
-- Artigos salvos estão acessíveis sem conexão com a internet.
-- Imagens e recursos necessários são baixados junto com o artigo.
-- Sincronização ocorre automaticamente quando a conexão é restabelecida.
 
-## Captura automática
-- O usuário salva o artigo com uma única ação.
-- O sistema identifica e extrai automaticamente o conteúdo principal da página.
-- Não é necessário selecionar manualmente elementos da página.
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #produto #ux`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/01%20-%20Produto/Experi%C3%AAncia%20de%20Leitura.md). As propostas anteriores não são instruções ativas.

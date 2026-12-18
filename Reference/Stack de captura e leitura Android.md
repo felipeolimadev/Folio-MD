@@ -1,24 +1,6 @@
-﻿# Stack de captura e leitura Android
+# Stack de captura e leitura Android
 
-## Stack e defaults atuais
+Stack atual desta edição: Klead 1.0.2 (extração), JetBrains Markdown 0.7.9 (AST), renderer próprio MaterialMarkdown em Compose Material 3 Expressive, Coil/AndroidSVG (imagens), Room/WorkManager (persistência e filas). Versões efetivas no catálogo Gradle. Snapshot HTML local para reprocessamento explícito; texto compartilhado convertido/persistido sem renderizador externo. Não reinstalar Enriched, Compose Multiplatform Markdown Renderer ou motores antigos. Artigos legados mantêm primaryMarkdown/primaryProcessor até reprocessamento bem-sucedido. Comparações de extratores anteriores são histórico, não justificativa para alterar dependências. Testar fixtures ricos, conteúdo inválido, links/footnotes, código, tabelas, separadores, ICU real e offline; consultar CORE-RELIABILITY.
 
-- Engine padrão: Klead `1.0.2`, que extrai e entrega Markdown.
-- Engine alternativa: Readability4K `0.3.2` seguido por Xberg Android `3.10.6`.
-- Renderizador Markdown padrão: Enriched Compose `0.3.0`.
-- Renderizador alternativo: Compose Multiplatform Markdown Renderer da MikePenz `0.45.0`.
-- O HTML recebido do link continua salvo localmente para permitir reprocessamento offline. O texto compartilhado é salvo diretamente como Markdown.
 
-As duas engines e os dois renderizadores ficam disponíveis no menu de três pontos da tela do artigo. A engine pode ser reprocessada a partir do mesmo snapshot HTML, e seu resultado pode ser definido como o Markdown principal.
-
-## Notas da comparação
-
-- **Klead `1.0.2`**: parser/conversor que entrega Markdown. Na comparação do artigo salvo do Tecnoblog, deixou trechos de biografia e artigos populares; no fixture com página sem artigo, ainda retornou texto de cookie banner. Preservou a identificação de linguagem em blocos de código no fixture rico.
-- **Compose Multiplatform Markdown Renderer da MikePenz `0.45.0`**: segue disponível como alternativa para comparar a renderização do mesmo Markdown.
-
-A comparação automatizada local cobriu um fixture rico, um artigo curto, HTML malformado e uma página sem conteúdo editorial. Ambos os parsers mantiveram as estruturas principais no fixture rico e curto; ambos também aceitaram conteúdo de shell como resultado em página sem artigo. Para o artigo real salvo, Readability4K + Xberg produziu menos conteúdo periférico. Essa amostra é insuficiente para afirmar superioridade em todos os sites.
-
-## Como retomar uma alternativa
-
-As versões, resultados e implementação anteriores podem ser consultados no histórico Git. Para reintroduzir uma opção, primeiro recupere a dependência e a implementação correspondentes, depois valide com uma coleção maior de páginas reais e fixtures, incluindo páginas sem artigo e blocos de código.
-
-Ao abrir artigos antigos sem resultado Klead, o artigo mantém o processador principal já salvo até que Klead seja processado e escolhido. Não remova `ProcessorId.KLEAD` sem uma migração que trate as linhas antigas de `processing_results`.
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Stack%20de%20captura%20e%20leitura%20Android.md). As propostas anteriores não são instruções ativas.

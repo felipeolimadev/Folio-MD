@@ -1,58 +1,14 @@
----
-id: TASK-049
-title: Criar estrategia de testes
-type: technical
-status: planejado
-phase: M7
-priority: P0
-area: testes
-created: 2026-11-26
-updated: 2026-11-26
-tags:
-  - projeto/reader-local-first
-  - qualidade
----
+# TASK-049 — Estratégia de testes
 
-# TASK-049 — Criar estrategia de testes
+**Rastreabilidade:** ME-10. **Estado:** revisar e validar; não implica nova implementação nem conclusão.
 
-## Objetivo
-Criar estrategia de testes
+## Direção atual
+JVM/Roborazzi, Android instrumentado, lint, físico e release.
 
-## Contexto
-Parte do planejamento do projeto Reader Local-First. Estado inicial: planejado, ainda não iniciado.
+## Critério de aceite
+Matriz VALIDATION.
 
-## Justificativa
-Necessário para entregar o escopo definido em [Escopo e MVP](../../01 - Produto/Escopo e MVP.md).
+A autoridade para prioridade e implementação é [TODO](https://github.com/felipeolimadev/material-expressive/blob/main/TODO.md), [DESIGN](https://github.com/felipeolimadev/material-expressive/blob/main/docs/DESIGN.md) e [VALIDATION](https://github.com/felipeolimadev/material-expressive/blob/main/docs/VALIDATION.md). Preservar contratos, não duplicar backlog.
 
-## Escopo
-Criar estrategia de testes
 
-## Fora de escopo
-Qualquer implementação que não esteja diretamente relacionada a este item.
-
-## Critérios de aceitação
-- [ ] Tarefa implementada e comprovada.
-- [ ] Critérios específicos atendidos.
-- [ ] Documentação relacionada atualizada.
-- [ ] Evidência de conclusão registrada.
-
-## Dependências
-Nenhuma definida ainda.
-
-## Requisitos relacionados
-A ser preenchido conforme rastreabilidade em [Matriz de Rastreabilidade](../../02 - Requisitos/Matriz de Rastreabilidade.md).
-
-## Componentes afetados
-A ser definido na implementação.
-
-## Estratégia de implementação
-A ser definida ao iniciar a tarefa.
-
-## Testes necessários
-A ser definido ao iniciar a tarefa.
-
-## Evidências de conclusão
-A serem registradas ao concluir a tarefa.
-
-## Histórico de alterações
-- 2026-11-26: tarefa criada com status planejado.
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/06%20-%20Planejamento/Tarefas/TASK-049.md). As propostas anteriores não são instruções ativas.

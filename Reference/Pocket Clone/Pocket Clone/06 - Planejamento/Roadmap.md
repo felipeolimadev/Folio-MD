@@ -1,75 +1,12 @@
-# Roadmap — Reader Local-First
+# Roadmap
 
-O roadmap abaixo é uma **proposta** sujeita a revisão. Os marcos podem ser reordenados conforme dependências técnicas forem descobertas.
+## Direção atual
+Siga ME-01 fundação, ME-02 navegação, ME-03 biblioteca, ME-04 leitor, ME-05 tipografia, ME-06 notas/arquivo, ME-07 ajustes, ME-08 sheets, ME-09 motion, ME-10 validação. Não iniciar extensão/backend, nem migrar de renderer para uma UI de terceiros.
 
-## M0 — Fundação documental
-- Vault organizado com estrutura de documentação.
-- Arquitetura documentada (componentes, fluxo de dados, infraestrutura).
-- Requisitos funcionais e não funcionais definidos.
-- Contratos de dados planejados (ArticleDocument, LibraryEntry, Asset, etc.).
-- Canvas criado.
-- **Critério de conclusão:** todos os documentos obrigatórios da estrutura existem e estão interligados.
+## Critérios e evidência
+Entregar em etapas verificáveis, previews HTML antes/depois, testes e release quando executável.
 
-## M1 — Modelo universal de dados
-- ArticleDocument definido e validado.
-- LibraryEntry definido e validado.
-- Asset definido e validado.
-- JSON Schemas formais (propostos).
-- Exemplos de importação e exportação.
-- Testes de validação dos contratos.
-- **Critério de conclusão:** exemplos JSON válidos para cada entidade e validação de schema funcionando.
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-## M2 — Captura local no navegador
-- Extensão para Chrome e Firefox.
-- Readability para extração de conteúdo principal.
-- Turndown para conversão HTML → Markdown.
-- IndexedDB para armazenamento local da extensão.
-- Captura automática (uma única ação).
-- Biblioteca local da extensão.
-- **Critério de conclusão:** usuário consegue salvar um artigo pela extensão e lê-lo offline no navegador.
 
-## M3 — Leitor Android offline
-- Aplicativo Android (Kotlin + Jetpack Compose propostos).
-- Banco Room/SQLite local.
-- Renderização de Markdown.
-- Leitura sem internet.
-- Gerenciamento de biblioteca (favoritos, tags, arquivamento).
-- **Critério de conclusão:** usuário consegue ler um artigo salvo no Android totalmente offline.
-
-## M4 — Backend e sincronização
-- API REST + HTTPS.
-- Cadastro e autenticação de dispositivos.
-- Eventos de sincronização (SyncEvent).
-- Confirmações de recebimento (ACK).
-- Sincronização bidirecional.
-- Retentativas e fila persistente.
-- **Critério de conclusão:** artigo salvo no computador aparece no celular (e vice-versa) após conexão.
-
-## M5 — Recursos e armazenamento
-- Imagens otimizadas (AVIF/WebP propostos).
-- Compressão (Zstandard proposta).
-- Deduplicação de conteúdo e assets.
-- Object Storage compatível com S3.
-- Controle de espaço de armazenamento.
-- **Critério de conclusão:** artigos com imagens são sincronizados com assets locais e backup funcionando.
-
-## M6 — Segurança e recuperação
-- Criptografia de backup (AES-256-GCM ou XChaCha20-Poly1305 propostas).
-- Chaves de recuperação.
-- Backup incremental e criptografado.
-- Restauração em dispositivo novo.
-- Testes de segurança.
-- **Critério de conclusão:** backup pode ser restaurado em dispositivo novo com validação de integridade.
-
-## M7 — Estabilização
-- Testes de integração.
-- Testes de falhas de rede.
-- Performance.
-- Acessibilidade.
-- Deploy.
-- Preparação para lançamento.
-- **Critério de conclusão:** app estável, testado e pronto para uso por usuários piloto.
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #roadmap #planejamento`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/06%20-%20Planejamento/Roadmap.md). As propostas anteriores não são instruções ativas.

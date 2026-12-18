@@ -1,8 +1,10 @@
-# Changelog
+# Changelog — Material Expressive
 
-Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
+Registro factual e incremental. As entradas anteriores à revisão normativa de 18/12/2026 foram preservadas por rastreabilidade, inclusive referências históricas ao upstream; elas não são instruções de design vigentes. Consulte [DESIGN](docs/DESIGN.md) e [TODO](TODO.md) para a direção atual.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [material-expressive-docs-20261218-01] [main] **Design:** Reescreve a documentação normativa e o vault de referência para a segunda migração Material 3 Expressive, com especificações de telas, movimento, acessibilidade, validação e roadmap. Nenhuma alteração no aplicativo ou APK nesta revisão.
+
 - [material-expressive-validation-20261218-01] [main] **Release validado:** CI #16 (`50296530462`) publicou `material-16-1`: APK 12,1 MB, `applicationId` conferido, assinatura v2 verificada (SHA-1 `1dba0d71f2a48fb747a7a1821e0d383181296994`), 456/456 testes JVM/Robolectric, lint aprovado e galeria HTML com 75 previews. Regressão instrumentada ICU API 35 continua em execução paralela; Drive OAuth permanece offline até configurar `MATERIAL_GOOGLE_WEB_CLIENT_ID`.
 
 - [material-expressive-previews-20261218-02] [main] **Previews:** Força a execução de `recordRoborazziDebug` para evitar capturas omitidas por cache `UP-TO-DATE` e inclui também os screenshots de teste como fallback da galeria HTML. Validado no CI 50296530462: 75 PNGs, galeria HTML e ZIP publicados.

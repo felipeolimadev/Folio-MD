@@ -1,29 +1,12 @@
-# Changelog — Reader Local-First
+# Changelog do vault
 
-## v0.1.0 — 2026-11-26
+## Direção atual
+A fonte de histórico de alterações é CHANGELOG.md na raiz, entradas append-only. Revisão de 18/12/2026 substitui a direção antiga por Material Expressive e preserva o histórico no Git.
 
-### Adicionado
-- Estrutura inicial de documentação do vault (`03 - Projetos/Pocket Clone/`).
-- Documentação de fundação (M0): painel, produto, requisitos, arquitetura, dados, fluxos, planejamento, decisões, qualidade e operação.
-- 61 tarefas planejadas (TASK-001 a TASK-061).
-- Quadro Kanban nativo do Obsidian (`Tarefas.base`).
-- 10 ADRs propostas (ADR-0001 a ADR-0010).
+## Critérios e evidência
+Não duplicar changelog nem atribuir execução a uma proposta.
 
-### Alterado
-- Nenhum.
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-### Removido
-- Nenhum.
 
-### Deprecado
-- Nenhum.
-
-### Corrigido
-- Nenhum.
-
-### Segurança
-- Nenhum.
-
----
-**Maturidade:** inicial · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #changelog`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/10%20-%20Hist%C3%B3rico/Changelog.md). As propostas anteriores não são instruções ativas.

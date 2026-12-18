@@ -1,42 +1,12 @@
-# Referências Técnicas
+# Referências técnicas
 
-## Documentação oficial de tecnologias propostas
+## Direção atual
+Material Design 3: https://m3.material.io/ ; Compose Material 3: https://developer.android.com/develop/ui/compose/designsystems/material3 ; acessibilidade Compose: https://developer.android.com/develop/ui/compose/accessibility ; Room: https://developer.android.com/training/data-storage/room ; WorkManager: https://developer.android.com/topic/libraries/architecture/workmanager ; Drive API: https://developers.google.com/workspace/drive/api . Versões em gradle/libs.versions.toml. Consulte também THIRD_PARTY.md.
 
-| Tecnologia | Link | Status |
-|---|---|---|
-| Mozilla Readability | https://github.com/mozilla/readability | Proposta |
-| Turndown | https://github.com/mixmark-io/turndown | Proposta |
-| Jetpack Compose | https://developer.android.com/compose | Proposta |
-| Room | https://developer.android.com/training/data-storage/room | Proposta |
-| WorkManager | https://developer.android.com/topic/libraries/architecture/workmanager | Proposta |
-| Go | https://go.dev/ | Proposta |
-| SQLite | https://www.sqlite.org/ | Proposta |
-| Caddy | https://caddyserver.com/ | Proposta |
-| Firebase Cloud Messaging | https://firebase.google.com/docs/cloud-messaging | Proposta |
-| Zstandard | https://facebook.github.io/zstd/ | Proposta |
-| Obsidian Bases | https://help.obsidian.md/Bases | Usado neste vault |
-| Obsidian Canvas | https://help.obsidian.md/Canvas | Usado neste vault |
+## Critérios e evidência
+Conferir documentação da versão resolvida antes de aplicar API experimental; não importar projetos de UI externos.
 
-## Bibliotecas e formatos
-- JSON UTF-8 (formato canônico de artigos).
-- Markdown (conteúdo dos artigos).
-- SHA-256 (integridade de dados).
-- AES-256-GCM / XChaCha20-Poly1305 (criptografia de backup, propostas).
-- AVIF / WebP (formatos de imagem, propostos).
-- Object Storage compatível com S3 (proposto).
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-## Referências internas do vault
-- [Visão do Produto](../../01 - Produto/Visão do Produto.md)
-- [Escopo e MVP](../../01 - Produto/Escopo e MVP.md)
-- [Requisitos Funcionais](../../02 - Requisitos/Requisitos Funcionais.md)
-- [Requisitos Não Funcionais](../../02 - Requisitos/Requisitos Não Funcionais.md)
-- [Arquitetura Geral](../../03 - Arquitetura/Arquitetura Geral.md)
-- [Modelo de Dados](../../04 - Dados e Contratos/Modelo de Dados.md)
-- [Roadmap](../../06 - Planejamento/Roadmap.md)
-- [Registro de Decisões](../../07 - Decisões/Registro de Decisões.md)
-- [Estratégia de Testes](../../08 - Qualidade/Estratégia de Testes.md)
-- [Diário de Implementação](../../10 - Histórico/Diário de Implementação.md)
 
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #referencias`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/11%20-%20Refer%C3%AAncias/Refer%C3%AAncias%20T%C3%A9cnicas.md). As propostas anteriores não são instruções ativas.

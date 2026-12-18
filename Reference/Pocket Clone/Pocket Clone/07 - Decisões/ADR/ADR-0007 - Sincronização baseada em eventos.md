@@ -1,45 +1,12 @@
-# ADR-0007 — Sincronização baseada em eventos
+# ADR-0007 — Sincronização por eventos
 
-- **Identificador:** ADR-0007
-- **Título:** Sincronização baseada em eventos
-- **Data:** 2026-11-26
-- **Estado:** proposta
-
-## Contexto
-Dispositivos precisam sincronizar artigos e estados de leitura entre si.
-
-## Problema
-Qual modelo de sincronização usar?
-
-## Alternativas avaliadas
-1. **Sincronização baseada em eventos (SyncEvent):** cada mudança gera um evento com sequência.
-   - Vantagem: ordem determinística, idempotência, suporte a offline.
-   - Desvantagem: mais complexo que sincronização de estado completo.
-2. **Sincronização de estado completo (full sync):** envia todo o estado a cada conexão.
-   - Vantagem: simples.
-   - Desvantagem: ineficiente para bibliotecas grandes, não detecta conflitos finos.
+**Status:** Ativa na forma Drive V2 (revisão normativa 18/12/2026).
 
 ## Decisão
-Adotar sincronização baseada em eventos (proposta, não aprovada).
+Preservar outbox, stamps por campo, segmentos e packs imutáveis, idempotência e tombstones.
 
-## Justificativa
-Suporta offline-first, permite idempotência e detecção de conflitos por sequência.
+## Consequências e verificação
+Testar duas instâncias, interrupção e conflito. O redesenho Material Expressive não autoriza alteração de contrato ou nova infraestrutura. Consulte CORE-RELIABILITY, DRIVE-SYNC e DESIGN na raiz.
 
-## Consequências positivas
-- Funciona offline (fila local de eventos).
-- Eventos duplicados são idempotentes.
-- Ordem determinística via número de sequência.
 
-## Consequências negativas
-- Maior complexidade de implementação.
-- Necessita de resolução de conflitos.
-
-## Componentes afetados
-- Backend, extensão, Android.
-
-## Referências
-- [Sincronização](../../05 - Fluxos/Sincronização.md)
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #adr #sincronizacao`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/07%20-%20Decis%C3%B5es/ADR/ADR-0007%20-%20Sincroniza%C3%A7%C3%A3o%20baseada%20em%20eventos.md). As propostas anteriores não são instruções ativas.

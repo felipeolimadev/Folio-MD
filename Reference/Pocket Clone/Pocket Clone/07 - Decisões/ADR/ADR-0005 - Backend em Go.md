@@ -1,47 +1,12 @@
-# ADR-0005 — Backend em Go
+# ADR-0005 — Backend Go
 
-- **Identificador:** ADR-0005
-- **Título:** Backend em Go
-- **Data:** 2026-11-26
-- **Estado:** proposta
-
-## Contexto
-O servidor precisa de uma API REST para sincronização e backup.
-
-## Problema
-Qual linguagem usar para o backend?
-
-## Alternativas avaliadas
-1. **Go:** compilado, concorrência nativa, desempenho.
-   - Vantagem: rápido, binário único, fácil de deployar.
-   - Desvantagem: ecossistema menor que Node/Python para alguns casos.
-2. **Node.js / TypeScript:** mesma linguagem da extensão.
-   - Vantagem: reuso de conhecimento.
-   - Desvantagem: desempenho menor para tarefas intensivas.
-3. **Python:** boa para dados/IA.
-   - Vantagem: rico ecossistema.
-   - Desvantagem: desempenho e deploy um pouco mais pesados.
+**Status:** Fora do escopo (revisão normativa 18/12/2026).
 
 ## Decisão
-Adotar Go para o backend (proposta, não aprovada).
+Edição Android local-first com Drive opcional, sem novo backend.
 
-## Justificativa
-Desempenho, simplicidade de deploy (binário único) e adequação para uma API REST de sincronização.
+## Consequências e verificação
+Não adicionar dependências de servidor ou infraestrutura. O redesenho Material Expressive não autoriza alteração de contrato ou nova infraestrutura. Consulte CORE-RELIABILITY, DRIVE-SYNC e DESIGN na raiz.
 
-## Consequências positivas
-- Alta performance.
-- Deploy simples.
-- Boa concorrência para muitos dispositivos.
 
-## Consequências negativas
-- Time de desenvolvimento precisa aprender Go (se não dominar).
-
-## Componentes afetados
-- Backend.
-
-## Referências
-- [Infraestrutura](../../03 - Arquitetura/Infraestrutura.md)
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #adr #backend`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/07%20-%20Decis%C3%B5es/ADR/ADR-0005%20-%20Backend%20em%20Go.md). As propostas anteriores não são instruções ativas.

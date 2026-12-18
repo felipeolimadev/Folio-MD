@@ -1,46 +1,12 @@
 # ADR-0006 — SQLite no servidor
 
-- **Identificador:** ADR-0006
-- **Título:** SQLite no servidor
-- **Data:** 2026-11-26
-- **Estado:** proposta
-
-## Contexto
-O backend precisa de um banco de dados para eventos de sincronização e metadados.
-
-## Problema
-Qual banco de dados usar no servidor?
-
-## Alternativas avaliadas
-1. **SQLite:** arquivo local, sem servidor separado.
-   - Vantagem: simples, zero configuração, adequado para uso moderado.
-   - Desvantagem: não escala para escritas massivas concorrentes.
-2. **PostgreSQL:** servidor dedicado.
-   - Vantagem: robusto, escalável.
-   - Desvantagem: mais complexo de operar.
-3. **MongoDB:** NoSQL.
-   - Vantagem: flexível.
-   - Desvantagem: overkill para este escopo.
+**Status:** Fora do escopo (revisão normativa 18/12/2026).
 
 ## Decisão
-Usar SQLite no servidor (proposta, não aprovada).
+Room sobre SQLite é local; não pressupor banco remoto próprio.
 
-## Justificativa
-Simplicidade operacional e adequação para o escopo inicial do MVP.
+## Consequências e verificação
+Migrações e consultas locais testadas. O redesenho Material Expressive não autoriza alteração de contrato ou nova infraestrutura. Consulte CORE-RELIABILITY, DRIVE-SYNC e DESIGN na raiz.
 
-## Consequências positivas
-- Sem infraestrutura de banco separada.
-- Backup simples (cópia do arquivo).
 
-## Consequências negativas
-- Limite de escalabilidade para escritas concorrentes elevadas (pode ser revisado no futuro).
-
-## Componentes afetados
-- Backend.
-
-## Referências
-- [Infraestrutura](../../03 - Arquitetura/Infraestrutura.md)
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #adr #backend`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/07%20-%20Decis%C3%B5es/ADR/ADR-0006%20-%20SQLite%20no%20servidor.md). As propostas anteriores não são instruções ativas.

@@ -1,18 +1,12 @@
-# Ambientes — Reader Local-First
+# Ambientes
 
-## Ambientes planejados
+## Direção atual
+Desenvolvimento: Gradle/JVM e previews; CI: GitHub Actions, emulador API 35 separado; dispositivo: POCO para teste físico autorizado; distribuição: APK release independente. Drive com projeto OAuth próprio e conta de teste.
 
-| Ambiente | Propósito | Status |
-|---|---|---|
-| Desenvolvimento | Desenvolvimento e testes dos desenvolvedores. | Planejado |
-| Homologação | Testes de integração e validação antes do deploy. | Planejado |
-| Produção | Ambiente usado pelos usuários finais. | Planejado |
+## Critérios e evidência
+Não misturar base de dados ou credenciais do upstream; não limpar dados para reproduzir.
 
-## Observações
-- Nenhuma infraestrutura foi provisionada ainda; o projeto está na fase de documentação (M0).
-- Os ambientes deverão ser definidos conforme o deploy for sendo planejado (tarefas de deploy no backlog).
-- O proxy reverso Caddy (proposto) será responsável pela terminação TLS nos ambientes.
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #operacao #ambientes`
+
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/09%20-%20Opera%C3%A7%C3%A3o/Ambientes.md). As propostas anteriores não são instruções ativas.

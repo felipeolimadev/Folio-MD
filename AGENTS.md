@@ -1,8 +1,20 @@
-# Material Expressive — independent Folio edition
+# Material Expressive — instruções permanentes
 
-Upstream: felipeolimadev/Folio-by-NOUS, baseline b222a498c0400b359de5742577b0a4f141d586e8.
-Do not modify upstream. Work only on main unless Felipe explicitly authorizes another branch.
-UI: Google Jetpack Compose Material 3 Expressive only. No NOUS, Artefact, Haze, backdrop, custom theme library or third-party component renderer.
-Keep business/data logic, accessibility, reader anchors and offline storage. Use AndroidX APIs and non-UI libraries for networking, parsing, images and persistence.
-Use separate Android package com.felipeolimadev.folio.materialexpressive. Never overwrite the original app, its releases, credentials or its data.
-Compile, run unit tests and record/inspect light and dark Material previews; use Android CI for lint and APK. Do not claim unverified results. Publish only after validated build. Never commit secrets.
+## Missão
+Edição Android independente do Folio, dedicada à leitura editorial e à linguagem oficial Google Material 3 Expressive. A auditoria física de 18/12/2026 orienta a segunda migração: redesenhar a composição, não apenas substituir widgets. Leia [DESIGN](docs/DESIGN.md), [TELAS](docs/SCREEN-SPEC.md), [MOVIMENTO](docs/MOTION.md), [VALIDAÇÃO](docs/VALIDATION.md) e [TODO](TODO.md) antes de editar UI.
+
+## Regras obrigatórias
+- Trabalhar exclusivamente em `felipeolimadev/material-expressive`, branch `main`; não criar branches sem autorização expressa. Não tocar no upstream `felipeolimadev/Folio-by-NOUS` (baseline b222a498c0400b359de5742577b0a4f141d586e8), releases, assinatura, dados ou credenciais dele. Preservar trabalho concorrente; reler HEAD antes de publicar.
+- Application ID `com.felipeolimadev.folio.materialexpressive`; namespace legado não implica dependência visual. Não alterar contratos persistidos, IDs, dados ou pacote por estética.
+- UI exclusivamente AndroidX Jetpack Compose e Material 3 Expressive oficial. Composições próprias com layouts Foundation são permitidas; não recriar componente existente, importar NOUS DS, Artefact, Haze, liquid glass, shaders decorativos ou renderer UI externo. Klead, JetBrains Markdown, Coil, Room e demais bibliotecas não-UI permanecem.
+- Usar papéis semânticos de MaterialTheme e componentes oficiais na versão resolvida; conferir assinaturas antes de adotar APIs experimentais. Não hardcodar cores, sombras, raios ou animações por tela. Separar tema de leitura (incluindo sépia) do tema do aplicativo.
+- Não regressar captura, fila, favoritos, coleções, tags, notas/destaques, restauração de scroll/maior progresso, índice, links, TTS, mídia, backup e sync. Não resetar banco, remover autorização, modificar formatos, nem maquiar falhas para deixar preview bonito.
+- Priorizar hierarquia, cor tonal, densidade, legibilidade, contraste, acessibilidade, insets, IME e estado real; UI responsiva em 320dp e fonte 200%. Toda ação deve ter semântica e feedback; respeitar redução de movimento.
+- Produzir previews reais claro/escuro (Roborazzi + HTML), testar JVM, regressão Android instrumentada, lint e APK assinado. Instalar/testar no POCO quando disponível; evidência de JVM não substitui execução Android. Não afirmar que uma proposta foi implementada.
+- Alterações de código: publicar APK validado em Releases, com SHA256, assinatura e galeria quando gerada. Não disparar build por documentação pura. Atualizar changelog em português conforme [RELEASE-CHANGELOG](docs/RELEASE-CHANGELOG.md). Nunca comitar segredos.
+
+## Autoridade
+Código e testes demonstram o estado atual; DESIGN, SCREEN-SPEC, MOTION, VALIDATION e TODO definem o estado desejado. Documentos em Reference são índices reescritos, não autorização para reativar backend/ extensão antigos. Contratos técnicos: CORE-RELIABILITY, DRIVE-SYNC e MATERIAL-SIGNING. Histórico anterior acessível via Git, não fonte de regras de design.
+
+
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/AGENTS.md). As propostas anteriores não são instruções ativas.

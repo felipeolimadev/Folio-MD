@@ -1,18 +1,13 @@
-# Assinatura — Material Expressive
+# Assinatura e publicação
 
-O Material Expressive tem identidade de assinatura própria. Não reutilize o keystore de produção do Folio original nem comite arquivos `.jks`/`.p12` ou senhas.
+Identidade exclusiva desta edição. Não reutilizar o keystore do Folio original, não comitar .jks/.p12, Base64, senhas ou tokens.
 
-## GitHub Actions
+## CI
+Secrets `MATERIAL_SIGNING_B64` (PKCS#12) e `MATERIAL_SIGNING_PASSWORD` (store/key), alias `material`. Decodificar em RUNNER_TEMP; faltar/invalidar secret deve falhar, sem fallback debug. Build local usa MATERIAL_SIGNING_KEYSTORE_PATH, MATERIAL_SIGNING_STORE_PASSWORD, MATERIAL_SIGNING_KEY_PASSWORD, MATERIAL_SIGNING_KEY_ALIAS. Tarefas JVM/previews não precisam da chave. OAuth é variável separada MATERIAL_GOOGLE_WEB_CLIENT_ID.
 
-Configure estes secrets no repositório `felipeolimadev/material-expressive`:
+## Distribuição
+Lint + assembleRelease, apksigner verify --verbose --print-certs e aapt package conferem APK. Publicar Material-Expressive.apk, Material-Expressive-signing.txt, SHA256SUMS.txt e galeria HTML ZIP quando gerada. Release aponta ao SHA compilado, nunca HEAD arbitrário. Se publish falhar HTTP 403, inspecionar permissão de contents e tag; recuperar artefato validado exato e publicar com identidade autorizada, verificando hash e alvo; registrar exceção. Não criar release de APK sem evidência de validação.
+Verificar atualização em cima da versão distribuída: debug e release podem ter assinaturas diferentes. Não instruir desinstalação sem preservar dados e autorização. Documentar SHA-1 do certificado no registro OAuth e no asset de assinatura, nunca a chave privada.
 
-- `MATERIAL_SIGNING_B64`: conteúdo Base64 do keystore PKCS#12 (`.p12`).
-- `MATERIAL_SIGNING_PASSWORD`: senha do keystore e da chave.
 
-O alias esperado é `material`. O workflow decodifica o keystore em `$RUNNER_TEMP`, executa `lintRelease`/`assembleRelease`, valida a assinatura com `apksigner`, publica `Material-Expressive-signing.txt` com os fingerprints SHA-1/SHA-256 e confirma o `applicationId` com `aapt` antes de publicar o APK. A distribuição falha se o secret estiver ausente, vazio ou inválido; não há fallback silencioso para a chave debug.
-
-## Build local
-
-Para tarefas que geram APK, configure `MATERIAL_SIGNING_KEYSTORE_PATH`, `MATERIAL_SIGNING_STORE_PASSWORD`, `MATERIAL_SIGNING_KEY_PASSWORD` e `MATERIAL_SIGNING_KEY_ALIAS`. As tarefas exclusivamente JVM/previews não exigem keystore.
-
-A variável `MATERIAL_GOOGLE_WEB_CLIENT_ID` é separada da assinatura e configura o Web OAuth client usado pelo login Google/Drive. Consulte [DRIVE-SYNC.md](DRIVE-SYNC.md) para registrar o applicationId e SHA-1 corretos.
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/docs/MATERIAL-SIGNING.md). As propostas anteriores não são instruções ativas.

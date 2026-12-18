@@ -1,0 +1,32 @@
+# Validação e critérios de aceite
+
+## Gates
+1. Verificar diff e dependências: somente UI AndroidX oficial, sem alteração não solicitada de dados/assinatura. Compilar Kotlin e testes.
+2. JVM/Robolectric: testar estados, callbacks, repositórios, migrações, acessibilidade e registrar Roborazzi claro/escuro. Inspecionar galeria HTML real; nenhuma imagem decorativa serve como evidência.
+3. Android instrumentado: executar regressão ICU em API 35 e, quando possível, no dispositivo Android atual; validar classe inicializadora de regex, parsing, links, âncoras, scroll e startup. O job atual é paralelo e não impede publish: relatar separadamente, não declarar aprovação se falhar ou não rodar.
+4. LintRelease, assembleRelease, apksigner, applicationId, SHA256. Conferir release alvo e assets (APK, assinatura, manifest, galeria quando disponível).
+5. Instalar atualização com assinatura compatível no POCO. Não desinstalar/limpar dados sem autorização; logcat de crash, navegação e interação; publicar resultado real.
+
+## Matriz visual
+| Caso | Variantes | Aceite |
+|---|---|---|
+| Todos os destinos e overlays | Claro, escuro, cores dinâmicas claras/escuras | Contraste AA, sem tokens de legado, foco e seleção distinguíveis |
+| Layout | 320dp, largura típica, expandida, fonte 100/150/200%, título longo, português | Sem clipping de ações, conteúdo acessível, toque >=48dp |
+| Lista | 0, 1, muitos artigos, sem thumbnail, título longo, lido/novo | Densidade, scroll até último item, filtros/ordem persistidos conforme contrato |
+| Busca | IME aberto, vazio, sem resultado, múltiplos resultados, Back | Campo e resultados utilizáveis, foco restaurado |
+| Leitor | Markdown curto/longo, links, tabelas, código, imagens, heading explícito, notas de rodapé | Sem crash ICU, rendering legível, âncoras, posição e progresso corretos |
+| Preferências | presets, serif/sans, sépia, tamanho/interlinha | Rótulos completos, persistência, reset |
+| Ações | seleção, nota, arquivo/restauração, exclusão, captura | Feedback, confirmação/desfazer conforme contrato; nenhuma duplicação |
+| Operações | offline, falha, fila, restart, sync sem OAuth e com conta de teste | Texto local preservado, status honesto, retry seguro |
+| Movimento | normal, escala 0, interrupções, IME, Back | Sem salto, flicker, jank observado, atraso artificial ou foco perdido |
+| TalkBack/teclado | Labels, estado selecionado, headings, Enter/Space | Ordem lógica, alternativa aos gestos, sem labels duplicados |
+
+## Evidência atual
+Build 9 passou JVM/previews/lint e publicou, mas apresentou PatternSyntaxException no ICU real. Correção e3d4716; regressão adicionada c810835; build 12 validou JVM/lint/assinatura e publicou manualmente após HTTP 403. POCO abriu biblioteca e artigo Neuralink sem reproduzir o crash durante auditoria escura; não equivale a execução completa de testes instrumentados. Tema claro, seleção, sync, captura, desempenho e animações ainda exigem validação. Registre SHA, run, dispositivo/API, estado, resultado e links; não reutilize resultados de outra revisão como aprovação atual.
+
+## Comandos de referência
+`bash gradlew --no-configuration-cache :app:compileDebugKotlin :app:compileDebugUnitTestKotlin`
+`bash gradlew --no-configuration-cache --rerun-tasks :app:recordRoborazziDebug`
+`bash gradlew --no-configuration-cache :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.felipeserver.nous_readitlater.ReaderAnchorAndroidTest`
+`bash gradlew --no-configuration-cache :app:lintRelease :app:assembleRelease`
+Use configuração de assinatura segura para release. Relatórios em material-validation e material-expressive-apk; galeria HTML gerada por tools/build_preview_gallery.py.

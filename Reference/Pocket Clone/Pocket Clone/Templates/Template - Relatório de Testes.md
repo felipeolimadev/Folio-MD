@@ -1,26 +1,12 @@
-# Relatório de Testes — Nome do Teste
+# Relatório de testes — nome
 
-## Teste
-Qual cenário está sendo testado.
+SHA, run, dispositivo/API, variante, tema, escala de fonte, método e data.
 
-## Requisito coberto
-FR-XXX ou NFR-XXX.
+| Caso | Esperado | Observado | Status | Evidência |
+|---|---|---|---|---|
+| — | — | — | Não executado | — |
 
-## Data
-YYYY-MM-DD.
+Separar JVM, preview, Android instrumentado, dispositivo e publish. Incluir limitações e regressões sem dados pessoais.
 
-## Tipo
-unidade | integração | e2e | falha.
 
-## Resultado
-aprovado | reprovado.
-
-## Evidência
-Caminho de arquivos, logs, capturas, commits.
-
-## Observações
-Quaisquer problemas encontrados durante o teste.
-
----
-**Maturidade:** planejado · Última atualização: YYYY-MM-DD  
-**Tag:** `#projeto/reader-local-first #teste`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/Templates/Template%20-%20Relat%C3%B3rio%20de%20Testes.md). As propostas anteriores não são instruções ativas.

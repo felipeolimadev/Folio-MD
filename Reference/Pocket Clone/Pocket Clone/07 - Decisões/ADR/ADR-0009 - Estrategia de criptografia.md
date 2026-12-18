@@ -1,44 +1,12 @@
-# ADR-0009 — Estratégia de criptografia
+# ADR-0009 — Criptografia
 
-- **Identificador:** ADR-0009
-- **Título:** Estratégia de criptografia
-- **Data:** 2026-11-26
-- **Estado:** proposta
-
-## Contexto
-Backups na nuvem devem ser criptografados para proteger a privacidade do usuário.
-
-## Problema
-Qual algoritmo de criptografia usar para backups?
-
-## Alternativas avaliadas
-1. **AES-256-GCM:** padrão, amplamente suportado, autenticado.
-   - Vantagem: rápido com instruções AES-NI, autenticação embutida.
-   - Desvantagem: nonce reuse é catastrófico.
-2. **XChaCha20-Poly1305:** moderno, resistente a nonce misuse.
-   - Vantagem: mais seguro contra erros de implementação, rápido em software.
-   - Desvantagem: suporte um pouco menor em algumas bibliotecas.
+**Status:** Reavaliar separadamente (revisão normativa 18/12/2026).
 
 ## Decisão
-Escolher entre AES-256-GCM ou XChaCha20-Poly1305 (proposta, não aprovada — decisão ainda em aberto).
+Proteger armazenamento do Android, HTTPS, autenticação e integridade existentes. Não prometer E2EE ou novo esquema de chaves.
 
-## Justificativa
-Ambos são algoritmos modernos e autenticados. A escolha final deve ser feita com base nas bibliotecas disponíveis em cada plataforma.
+## Consequências e verificação
+Auditar ameaças e contratos antes de qualquer migração. O redesenho Material Expressive não autoriza alteração de contrato ou nova infraestrutura. Consulte CORE-RELIABILITY, DRIVE-SYNC e DESIGN na raiz.
 
-## Consequências positivas
-- Backup criptografado.
-- Integridade e confidencialidade.
 
-## Consequências negativas
-- Necessidade de gerenciamento de chaves (chave de recuperação).
-- Perda da chave = perda do backup.
-
-## Componentes afetados
-- Backend, Android, extensão.
-
-## Referências
-- [Segurança e Privacidade](../../03 - Arquitetura/Segurança e Privacidade.md)
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #adr #seguranca`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/07%20-%20Decis%C3%B5es/ADR/ADR-0009%20-%20Estrategia%20de%20criptografia.md). As propostas anteriores não são instruções ativas.

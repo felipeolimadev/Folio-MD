@@ -1,32 +1,12 @@
-# Registro de Decisões Técnicas (ADR)
+# Registro de decisões técnicas
 
-Este documento lista todas as decisões de arquitetura do projeto Reader Local-First.
+## Direção atual
+Decisões ativas: edição independente; Compose Material 3 Expressive oficial; local-first Room; Klead e renderer próprio; Drive V2 opcional; assinatura isolada; redesign sem alteração de dados; gates físicos e CI. ADRs antigos reescritos abaixo classificam ideias superadas/fora do escopo.
 
-Cada decisão tem um arquivo individual em `07 - Decisões/ADR/`.
+## Critérios e evidência
+Alterar decisão só com justificativa, impacto, plano de migração/teste e autorização quando necessário.
 
-## Estados
-- **proposta**: recomendação ainda não aprovada.
-- **aceita**: decisão aprovada pelo usuário.
-- **rejeitada**: alternativa descartada.
-- **substituída**: decisão que foi substituída por outra.
+[Documentação normativa do projeto](https://github.com/felipeolimadev/material-expressive/blob/main/README.md).
 
-## Lista de ADRs
 
-| ADR | Título | Estado | Área |
-|-----|--------|--------|------|
-| ADR-0001 | Arquitetura Local-First | proposta | arquitetura |
-| ADR-0002 | Formato canônico JSON + Markdown | proposta | dados |
-| ADR-0003 | Readability + Turndown para captura | proposta | captura |
-| ADR-0004 | Firecrawl Local como extração alternativa | proposta | captura |
-| ADR-0005 | Backend em Go | proposta | backend |
-| ADR-0006 | SQLite no servidor | proposta | backend |
-| ADR-0007 | Sincronização baseada em eventos | proposta | sincronização |
-| ADR-0008 | Object Storage compatível com S3 | proposta | infraestrutura |
-| ADR-0009 | Estratégia de criptografia | proposta | segurança |
-| ADR-0010 | Formato de armazenamento de imagens | proposta | recursos |
-
-> **Importante:** todas as ADRs acima estão com estado `proposta`. Nenhuma foi aprovada formalmente ainda. Não transforme uma recomendação em decisão aprovada sem registro explícito de aprovação.
-
----
-**Maturidade:** proposta · Última atualização: 2026-11-26  
-**Tag:** `#projeto/reader-local-first #decisoes #adr`
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/Reference/Pocket%20Clone/Pocket%20Clone/07%20-%20Decis%C3%B5es/Registro%20de%20Decis%C3%B5es.md). As propostas anteriores não são instruções ativas.
