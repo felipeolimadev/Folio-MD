@@ -22,7 +22,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -199,13 +201,18 @@ internal fun FolioNavigationBar(tabs: List<FolioNavItem>, selected: Int, onSelec
     modifier: Modifier = Modifier, height: Dp = 64.dp, selectedSurface: Color = Color.Unspecified,
     selectedInk: Color = Color.Unspecified, selectedTintAlpha: Float? = null, opaqueSelection: Color? = null,
     selectedBlur: Dp = 0.dp, selectedRestingLens: Float = 0f, labelReveal: Float = 1f) {
+    val fontScale = LocalDensity.current.fontScale
+    val showLabels = labelReveal > .5f && fontScale < 1.5f
     ShortNavigationBar(modifier = modifier.clip(MaterialTheme.shapes.extraLarge),
         windowInsets = WindowInsets(0, 0, 0, 0), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         tabs.forEachIndexed { index, item ->
             ShortNavigationBarItem(selected = index == selected, onClick = { onSelect(index) },
-                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = item.accessibilityLabel },
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = item.accessibilityLabel
+                    onClick(label = item.label) { onSelect(index); true }
+                },
                 icon = { item.icon?.let { Icon(it, null) } },
-                label = if (labelReveal > .5f) ({ Text(item.label, maxLines = 1) }) else null)
+                label = if (showLabels) ({ Text(item.label, maxLines = 1) }) else null)
         }
     }
 }
