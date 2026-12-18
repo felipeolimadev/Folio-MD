@@ -158,7 +158,7 @@ class FolioReaderDestinationPreviewTest {
         }
         compose.onNodeWithContentDescription("Notas").performClick()
         compose.runOnIdle { assertEquals(ReaderScreen.Notes, selected) }
-        compose.onNodeWithText("Anotações").assertExists()
+        compose.onNodeWithText("Buscar nas anotações").assertExists()
         capture("notes-$suffix")
         compose.runOnIdle { destination = "index" }
         compose.onNodeWithText("Part 2: The Brain").performClick()

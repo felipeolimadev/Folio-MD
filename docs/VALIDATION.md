@@ -33,6 +33,13 @@ Build 9 passou JVM/previews/lint e publicou, mas apresentou PatternSyntaxExcepti
 - CI GitHub Actions #17 (`50305044709`): job `validate` aprovado; compilação, 460 testes, galeria de 77 imagens, lintRelease, assinatura v2 e verificação do `applicationId` aprovados. Release [material-17-1](https://github.com/felipeolimadev/material-expressive/releases/tag/material-17-1) publicada; APK 12,1 MB; certificado SHA-1 `1dba0d71f2a48fb747a7a1821e0d383181296994`.
 - Job paralelo `android-regression` (API 35 / ICU) ainda estava em execução no momento deste registro. Smoke físico no POCO ainda não executado. Não inferir aprovação desses gates a partir dos testes JVM.
 
+### ME-02/ME-03 — navegação e biblioteca (18/12/2026)
+
+- Implementados TopAppBar por destino, NavigationBar oficial e busca state-based com ExpandedFullScreenSearchBar; o overlay mantém resultados reativos, filtros e retorno à aba de origem. O Back do componente fecha a busca e restaura a tela anterior.
+- Biblioteca reorganizada com ListItem Expressive, metadados hierárquicos, FilterChip com contagens, AssistChip para coleções/tags e menu Material de ordenação. O dock flutuante deixou de ser navegação primária e permanece reservado ao contexto de leitura.
+- Previews atualizadas para Biblioteca, Navegação e Busca. Adicionado MaterialNavigationTest, cobrindo seleção/acionamento das abas em 320dp e escala de fonte 200%.
+- compileDebugKotlin: aprovado localmente em verificação de compatibilidade. A validação completa com compileSdk 37, testDebugUnitTest, lintRelease, Roborazzi, assinatura/release e smoke test no POCO permanece pendente do CI e da instalação do APK assinado. Não declarar ME-02/03 concluídos até esses gates passarem.
+
 ## Comandos de referência
 `bash gradlew --no-configuration-cache :app:compileDebugKotlin :app:compileDebugUnitTestKotlin`
 `bash gradlew --no-configuration-cache --rerun-tasks :app:recordRoborazziDebug`

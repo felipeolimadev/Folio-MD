@@ -52,6 +52,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.ExpandedFullScreenSearchBar
+import androidx.compose.material3.SearchBarValue
+import androidx.compose.material3.rememberSearchBarState
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -109,6 +122,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Language
@@ -516,8 +530,40 @@ private fun ReaderApp(
     var screen by rememberSaveable { mutableStateOf(if (activeReader != null) ReaderScreen.Article else ReaderScreen.Library) }
     var previousScreen by rememberSaveable { mutableStateOf(ReaderScreen.Library) }
     var settingsReturnScreen by rememberSaveable { mutableStateOf(ReaderScreen.Library) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var librarySearchExpanded by rememberSaveable { mutableStateOf(false) }
+    val searchTextFieldState = rememberTextFieldState()
+    val query = searchTextFieldState.text.toString()
+    val updateQuery: (String) -> Unit = { value ->
+        searchTextFieldState.edit { replace(0, length, value) }
+    }
+    val clearQuery: () -> Unit = {
+        searchTextFieldState.edit { replace(0, length, "") }
+    }
+    val searchBarState = rememberSearchBarState()
+    var searchWasExpanded by remember { mutableStateOf(false) }
+    var searchReturnScreen by rememberSaveable { mutableStateOf(ReaderScreen.Library) }
+    LaunchedEffect(screen) {
+        if (screen == ReaderScreen.Search) {
+            searchWasExpanded = false
+            searchBarState.animateToExpanded()
+            searchWasExpanded = true
+        } else {
+            searchWasExpanded = false
+            if (searchBarState.currentValue != SearchBarValue.Collapsed) {
+                searchBarState.animateToCollapsed()
+            }
+        }
+    }
+    LaunchedEffect(screen, searchBarState.currentValue, searchWasExpanded) {
+        if (
+            screen == ReaderScreen.Search &&
+            searchWasExpanded &&
+            searchBarState.currentValue == SearchBarValue.Collapsed
+        ) {
+            searchWasExpanded = false
+            clearQuery()
+            screen = searchReturnScreen
+        }
+    }
     var showManualLinkSheet by rememberSaveable { mutableStateOf(false) }
     var openNotesFor by remember { mutableStateOf<String?>(null) }
     var selectedFilter by rememberSaveable { mutableStateOf(ReadingFilter.All) }
@@ -542,7 +588,6 @@ private fun ReaderApp(
     var pendingUndo by remember { mutableStateOf<PendingUndo?>(null) }
     var pendingDeleteConfirmation by remember { mutableStateOf<PendingDeleteConfirmation?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
-    var searchFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var processingProcessor by remember { mutableStateOf<String?>(null) }
     var processingError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -879,8 +924,7 @@ private fun ReaderApp(
             }
         } else {
             screen = ReaderScreen.Library
-            query = ""
-            librarySearchExpanded = false
+            clearQuery()
         }
         onCaptureDestinationConsumed()
     }
@@ -888,15 +932,20 @@ private fun ReaderApp(
         screen = settingsReturnScreen.takeUnless { it == ReaderScreen.Settings } ?: ReaderScreen.Library
     }
     BackHandler(enabled = screen == ReaderScreen.Settings, onBack = closeSettings)
-    BackHandler(enabled = screen == ReaderScreen.Article || screen == ReaderScreen.Search || screen == ReaderScreen.Archive || screen == ReaderScreen.Notes) {
-        screen = when (screen) {
-            ReaderScreen.Article -> previousScreen
-            ReaderScreen.Search, ReaderScreen.Archive, ReaderScreen.Notes -> ReaderScreen.Library
-            else -> screen
+    val closeSearch: () -> Unit = {
+        searchWasExpanded = false
+        scope.launch {
+            searchBarState.animateToCollapsed()
+            clearQuery()
+            screen = searchReturnScreen
         }
     }
-    BackHandler(enabled = librarySearchExpanded && screen == ReaderScreen.Library) {
-        librarySearchExpanded = false
+    BackHandler(enabled = screen == ReaderScreen.Article || screen == ReaderScreen.Archive || screen == ReaderScreen.Notes) {
+        screen = when (screen) {
+            ReaderScreen.Article -> previousScreen
+            ReaderScreen.Archive, ReaderScreen.Notes -> ReaderScreen.Library
+            else -> screen
+        }
     }
 
     val isReader = screen == ReaderScreen.Article && article != null
@@ -1088,20 +1137,13 @@ private fun ReaderApp(
                 selected = if (isReader) previousScreen else screen,
                 bottomInset = dockBottomInset,
                 compact = compactNavigation,
-                query = query,
-                searchExpanded = librarySearchExpanded && screen == ReaderScreen.Library,
-                onQueryChange = { query = it },
-                onSearchOpen = {
-                    if (!isReader) {
-                        if (screen != ReaderScreen.Library) screen = ReaderScreen.Library
-                        librarySearchExpanded = true
-                    }
-                },
-                onSearchClose = { librarySearchExpanded = false; query = "" },
-                onSearchCollapseToTabs = { librarySearchExpanded = false },
-                onSelect = { destination ->
-                    if (!isReader) { librarySearchExpanded = false; screen = destination }
-                },
+                query = "",
+                searchExpanded = false,
+                onQueryChange = {},
+                onSearchOpen = {},
+                onSearchClose = {},
+                onSearchCollapseToTabs = {},
+                onSelect = {},
                 readerMode = isReader,
                 readingContent = { modifier, height, alpha ->
                     ReadingProgressIndicator(
@@ -1123,12 +1165,38 @@ private fun ReaderApp(
 
     val screenScaffold: @Composable () -> Unit = {
       Scaffold(
-        containerColor = Color.Transparent,
+        topBar = {
+            when (screen) {
+                ReaderScreen.Library, ReaderScreen.Notes, ReaderScreen.Archive -> MainDestinationTopBar(
+                    screen = screen,
+                    syncing = driveSyncing,
+                    onSearch = {
+                        searchReturnScreen = screen
+                        screen = ReaderScreen.Search
+                    },
+                    onAdd = { showManualLinkSheet = true },
+                    onSettings = {
+                        settingsReturnScreen = screen
+                        screen = ReaderScreen.Settings
+                    },
+                )
+                else -> Unit
+            }
+        },
+        bottomBar = {
+            if (!isReader && screen in setOf(ReaderScreen.Library, ReaderScreen.Notes, ReaderScreen.Archive)) {
+                MainNavigationBar(
+                    selected = screen,
+                    onSelect = { destination -> screen = destination },
+                )
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = if (isReader) navigation.calculateBottomPadding() + 72.dp else navigation.calculateBottomPadding() + 88.dp),
+                modifier = Modifier.padding(bottom = if (isReader) navigation.calculateBottomPadding() + 72.dp else 0.dp),
             ) { data ->
                 FolioSnackbar(
                     data = data,
@@ -1141,11 +1209,11 @@ private fun ReaderApp(
             }
         },
     ) { scaffoldPadding ->
-        val topInset = bars.calculateTopPadding()
+        val topInset = if (isReader) bars.calculateTopPadding() else 0.dp
         Box(
             Modifier
                 .fillMaxSize()
-                .padding(bottom = scaffoldPadding.calculateBottomPadding())
+                .padding(scaffoldPadding)
         ) {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -1167,10 +1235,11 @@ private fun ReaderApp(
                     statusBarInset = topInset,
                     onPreviewReady = { previewRefresh++ },
                     filter = selectedFilter,
+                    onFilterChange = { selectedFilter = it },
                     sort = articleSort,
                     onSort = { articleSort = it },
                     query = query,
-                    onQueryChange = { query = it },
+                    onQueryChange = updateQuery,
                     selectedCollectionIds = activeCollectionFilterIds,
                     selectedTagIds = activeTagFilterIds,
                     collectionArticleIds = collectionArticleIds,
@@ -1185,22 +1254,7 @@ private fun ReaderApp(
                     openNotesFor = target.id
                     onOpenArticle(target)
                 })
-                ReaderScreen.Search -> SearchScreen(
-                    listState = searchListState,
-                    onSearchFieldBounds = { searchFieldBounds = it },
-                    query = query,
-                    filter = searchFilter,
-                    compact = compactNavigation,
-                    articles = activeArticles,
-                    repository = repository,
-                    statusBarInset = topInset,
-                    onPreviewReady = { previewRefresh++ },
-                    onQueryChange = { query = it },
-                    onFilter = { searchFilter = it },
-                    onOpenArticle = onOpenArticle,
-                    onArchiveArticle = archiveArticle,
-                    onDeleteArticle = deleteArticle,
-                )
+                ReaderScreen.Search -> Unit
                 ReaderScreen.Archive -> ArchiveScreen(
                     listState = archiveListState,
                     articles = archivedArticles,
@@ -1264,27 +1318,6 @@ private fun ReaderApp(
                     }
                 }
             }
-            DockScrim(
-                navigationInset = navigation.calculateBottomPadding(),
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-            TopFadeScrim(
-                statusBarInset = topInset,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-            if (!useHaze && screen in setOf(ReaderScreen.Library, ReaderScreen.Notes, ReaderScreen.Archive, ReaderScreen.Search)) {
-                CompactGlassHeader(
-                    compact = compactNavigation,
-                    syncing = driveSyncing && screen == ReaderScreen.Library,
-                    activeUnread = activeArticles.count { !it.complete },
-                    onSettings = { settingsReturnScreen = screen; screen = ReaderScreen.Settings },
-                    onAddLink = { showManualLinkSheet = true },
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = bars.calculateTopPadding() + 12.dp),
-                )
-            }
-            if (!useHaze && screen == ReaderScreen.Search && searchFieldBounds != null) {
-                SearchFieldOverlay(bounds = searchFieldBounds!!, query = query, onQueryChange = { query = it }, useHaze = false, refractionPercent = glassRefractionPercent, readabilityPercent = glassReadabilityPercent)
-            }
             if (!useHaze) {
                 if (isReader && article != null) {
                         AnimatedVisibility(
@@ -1332,7 +1365,7 @@ private fun ReaderApp(
                             )
                         }
                 }
-                screenDock(Modifier.align(Alignment.BottomCenter))
+                if (isReader) screenDock(Modifier.align(Alignment.BottomCenter))
             }
             if (!useHaze) pendingUndo?.takeIf { it.kind == UndoKind.Delete }?.let { action ->
                 UndoActionBar(
@@ -1354,6 +1387,46 @@ private fun ReaderApp(
     }
 
     val readerOverlays: @Composable () -> Unit = {
+        if (screen == ReaderScreen.Search) {
+            ExpandedFullScreenSearchBar(
+                state = searchBarState,
+                inputField = {
+                    SearchBarDefaults.InputField(
+                        textFieldState = searchTextFieldState,
+                        searchBarState = searchBarState,
+                        onSearch = {},
+                        placeholder = { Text("Título, autor ou site") },
+                        leadingIcon = {
+                            IconButton(onClick = closeSearch) {
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar")
+                            }
+                        },
+                        trailingIcon = {
+                            if (query.isNotBlank()) {
+                                IconButton(onClick = clearQuery) {
+                                    Icon(Icons.Outlined.Close, contentDescription = "Limpar busca")
+                                }
+                            }
+                        },
+                    )
+                },
+                content = {
+                    SearchScreen(
+                        listState = searchListState,
+                        query = query,
+                        filter = searchFilter,
+                        articles = activeArticles,
+                        repository = repository,
+                        onPreviewReady = { previewRefresh++ },
+                        onQueryChange = updateQuery,
+                        onFilter = { searchFilter = it },
+                        onOpenArticle = onOpenArticle,
+                        onArchiveArticle = archiveArticle,
+                        onDeleteArticle = deleteArticle,
+                    )
+                },
+            )
+        }
         val panel = readerActionPanel
         if (isReader && article != null && captureFeedback == null) {
             AnimatedVisibility(
@@ -1525,9 +1598,6 @@ private fun ReaderApp(
             background = { screenScaffold() },
             content = {
                 Box(Modifier.fillMaxSize()) {
-                    if (screen == ReaderScreen.Search && searchFieldBounds != null) {
-                        SearchFieldOverlay(bounds = searchFieldBounds!!, query = query, onQueryChange = { query = it }, useHaze = true, refractionPercent = glassRefractionPercent, readabilityPercent = glassReadabilityPercent)
-                    }
                     if (isReader && article != null) {
                         AnimatedVisibility(
                             visible = showReaderControls,
@@ -1574,18 +1644,8 @@ private fun ReaderApp(
                             )
                         }
                     } else {
-                        if (screen == ReaderScreen.Library || screen == ReaderScreen.Notes || screen == ReaderScreen.Archive || screen == ReaderScreen.Search) {
-                            CompactGlassHeader(
-                                compact = compactNavigation,
-                                syncing = driveSyncing && screen == ReaderScreen.Library,
-                                activeUnread = activeArticles.count { !it.complete },
-                                onSettings = { settingsReturnScreen = screen; screen = ReaderScreen.Settings },
-                                onAddLink = { showManualLinkSheet = true },
-                                modifier = Modifier.align(Alignment.TopCenter).padding(top = bars.calculateTopPadding() + 12.dp),
-                            )
-                        }
                     }
-                    screenDock(Modifier.align(Alignment.BottomCenter))
+                    if (isReader) screenDock(Modifier.align(Alignment.BottomCenter))
                     pendingUndo?.takeIf { it.kind == UndoKind.Delete }?.let { action ->
                         UndoActionBar(
                             message = if (action.kind == UndoKind.Delete) "Artigo removido" else "Artigo arquivado",
@@ -1632,6 +1692,82 @@ private fun ReaderApp(
     }
 
 
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainDestinationTopBar(
+    screen: ReaderScreen,
+    syncing: Boolean,
+    onSearch: () -> Unit,
+    onAdd: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val title = when (screen) {
+        ReaderScreen.Library -> "Biblioteca"
+        ReaderScreen.Notes -> "Notas"
+        ReaderScreen.Archive -> "Arquivo"
+        else -> ""
+    }
+    TopAppBar(
+        title = {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+        },
+        actions = {
+            if (syncing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.padding(horizontal = 8.dp).size(20.dp),
+                    strokeWidth = 2.dp,
+                )
+            }
+            IconButton(onClick = onSearch) {
+                Icon(Icons.Outlined.Search, contentDescription = "Buscar artigos")
+            }
+            if (screen == ReaderScreen.Library) {
+                IconButton(onClick = onAdd) {
+                    Icon(Icons.Filled.Add, contentDescription = "Adicionar artigo")
+                }
+            }
+            IconButton(onClick = onSettings) {
+                Icon(Icons.Outlined.Settings, contentDescription = "Ajustes")
+            }
+        },
+        windowInsets = TopAppBarDefaults.windowInsets,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    )
+}
+
+
+@Composable
+internal fun MainNavigationBar(
+    selected: ReaderScreen,
+    onSelect: (ReaderScreen) -> Unit,
+) {
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
+    ) {
+        readerNavigationItems.forEach { item ->
+            val destination = ReaderScreen.valueOf(item.id)
+            val isSelected = destination == selected
+            NavigationBarItem(
+                selected = isSelected,
+                onClick = { onSelect(destination) },
+                modifier = Modifier.semantics { contentDescription = item.label },
+                icon = {
+                    Icon(
+                        if (isSelected) item.selectedIcon else item.icon,
+                        contentDescription = null,
+                    )
+                },
+                label = { Text(item.label, maxLines = 2, textAlign = TextAlign.Center) },
+                alwaysShowLabel = true,
+            )
+        }
+    }
 }
 
 @Composable
@@ -1776,6 +1912,7 @@ private fun LibraryScreen(
     filter: ReadingFilter,
     sort: ArticleSort,
     onSort: (ArticleSort) -> Unit,
+    onFilterChange: (ReadingFilter) -> Unit = {},
     selectedCollectionIds: Set<String> = emptySet(),
     selectedTagIds: Set<String> = emptySet(),
     collectionArticleIds: Map<String, Set<String>> = emptyMap(),
@@ -1817,89 +1954,81 @@ private fun LibraryScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().background(Color.Transparent),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = statusBarInset + 12.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusBarInset + 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        item(key = "brand") { Spacer(Modifier.height(50.dp)) }
-        item(key = "filters_and_sort") {
+        item(key = "library_controls") {
             val totalCount = articles.size
             val unreadCount = articles.count { !it.complete }
             val readCount = articles.count { it.complete }
-            val chipCounts = listOf(totalCount, unreadCount, readCount)
-            var sortAnchor by remember { mutableStateOf(Rect.Zero) }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            val counts = listOf(totalCount, unreadCount, readCount)
+            val organizationFilterCount = selectedCollectionIds.size + selectedTagIds.size
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    val selectedIndex = ReadingFilter.entries.indexOf(filter).coerceAtLeast(0)
-                    val organizationFilterCount = selectedCollectionIds.size + selectedTagIds.size
-                    FolioFilledButton(
-                        onClick = onOpenFilters,
-                        height = 40.dp,
-                        horizontalPadding = 12.dp,
-                        shape = MaterialTheme.shapes.medium,
-                        label = "Abrir filtros. Estado: ${filter.label}; ${selectedCollectionIds.size} coleções e ${selectedTagIds.size} tags selecionadas.",
-                        surface = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Row(
-                            modifier = Modifier,
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = "${filter.label} · ${chipCounts[selectedIndex]}" +
-                                    if (organizationFilterCount > 0) " · +$organizationFilterCount" else "",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                                color = FolioPalette.Ink,
-                                maxLines = 1,
-                            )
-                            Icon(
-                                imageVector = Icons.Outlined.KeyboardArrowDown,
-                                contentDescription = null,
-                                tint = FolioPalette.Secondary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
+                Text(
+                    "$totalCount artigos · $unreadCount não lidos",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ReadingFilter.entries.forEachIndexed { index, option ->
+                        FilterChip(
+                            selected = filter == option,
+                            onClick = { onFilterChange(option) },
+                            label = { Text("${option.label} ${counts[index]}") },
+                        )
                     }
                 }
-                Box(Modifier.onGloballyPositioned { sortAnchor = it.boundsInWindow() }) {
-                    FolioFilledButton(
-                        onClick = { sortMenuExpanded = true },
-                        height = 40.dp, horizontalPadding = 12.dp, shape = MaterialTheme.shapes.medium, label = "Ordenar artigos. Ordem atual: ${sort.label}", surface = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Row(
-                            modifier = Modifier,
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Sort,
-                                contentDescription = null,
-                                tint = FolioPalette.Olive,
-                                modifier = Modifier.size(15.dp),
-                            )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AssistChip(
+                        modifier = Modifier.weight(1f),
+                        onClick = onOpenFilters,
+                        label = {
                             Text(
-                                text = sort.shortLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = FolioPalette.Ink,
+                                if (organizationFilterCount > 0) "Coleções e tags · ${organizationFilterCount}"
+                                else "Coleções e tags",
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            Icon(
-                                imageVector = Icons.Outlined.KeyboardArrowDown,
-                                contentDescription = null,
-                                tint = FolioPalette.Secondary,
-                                modifier = Modifier.size(15.dp),
-                            )
+                        },
+                        leadingIcon = { Icon(Icons.Outlined.FilterList, contentDescription = null) },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box {
+                        TextButton(onClick = { sortMenuExpanded = true }) {
+                            Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(sort.shortLabel)
+                            Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null)
+                        }
+                        DropdownMenu(
+                            expanded = sortMenuExpanded,
+                            onDismissRequest = { sortMenuExpanded = false },
+                        ) {
+                            ArticleSort.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label) },
+                                    onClick = {
+                                        onSort(option)
+                                        sortMenuExpanded = false
+                                    },
+                                    trailingIcon = if (sort == option) {
+                                        { Icon(Icons.Outlined.Check, contentDescription = "Selecionado") }
+                                    } else null,
+                                )
+                            }
                         }
                     }
-                    if (sortMenuExpanded && sortAnchor != Rect.Zero) FolioDropdownMenu(sortAnchor, { sortMenuExpanded = false },
-                        ArticleSort.entries.map { option ->
-                            FolioMenuItem(option.label, if (sort == option) Icons.Outlined.Check else null, selected = sort == option) { onSort(option); sortMenuExpanded = false }
-                        })
                 }
             }
         }
@@ -1988,13 +2117,8 @@ private fun ArchiveScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().background(Color.Transparent),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = statusBarInset + 16.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusBarInset + 12.dp, bottom = 20.dp),
     ) {
-        item(key = "brand") { Spacer(Modifier.height(50.dp)) }
-        item(key = "title") {
-            Text("Arquivo", style = MaterialTheme.typography.headlineLarge, color = FolioPalette.Ink, modifier = Modifier.padding(top = 28.dp, bottom = 8.dp))
-            Text("Deslize para restaurar ou excluir um artigo.", style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(bottom = 20.dp))
-        }
         if (articles.isEmpty()) {
             item(key = "empty") {
                 EmptyState("Nenhum artigo arquivado", "Artigos arquivados aparecerão aqui e poderão ser restaurados.")
@@ -2018,13 +2142,10 @@ private fun ArchiveScreen(
 @Composable
 private fun SearchScreen(
     listState: androidx.compose.foundation.lazy.LazyListState,
-    onSearchFieldBounds: (Rect?) -> Unit,
     query: String,
     filter: SearchFilter,
-    compact: Boolean = false,
     articles: List<Article>,
     repository: ArticleRepository,
-    statusBarInset: Dp,
     onPreviewReady: () -> Unit,
     onQueryChange: (String) -> Unit,
     onFilter: (SearchFilter) -> Unit,
@@ -2032,57 +2153,69 @@ private fun SearchScreen(
     onArchiveArticle: (Article) -> Unit,
     onDeleteArticle: (Article) -> Unit,
 ) {
-    DisposableEffect(Unit) { onDispose { onSearchFieldBounds(null) } }
-    val results by remember(query, filter, articles) {
-        derivedStateOf {
-            val terms = query.trim().split(Regex("\\s+")).filter(String::isNotBlank)
-            articles.filter { article ->
-                val field = when (filter) {
-                    SearchFilter.All -> "${article.title} ${article.source} ${article.detail}"
-                    SearchFilter.Titles -> article.title
-                    SearchFilter.Sources -> article.source
-                }
-                terms.all { field.contains(it, ignoreCase = true) }
+    val results = remember(query, filter, articles) {
+        val terms = query.trim().split(Regex("\\s+")).filter(String::isNotBlank)
+        articles.filter { article ->
+            val field = when (filter) {
+                SearchFilter.All -> "${article.title} ${article.source} ${article.detail}"
+                SearchFilter.Titles -> article.title
+                SearchFilter.Sources -> article.source
             }
+            terms.all { field.contains(it, ignoreCase = true) }
         }
     }
     Column(
-        Modifier.fillMaxSize().imePadding().padding(top = statusBarInset).padding(horizontal = 24.dp),
+        Modifier
+            .fillMaxSize()
+            .imePadding()
+            .padding(horizontal = 16.dp)
+            .padding(top = 12.dp),
     ) {
-        Spacer(Modifier.height(48.dp))
-        Column(Modifier.padding(top = 28.dp, bottom = 20.dp)) {
-            Text("Buscar", style = MaterialTheme.typography.headlineLarge, color = FolioPalette.Ink)
-            Text("Encontre algo que vale reler", style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary, modifier = Modifier.padding(top = 6.dp))
-        }
-        Spacer(Modifier.fillMaxWidth().height(56.dp).onGloballyPositioned { onSearchFieldBounds(it.boundsInRoot()) })
         FilterRow(
             labels = SearchFilter.entries.map { it.label },
             selectedIndex = SearchFilter.entries.indexOf(filter),
             onSelect = { onFilter(SearchFilter.entries[it]) },
-            compact = compact,
-            modifier = Modifier.padding(top = 20.dp, bottom = 22.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
         )
-        Text(
-            if (query.isBlank()) "Artigos disponíveis" else "${results.size} ${if (results.size == 1) "resultado" else "resultados"}",
-            style = MaterialTheme.typography.labelMedium,
-            color = FolioPalette.Secondary,
-            modifier = Modifier.padding(bottom = 4.dp),
-        )
-        AnimatedContent(
-            targetState = results,
-            transitionSpec = {
-                fadeIn(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy)) togetherWith
-                    fadeOut(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy))
-            },
-            label = "search-results-transition",
-        ) { visibleResults ->
-            if (visibleResults.isEmpty()) {
-                EmptyState("Nada encontrado", "Tente outro título, site ou assunto.", Modifier.padding(top = 28.dp))
-            } else {
-                LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 120.dp), modifier = Modifier.fillMaxWidth()) {
-                    items(visibleResults, key = { it.id }) { item ->
-                        ArticleRow(item, onClick = { onOpenArticle(item) }, modifier = Modifier.animateItem(), repository = repository, onPreviewReady = onPreviewReady, onArchive = { onArchiveArticle(item) }, onDelete = { onDeleteArticle(item) })
-                    }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (query.isBlank()) "Artigos disponíveis"
+                else "${results.size} ${if (results.size == 1) "resultado" else "resultados"}",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.weight(1f))
+            if (query.isNotBlank()) {
+                TextButton(onClick = { onQueryChange("") }) { Text("Limpar") }
+            }
+        }
+        if (results.isEmpty()) {
+            EmptyState(
+                if (query.isBlank()) "Sua biblioteca está vazia" else "Nada encontrado",
+                if (query.isBlank()) "Salve um artigo para encontrá-lo aqui."
+                else "Tente outro título, autor ou site.",
+                Modifier.padding(top = 20.dp),
+            )
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                items(results, key = { it.id }) { item ->
+                    ArticleRow(
+                        item,
+                        onClick = { onOpenArticle(item) },
+                        modifier = Modifier.animateItem(),
+                        repository = repository,
+                        onPreviewReady = onPreviewReady,
+                        onArchive = { onArchiveArticle(item) },
+                        onDelete = { onDeleteArticle(item) },
+                    )
                 }
             }
         }
@@ -2873,20 +3006,27 @@ private fun SearchFieldOverlay(bounds: Rect, query: String, onQueryChange: (Stri
 }
 
 @Composable
-@Suppress("UNUSED_PARAMETER")
-private fun FilterRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
-    Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun FilterRow(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         labels.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            FolioChoice(selected = selected, onClick = { onSelect(index) }, modifier = Modifier.height(48.dp)) {
-                Box(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-                    Text(label, style = if (selected) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
-                        color = if (selected) FolioPalette.Ink else FolioPalette.Secondary, maxLines = 1)
-                }
-            }
+            FilterChip(
+                selected = index == selectedIndex,
+                onClick = { onSelect(index) },
+                label = { Text(label) },
+            )
         }
     }
 }
+
 @Composable
 private fun ArticleRow(
     article: Article,
@@ -2990,129 +3130,105 @@ private fun ArticleRowContent(
     onLongClick: (() -> Unit)? = null,
     onManageLabels: (() -> Unit)? = null,
 ) {
-    FolioCard(
-        modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
+    val dateLabel = article.savedDate().format(articleDayFormatter)
+    ListItem(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .clip(MaterialTheme.shapes.large)
             .semantics { contentDescription = "Abrir artigo ${article.title}" }
             .folioClick(onClick = onClick, onLongClick = onLongClick),
-        shape = MaterialTheme.shapes.large,
-        wash = FolioPalette.Surface, blur = 0.dp ,
-    ) {
-        Column(Modifier.padding(16.dp)) {
+        overlineContent = {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.weight(1f)) {
+                Text(
+                    article.source.ifBlank { "ARTIGO" },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (article.saved != null) {
                     Text(
-                        text = article.title,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = ReaderHeadingFont,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 19.sp,
-                            lineHeight = 25.sp,
-                        ),
-                        color = FolioPalette.Ink,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 6.dp),
+                        if (article.complete) "LIDO" else "NÃO LIDO",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (article.complete) MaterialTheme.colorScheme.tertiary
+                        else MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
                     )
+                }
+            }
+        },
+        content = {
+            Text(
+                article.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (article.detail.isNotBlank()) {
                     Text(
-                        text = listOf(article.source, article.detail).filter(String::isNotBlank).distinct().joinToString(" · "),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = FolioPalette.Secondary,
+                        article.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (article.thumbnailFile != null) {
-                    Box(
-                        Modifier
-                            .size(72.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(FolioPalette.Muted)
-                            .border(1.dp, FolioPalette.Border, RoundedCornerShape(12.dp)),
-                    ) {
-                        AsyncImage(
-                            model = article.thumbnailFile,
-                            contentDescription = "Imagem de ${article.title}",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-            }
-
-            if (article.saved != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (article.complete) {
-                        Row(
-                            modifier = Modifier.semantics { contentDescription = "Artigo lido" },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
-                                contentDescription = null,
-                                tint = FolioPalette.Olive,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "Concluído",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = FolioPalette.Secondary,
-                            )
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.semantics { contentDescription = "Artigo não lido" },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(FolioPalette.Olive),
-                            )
-                            Spacer(Modifier.width(7.dp))
-                            Text(
-                                text = "Não lido",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = FolioPalette.Ink,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Icon(
-                        imageVector = Icons.Outlined.Schedule,
-                        contentDescription = null,
-                        tint = FolioPalette.Tertiary,
-                        modifier = Modifier.size(14.dp),
-                    )
+                if (article.saved != null) {
                     Text(
-                        text = "${article.minutes} min · ${article.savedDate().format(articleDayFormatter)}",
-                        modifier = Modifier.padding(start = 5.dp),
+                        "${article.minutes} min · $dateLabel",
                         style = MaterialTheme.typography.labelSmall,
-                        color = FolioPalette.Tertiary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                     )
-                    if (onManageLabels != null) {
-                        IconButton(onClick = onManageLabels, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                imageVector = Icons.Outlined.MoreHoriz,
-                                contentDescription = "Organizar coleções e tags",
-                                tint = FolioPalette.Secondary,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
+                }
+            }
+        },
+        leadingContent = {
+            if (article.thumbnailFile != null) {
+                AsyncImage(
+                    model = article.thumbnailFile,
+                    contentDescription = "Imagem de ${article.title}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(MaterialTheme.shapes.medium),
+                )
+            } else {
+                Surface(
+                    modifier = Modifier.size(60.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null)
                     }
                 }
             }
-        }
-    }
+        },
+        trailingContent = onManageLabels?.let { manage ->
+            {
+                IconButton(onClick = manage) {
+                    Icon(
+                        Icons.Outlined.MoreHoriz,
+                        contentDescription = "Organizar coleções e tags",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        colors = ListItemDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+    )
 }
 
 @Composable
@@ -3317,18 +3433,18 @@ internal fun ReaderFloatingToolbar(
     )
 }
 
-@Preview(showBackground = true, widthDp = 412, name = "MainActivity - Biblioteca")
+@Preview(showBackground = true, widthDp = 412, heightDp = 860, name = "Material Expressive — Biblioteca")
 @Composable
 private fun MainActivityPreview() {
-    FolioTheme(darkTheme = true) {
+    FolioTheme(darkTheme = true, dynamicColor = false, reduceMotion = true) {
         val sampleDate = java.time.LocalDate.of(2026, 12, 1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val novemberDate = java.time.LocalDate.of(2026, 11, 28).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val sampleArticles = listOf(
             Article(
                 id = "preview-auto",
                 title = "Retrospectiva do Spotify ganha cards físicos colecionáveis",
-                source = "tecmundo.com.br · Bruno Andrade",
-                detail = "",
+                source = "tecmundo.com.br",
+                detail = "Bruno Andrade",
                 minutes = 4,
                 saved = SavedArticle(
                     "preview-auto", "https://tecmundo.com.br/a", "Retrospectiva do Spotify ganha cards físicos colecionáveis",
@@ -3339,8 +3455,8 @@ private fun MainActivityPreview() {
             Article(
                 id = "preview-read",
                 title = "Neuralink and the Brain's Magical Future",
-                source = "waitbutwhy.com · Tim Urban",
-                detail = "",
+                source = "waitbutwhy.com",
+                detail = "Tim Urban",
                 minutes = 189,
                 complete = true,
                 saved = SavedArticle(
@@ -3350,73 +3466,90 @@ private fun MainActivityPreview() {
                 savedAt = novemberDate,
             ),
         )
-        Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
-            LibraryScreen(
-                listState = rememberLazyListState(),
-                articles = sampleArticles,
-                repository = null,
-                statusBarInset = 12.dp,
-                onPreviewReady = {},
-                query = "",
-                onQueryChange = {},
-                filter = ReadingFilter.All,
-                sort = ArticleSort.Newest,
-                onSort = {},
-                onOpenFilters = {},
-                onManageLabels = {},
-                onOpenArticle = {},
-                onArchiveArticle = {},
-                onDeleteArticle = {},
-            )
-            CompactGlassHeader(
-                compact = false,
-                activeUnread = sampleArticles.count { !it.complete },
-                onSettings = {},
-                onAddLink = {},
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp),
-            )
-            ReaderFloatingToolbar(
-                selected = ReaderScreen.Library,
-                bottomInset = 0.dp,
-                onSelect = {},
-                compact = false,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+        Scaffold(
+            topBar = {
+                MainDestinationTopBar(
+                    screen = ReaderScreen.Library,
+                    syncing = false,
+                    onSearch = {},
+                    onAdd = {},
+                    onSettings = {},
+                )
+            },
+            bottomBar = { MainNavigationBar(ReaderScreen.Library) {} },
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                LibraryScreen(
+                    listState = rememberLazyListState(),
+                    articles = sampleArticles,
+                    repository = null,
+                    statusBarInset = 0.dp,
+                    onPreviewReady = {},
+                    query = "",
+                    onQueryChange = {},
+                    filter = ReadingFilter.All,
+                    onFilterChange = {},
+                    sort = ArticleSort.Newest,
+                    onSort = {},
+                    onOpenFilters = {},
+                    onManageLabels = {},
+                    onOpenArticle = {},
+                    onArchiveArticle = {},
+                    onDeleteArticle = {},
+                )
+            }
         }
     }
 }
 
-@Preview(showBackground = true, widthDp = 412, heightDp = 160, name = "Navegação dividida compacta")
+@Preview(showBackground = true, widthDp = 412, heightDp = 160, name = "Material Expressive — Navegação")
 @Composable
 private fun CompactNavigationPreview() {
-    FolioTheme(darkTheme = true) {
-        Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
-            ReaderFloatingToolbar(
+    FolioTheme(darkTheme = true, dynamicColor = false, reduceMotion = true) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            MainNavigationBar(
                 selected = ReaderScreen.Library,
-                bottomInset = 0.dp,
                 onSelect = {},
-
-                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
 }
 
-@Preview(showBackground = true, widthDp = 412, heightDp = 160, name = "Dock com busca expandida")
+@Preview(showBackground = true, widthDp = 412, heightDp = 820, name = "Material Expressive — Busca")
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SplitDockSearchExpandedPreview() {
-    FolioTheme(darkTheme = true) {
-        Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
-            ReaderFloatingToolbar(
-                selected = ReaderScreen.Library,
-                bottomInset = 0.dp,
-                onSelect = {},
-                compact = false,
-                query = "arquitetura",
-                searchExpanded = true,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-        }
+    FolioTheme(darkTheme = false, dynamicColor = false, reduceMotion = true) {
+        val state = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
+        val field = rememberTextFieldState(initialText = "arquitetura")
+        ExpandedFullScreenSearchBar(
+            state = state,
+            inputField = {
+                SearchBarDefaults.InputField(
+                    textFieldState = field,
+                    searchBarState = state,
+                    onSearch = {},
+                    placeholder = { Text("Título, autor ou site") },
+                    leadingIcon = {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar")
+                    },
+                )
+            },
+            content = {
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    FilterRow(
+                        labels = listOf("Tudo", "Títulos", "Sites"),
+                        selectedIndex = 0,
+                        onSelect = {},
+                    )
+                    Text("3 resultados", style = MaterialTheme.typography.titleSmall)
+                }
+            },
+        )
     }
 }
 

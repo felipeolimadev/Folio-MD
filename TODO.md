@@ -5,8 +5,8 @@ Escopo aprovado em 18/12/2026: redesign completo desta edição independente. O 
 | Ordem | ID | Entrega | Estado | Critérios |
 |---|---|---|---|---|
 | P0 | ME-01 | Fundação: FolioMaterialTheme, ReaderColorTokens e MaterialComponents | **Concluído e publicado em `material-17-1`; regressão Android pendente** | Cores dinâmicas e fallback semântico, contraste AA, tema sépia isolado, shapes/typography oficiais; 460/460 testes, lintRelease aprovado e 77 previews geradas |
-| P0 | ME-02 | Scaffold, barras e navegação | Conteúdo final alcançável, insets/IME, cabeçalho por destino, abas selecionadas e acessíveis a 200% |
-| P1 | ME-03 | Biblioteca | Agrupamento tonal/densidade, metadados, filtros/chips, ordenação, busca expandida com resultados |
+| P0 | ME-02 | Scaffold, barras e navegação | **Implementado; validação CI e física pendente** | TopAppBar por destino, NavigationBar oficial, busca state-based em overlay full-screen, Back/IME e teste de navegação a 200%/320dp |
+| P1 | ME-03 | Biblioteca | **Implementado; validação CI e física pendente** | ListItem Expressive, hierarquia compacta, FilterChip com contagem, filtros de organização, menu de ordenação e busca global |
 | P1 | ME-04 | Leitor | Header editorial, status offline compacto, correção do separador Markdown sem modificar fonte, toolbar/progresso contextual, índice/links e busca preservados |
 | P1 | ME-05 | Tipografia e seleção | Prévia e presets, segmented controls, rótulos reais, slider, destaque/nota e ações contextuais |
 | P1 | ME-06 | Notas e Arquivo | Cabeçalho próprio, lista/vazios, busca, restauração, exclusão acessível |

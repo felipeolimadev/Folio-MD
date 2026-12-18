@@ -581,13 +581,15 @@ internal fun LibraryAnnotationsContent(notes: List<ReaderAnnotationEntity>, arti
             (query.isBlank() || listOf(note.quote, note.note, titles[note.articleId]?.title.orEmpty()).any { it.contains(query, ignoreCase = true) }) }
     }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = statusBarInset + 68.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(top = statusBarInset + 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("Anotações", style = MaterialTheme.typography.headlineLarge, color = FolioPalette.Ink)
-            Text("Destaques e notas da sua biblioteca", color = FolioPalette.Secondary, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(14.dp))
-            FolioTextField(query, { query = it }, "Buscar nas anotações", accent = FolioPalette.Olive)
+            FolioTextField(
+                query,
+                { query = it },
+                "Buscar nas anotações",
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         if (filtered.isEmpty()) item {
             Text("Nenhuma anotação encontrada.", color = FolioPalette.Secondary, modifier = Modifier.padding(8.dp))
