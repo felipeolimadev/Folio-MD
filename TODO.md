@@ -1,14 +1,14 @@
 # Roadmap — segunda migração Material 3 Expressive
 
-Escopo aprovado em 18/12/2026: redesign completo desta edição independente. O ME-01 foi implementado, validado e publicado em `material-17-1`; a regressão instrumentada Android API 35 continua em execução paralela. ME-02 a ME-10 permanecem pendentes. Não reintroduzir o design antigo.
+Escopo revisado por Felipe em 18/12/2026: manter a composição e as interações originais do Folio e substituir somente componentes por equivalentes oficiais Material 3 Expressive. Release 20 é o último APK validado por JVM/lint e publicado; regressão instrumentada falhou. O leitor atual está aprovado visualmente.
 
 | Ordem | ID | Entrega | Estado | Critérios |
 |---|---|---|---|---|
 | P0 | ME-01 | Fundação: FolioMaterialTheme, ReaderColorTokens e MaterialComponents | **Concluído e publicado em `material-17-1`; regressão Android pendente** | Cores dinâmicas e fallback semântico, contraste AA, tema sépia isolado, shapes/typography oficiais; 460/460 testes, lintRelease aprovado e 77 previews geradas |
-| P0 | ME-02 | Scaffold, barras e navegação | **Implementado; validação CI e física pendente** | TopAppBar por destino, NavigationBar oficial, busca state-based em overlay full-screen, Back/IME e teste de navegação a 200%/320dp |
-| P1 | ME-03 | Biblioteca | **Implementado; validação CI e física pendente** | ListItem Expressive, hierarquia compacta, FilterChip com contagem, filtros de organização, menu de ordenação e busca global |
-| P1 | ME-04 | Leitor | Header editorial, status offline compacto, correção do separador Markdown sem modificar fonte, toolbar/progresso contextual, índice/links e busca preservados |
-| P1 | ME-05 | Tipografia e seleção | Prévia e presets, segmented controls, rótulos reais, slider, destaque/nota e ações contextuais |
+| P0 | ME-02 | Scaffold, barras e navegação | **Restauração do dock original implementada; CI e POCO pendentes** | Dock flutuante Material, cabeçalho compacto, busca full-screen acionada pelo dock, Back/IME, morphing para leitor e teste 200%/320dp |
+| P1 | ME-03 | Biblioteca | **Composição editorial original restaurada no código; CI e POCO pendentes** | Card Material, miniatura à direita, filtros/ordenação em uma linha, agrupamento e ações originais |
+| P1 | ME-04 | Leitor | **Redesign visual cancelado pelo proprietário; preservar Release 20** | Limpeza de legado sem alterar aparência/interações, correção de bugs e validação |
+| P1 | ME-05 | Tipografia e seleção | Pendente de validação; não redesenhar sem autorização | Manter aparência e comportamento; corrigir bugs, acessibilidade e componentes não oficiais se encontrados |
 | P1 | ME-06 | Notas e Arquivo | Cabeçalho próprio, lista/vazios, busca, restauração, exclusão acessível |
 | P1 | ME-07 | Ajustes e operação | ListItem agrupado, status de fila/offline/Drive, backup, sobre e licenças; OAuth indisponível explícito |
 | P1 | ME-08 | Captura, adicionar link e organização | Sheets compactas/roláveis, formulário IME, fila e confirmação transitória, seleção clara |
