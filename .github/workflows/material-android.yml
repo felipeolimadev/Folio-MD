@@ -123,7 +123,7 @@ jobs:
 
   publish:
     if: github.event_name == 'workflow_dispatch' && inputs.publish
-    needs: validate
+    needs: [validate, android-regression]
     runs-on: ubuntu-latest
     permissions:
       contents: write

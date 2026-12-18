@@ -51,10 +51,21 @@ private val linkTypes = setOf(E.INLINE_LINK,E.FULL_REFERENCE_LINK,E.SHORT_REFERE
 private fun decode(text: String): String = text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
     .replace("&nbsp;", " ").replace("&quot;", "\"").replace("&#39;", "'")
 
-/** Texto que consiste apenas em caracteres de separador horizontal (___ --- ***), sem âncoras nem links. */
+/** Detecta um marcador Markdown uniforme (___, ---, ***) com espaços/tabs opcionais; escapes permanecem literais. */
 internal fun isHorizontalRuleText(text: String): Boolean {
     val trimmed = text.trim()
-    return trimmed.length >= 3 && trimmed.all { it == '_' || it == '-' || it == '*' }
+    val marker = trimmed.firstOrNull() ?: return false
+    if (marker != '_' && marker != '-' && marker != '*') return false
+
+    var count = 0
+    val valid = trimmed.all { char ->
+        when {
+            char == marker -> { count++; true }
+            char == ' ' || char == '\t' -> true
+            else -> false
+        }
+    }
+    return valid && count >= 3
 }
 
 private fun State.Success.inline(
@@ -92,10 +103,7 @@ private fun State.Success.inline(
                 n.type == T.HTML_TAG || n.type == E.LINK_DEFINITION -> Unit
                 n.children.isNotEmpty() -> n.children.forEach { appendNode(it, skipDelimiters) }
                 skipDelimiters && source in delimiters -> Unit
-                else -> {
-                    val decoded = decode(source)
-                    if (!isHorizontalRuleText(decoded)) append(decoded)
-                }
+                else -> append(decode(source))
             }
         }
         appendNode(node)
@@ -150,7 +158,18 @@ internal fun MaterialMarkdownBlock(node: ASTNode, state: State.Success, styles: 
             }
             n.type == E.BLOCK_QUOTE -> Surface(color = scheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    n.children.filter { it.type == E.PARAGRAPH || it.type == E.BLOCK_QUOTE }.forEach { RenderText(it, styles.quote) }
+                    n.children.forEach { child ->
+                        when {
+                            child.type == T.HORIZONTAL_RULE -> HorizontalDivider(
+                                modifier = Modifier.testTag("folio-markdown-horizontal-rule")
+                            )
+                            child.type == E.PARAGRAPH && isHorizontalRuleText(state.raw(child).trim().dropWhile { it == '>' || it == ' ' || it == '\t' }) -> HorizontalDivider(
+                                modifier = Modifier.testTag("folio-markdown-horizontal-rule")
+                            )
+                            child.type == E.PARAGRAPH || child.type == E.BLOCK_QUOTE -> RenderText(child, styles.quote)
+                            else -> Unit
+                        }
+                    }
                 }
             }
             n.type == E.CODE_FENCE || n.type == E.CODE_BLOCK -> Surface(color = scheme.surfaceContainerHighest, shape = MaterialTheme.shapes.medium) {

@@ -33,4 +33,23 @@ class MarkdownSeparatorTest {
     @Test fun multipleUnderscoresInsideWordAreNotHorizontalRule() {
         assertFalse(isHorizontalRuleText("foo__bar__baz"))
     }
+
+    @Test fun mixedMarkerCharactersAreNotASeparator() {
+        assertFalse(isHorizontalRuleText("_-*"))
+        assertFalse(isHorizontalRuleText("__-"))
+        assertFalse(isHorizontalRuleText("***_"))
+    }
+
+    @Test fun whitespaceSeparatedUniformMarkersAreASeparator() {
+        assertTrue(isHorizontalRuleText("_ _ _"))
+        assertTrue(isHorizontalRuleText("- - -"))
+        assertTrue(isHorizontalRuleText("* * *"))
+    }
+
+    @Test fun codeAndEscapedMarkersAreNotASeparator() {
+        assertFalse(isHorizontalRuleText("\\_\\_\\_"))
+        assertFalse(isHorizontalRuleText("`___`"))
+        assertFalse(isHorizontalRuleText("```md\n___\n```"))
+    }
+
 }

@@ -3,7 +3,7 @@
 ## Gates
 1. Verificar diff e dependências: somente UI AndroidX oficial, sem alteração não solicitada de dados/assinatura. Compilar Kotlin e testes.
 2. JVM/Robolectric: testar estados, callbacks, repositórios, migrações, acessibilidade e registrar Roborazzi claro/escuro. Inspecionar galeria HTML real; nenhuma imagem decorativa serve como evidência.
-3. Android instrumentado: executar regressão ICU em API 35 e, quando possível, no dispositivo Android atual; validar classe inicializadora de regex, parsing, links, âncoras, scroll e startup. O job atual é paralelo e não impede publish: relatar separadamente, não declarar aprovação se falhar ou não rodar.
+3. Android instrumentado: executar regressão ICU em API 35 e, quando possível, no dispositivo Android atual; validar classe inicializadora de regex, parsing, links, âncoras, scroll e startup. A publicação depende de validate e android-regression; não publicar se qualquer um falhar ou não executar.
 4. LintRelease, assembleRelease, apksigner, applicationId, SHA256. Conferir release alvo e assets (APK, assinatura, manifest, galeria quando disponível).
 5. Instalar atualização com assinatura compatível no POCO. Não desinstalar/limpar dados sem autorização; logcat de crash, navegação e interação; publicar resultado real.
 
@@ -47,3 +47,12 @@ Build 9 passou JVM/previews/lint e publicou, mas apresentou PatternSyntaxExcepti
 `bash gradlew --no-configuration-cache :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.felipeserver.nous_readitlater.ReaderAnchorAndroidTest`
 `bash gradlew --no-configuration-cache :app:lintRelease :app:assembleRelease`
 Use configuração de assinatura segura para release. Relatórios em material-validation e material-expressive-apk; galeria HTML gerada por tools/build_preview_gallery.py.
+
+### ME-04 follow-up — renderer Markdown (18/12/2026)
+
+- Runs válidos: um único marcador uniforme (_, - ou *) repetido pelo menos três vezes; espaços/tabs internos são aceitos. Misturas como _-* não são separadores.
+- A detecção ocorre em bloco/parágrafo e blockquote, nunca no caminho inline. Escapes, code spans e blocos de código permanecem literais.
+- MarkdownSeparatorTest cobre regras, escapes, HTML, texto em palavras, runs mistos/espaçados e strings com aparência de code.
+- MarkdownSeparatorRenderingTest verifica cinco divisores em claro/escuro, blockquote, texto escapado, inline/fenced code e grava imagens Roborazzi para a galeria HTML.
+- O job publish deve depender de validate e android-regression. O follow-up ainda não foi validado; Release 26 é evidência somente do commit 5517bb0, não destas alterações.
+- O SDK Android local e o conector Poco_X8_Pro não estavam disponíveis nesta sessão; testes, previews, lint, APK assinado, regressão instrumentada e smoke físico continuam pendentes para o follow-up.

@@ -1,13 +1,13 @@
 # Roadmap — segunda migração Material 3 Expressive
 
-Escopo revisado por Felipe em 18/12/2026: manter a composição e as interações originais do Folio e substituir somente componentes por equivalentes oficiais Material 3 Expressive. Release 26 (`5517bb0`) é o último APK validado por JVM/lint e publicado, com regressão Android aprovada no CI (run 50353899042). O leitor está aprovado visualmente e limpo de legado Haze/glass/Artefact.
+Escopo revisado por Felipe em 18/12/2026: manter a composição e as interações originais do Folio e substituir somente componentes por equivalentes oficiais Material 3 Expressive. Release 26 (`5517bb0`) é o último APK publicado e validado por CI. Main avançou depois até 6b30aa4; o follow-up do renderer e das previews ainda não está no APK.
 
 | Ordem | ID | Entrega | Estado | Critérios |
 |---|---|---|---|---|
 | P0 | ME-01 | Fundação: FolioMaterialTheme, ReaderColorTokens e MaterialComponents | **Concluído e publicado em `material-17-1`; regressão Android pendente** | Cores dinâmicas e fallback semântico, contraste AA, tema sépia isolado, shapes/typography oficiais; 460/460 testes, lintRelease aprovado e 77 previews geradas |
 | P0 | ME-02 | Scaffold, barras e navegação | **Publicado em `material-22-1` e aprovado em smoke físico; regressão Android pendente de CI** | Dock flutuante Material, cabeçalho compacto, busca full-screen acionada pelo dock, Back/IME, morphing para leitor e teste 200%/320dp |
 | P1 | ME-03 | Biblioteca | **Publicado em `material-22-1` e aprovado em smoke físico; verificar último item sob o dock** | Card Material, miniatura à direita, filtros/ordenação em uma linha, agrupamento e ações originais |
-| P1 | ME-04 | Leitor | **Concluído e publicado em `material-26-1` (CI aprovado: compile/teste/lint/previews/regressão Android)** | Limpeza de legado sem alterar aparência/interações, correção do separador Markdown, validação |
+| P1 | ME-04 | Leitor | **Release 26 publicada; follow-up de semântica, code spans, blockquotes e previews em andamento; CI pendente** | Preservar aparência/interações; validar renderer, testes, acessibilidade e regressão Android |
 | P1 | ME-05 | Tipografia e seleção | Pendente de validação; não redesenhar sem autorização | Manter aparência e comportamento; corrigir bugs, acessibilidade e componentes não oficiais se encontrados |
 | P1 | ME-06 | Notas e Arquivo | Cabeçalho próprio, lista/vazios, busca, restauração, exclusão acessível |
 | P1 | ME-07 | Ajustes e operação | ListItem agrupado, status de fila/offline/Drive, backup, sobre e licenças; OAuth indisponível explícito |
