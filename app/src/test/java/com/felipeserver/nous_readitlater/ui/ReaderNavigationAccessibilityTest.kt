@@ -77,6 +77,7 @@ class ReaderNavigationAccessibilityTest {
             }
         }
 
+        compose.onRoot(useUnmergedTree = true).printToLog("MATERIAL_NAV_TREE")
         compose.onNodeWithContentDescription("Biblioteca")
             .assertIsDisplayed().assertHasClickAction().assertIsSelected()
         compose.onNodeWithContentDescription("Notas")
