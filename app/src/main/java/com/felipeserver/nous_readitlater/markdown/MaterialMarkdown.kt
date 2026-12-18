@@ -48,16 +48,16 @@ private val delimiters = setOf("*", "**", "_", "__", "~~", "~", "[", "]")
 private val headingTypes = listOf(E.ATX_1,E.ATX_2,E.ATX_3,E.ATX_4,E.ATX_5,E.ATX_6)
 private val linkTypes = setOf(E.INLINE_LINK,E.FULL_REFERENCE_LINK,E.SHORT_REFERENCE_LINK,E.AUTOLINK)
 private fun decode(text: String): String = text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-    .replace("&nbsp;", " ").replace("&quot;", """).replace("&#39;", "'")
+    .replace("&nbsp;", " ").replace("&quot;", "\"").replace("&#39;", "'")
 
 private fun State.Success.inline(node: ASTNode, linkStyle: TextLinkStyles, codeBackground: androidx.compose.ui.graphics.Color): AnnotatedString =
     buildAnnotatedString {
         fun appendNode(n: ASTNode, skipDelimiters: Boolean = false) {
             val source = raw(n)
             when {
-                n.type in linkTypes -> {
-                    val url = if (n.type == E.AUTOLINK) source.removeSurrounding("<", ">") else destination(n)
-                    val title = if (n.type == E.AUTOLINK) url else textOfLink(n)
+                n.type in linkTypes || n.type == GFMTokenTypes.GFM_AUTOLINK -> {
+                    val url = if (n.type == E.AUTOLINK || n.type == GFMTokenTypes.GFM_AUTOLINK) source.removeSurrounding("<", ">") else destination(n)
+                    val title = if (n.type == E.AUTOLINK || n.type == GFMTokenTypes.GFM_AUTOLINK) url else textOfLink(n)
                     if (url.isBlank()) append(decode(title)) else withLink(LinkAnnotation.Url(url, linkStyle)) {
                         val textNode = n.find(E.LINK_TEXT)
                         if (textNode != null && textNode.children.isNotEmpty()) textNode.children.forEach { appendNode(it, true) }
@@ -69,8 +69,7 @@ private fun State.Success.inline(node: ASTNode, linkStyle: TextLinkStyles, codeB
                 n.type == E.EMPH -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { n.children.forEach { appendNode(it,true) } }
                 n.type == G.STRIKETHROUGH -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { n.children.forEach { appendNode(it,true) } }
                 n.type == E.CODE_SPAN -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground)) { append(source.trim('`').trim()) }
-                n.type == T.HARD_LINE_BREAK -> append("
-")
+                n.type == T.HARD_LINE_BREAK -> append("\n")
                 n.type == T.EOL -> append(" ")
                 n.type == T.HTML_TAG || n.type == E.LINK_DEFINITION -> Unit
                 n.children.isNotEmpty() -> n.children.forEach { appendNode(it, skipDelimiters) }
@@ -131,8 +130,7 @@ internal fun MaterialMarkdownBlock(node: ASTNode, state: State.Success, styles: 
             }
             n.type == E.CODE_FENCE || n.type == E.CODE_BLOCK -> Surface(color = scheme.surfaceContainerHighest, shape = MaterialTheme.shapes.medium) {
                 val source = state.raw(n)
-                val code = if (n.type == E.CODE_FENCE) source.lines().drop(1).dropLastWhile { it.trim().startsWith("```") || it.trim().startsWith("~~~") }.joinToString("
-") else source
+                val code = if (n.type == E.CODE_FENCE) source.lines().drop(1).dropLastWhile { it.trim().startsWith("```") || it.trim().startsWith("~~~") }.joinToString("\n") else source
                 Text(decorateReaderText(AnnotatedString(code), marker), style = styles.code,
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(12.dp))
             }

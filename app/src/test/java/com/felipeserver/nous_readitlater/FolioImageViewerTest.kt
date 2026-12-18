@@ -178,7 +178,7 @@ class FolioImageViewerTest {
                 readerState = rememberLazyListState()
                 MarkdownArticle(
                     markdown = markdown,
-                    renderer = MarkdownRenderer.MIKEPENZ,
+                    renderer = MarkdownRenderer.MATERIAL,
                     modifier = Modifier.fillMaxSize(),
                     document = document,
                     managedDocument = true,
@@ -225,7 +225,7 @@ class FolioImageViewerTest {
                 readerState = rememberLazyListState()
                 MarkdownArticle(
                     markdown = rendered,
-                    renderer = MarkdownRenderer.MIKEPENZ,
+                    renderer = MarkdownRenderer.MATERIAL,
                     modifier = Modifier.fillMaxSize(),
                     document = document,
                     managedDocument = true,
@@ -265,7 +265,7 @@ class FolioImageViewerTest {
                 readerState = rememberLazyListState()
                 MarkdownArticle(
                     markdown = rendered,
-                    renderer = MarkdownRenderer.MIKEPENZ,
+                    renderer = MarkdownRenderer.MATERIAL,
                     modifier = Modifier.fillMaxSize(),
                     document = document,
                     managedDocument = true,

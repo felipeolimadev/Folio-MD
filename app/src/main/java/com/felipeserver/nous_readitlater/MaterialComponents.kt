@@ -53,7 +53,7 @@ internal fun FolioFilledButton(onClick: () -> Unit, modifier: Modifier = Modifie
     val colored = tint != Color.Unspecified
     val container = if (colored) tint else if (surface != Color.Unspecified) surface else scheme.secondaryContainer
     val ink = if (colored) scheme.onPrimary else scheme.onSecondaryContainer
-    Button(onClick, modifier.heightIn(min = height).label(label), shape = shape,
+    Button(onClick = onClick, modifier = modifier.heightIn(min = height).label(label), shapes = ButtonDefaults.shapes(shape = shape),
         colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = ink),
         contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 8.dp), content = content)
 }
@@ -73,7 +73,7 @@ internal fun FolioIconButton(onClick: () -> Unit, modifier: Modifier = Modifier,
     ink: Color = Color.Unspecified, solid: Boolean = false, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val active = tint != Color.Unspecified
-    FilledTonalIconButton(onClick, modifier.size(size).label(label),
+    FilledTonalIconButton(onClick = onClick, modifier = modifier.size(size).label(label), shapes = IconButtonDefaults.shapes(),
         colors = IconButtonDefaults.filledTonalIconButtonColors(
             containerColor = if (active) tint else if (surface != Color.Unspecified) surface.copy(alpha = 1f) else scheme.secondaryContainer,
             contentColor = if (ink != Color.Unspecified) ink else if (active) scheme.onPrimary else scheme.onSecondaryContainer),

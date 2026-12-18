@@ -1,6 +1,4 @@
-NOUS Design System / Backdrop	NOUS; upstream credits below	Ver licenças dos componentes	artefact-notice.txt	https://github.com/felipeolimadev/Design-System-NOUS
 Klead 1.0.2	Marco Gomiero (prof18) e colaboradores; inspiração Defuddle (kepano)	Apache-2.0	klead.txt	https://github.com/prof18/klead
-Compose MP Markdown 0.45.0	Mike Penz e colaboradores; partes de Erik Hellman (MarkdownComposer)	Apache-2.0; MIT (partes)	compose-mp.txt	https://github.com/mikepenz/multiplatform-markdown-renderer
 JetBrains Markdown 0.7.9	JetBrains e colaboradores	Apache-2.0	jetbrains-markdown.txt	https://github.com/JetBrains/markdown
 Ksoup 0.2.6	FLEEK SOFT; baseado no jsoup de Jonathan Hedley	MIT	ksoup.txt	https://github.com/fleeksoft/ksoup
 Fleeksoft IO / Charset	FLEEK SOFT e colaboradores (dependências de Ksoup)	Apache-2.0	apache-2.0.txt	https://github.com/fleeksoft
@@ -18,23 +16,9 @@ kotlinx.atomicfu	JetBrains e colaboradores	Apache-2.0	apache-2.0.txt	https://git
 Google Identity (googleid 1.1.1)	Google LLC	Android SDK License (não OSS)	google-8598f4e111252d203df6.txt	https://developer.android.com/studio/terms
 Google Play services Auth 21.5.1	Google LLC	Android SDK License (não OSS)	google-8598f4e111252d203df6.txt	https://developer.android.com/studio/terms
 Google Drive API	Google LLC; serviço remoto	Termos do serviço, não biblioteca OSS	google-drive-service.txt	https://developers.google.com/workspace/drive/api/terms
-Artefact — código UI adaptado	Chethan616 / Artefact contributors; ArtCraft Team / PdfCraft contributors	MIT OR Apache-2.0	artefact-notice.txt	https://github.com/ArtefactApp/Artefact/tree/e6367a501728683c88e4838b10f0fcf2b1ad8afa
-Artefact — MIT	Chethan616 e colaboradores	MIT	artefact-mit.txt	https://github.com/ArtefactApp/Artefact
-Artefact — Apache	Chethan616 e colaboradores	Apache-2.0	apache-2.0.txt	https://github.com/ArtefactApp/Artefact
-AndroidLiquidGlass / Backdrop	Kyant0 e colaboradores; código adaptado	Apache-2.0	backdrop-apache.txt	https://github.com/Kyant0/AndroidLiquidGlass
-Kyant Shapes 1.0.0	Kyant0 e colaboradores	Apache-2.0	kyant-shapes.txt	https://github.com/Kyant0/Shapes
-AndroidLiquidGlassView / LiquidTracker	Donny Yang (QmDeve); técnica reimplementada	MIT	liquid-tracker.txt	https://github.com/QmDeve/AndroidLiquidGlassView
-bot-avatars	Jakub Antalik / Libraries.dev; contornos adaptados	MIT	bot-avatars.txt	https://github.com/Jakubantalik/Libraries.dev/tree/main/packages/bot-avatars
-Lucide / Feather	Lucide contributors; Cole Bemis	ISC; MIT (Feather)	lucide.txt	https://github.com/lucide-icons/lucide
 AndroidX / Jetpack Compose / Material 3	Android Open Source Project; UI, Foundation, Graphics, Activity, Core, Material Icons	Apache-2.0	apache-2.0.txt	https://github.com/androidx/androidx
 Kotlin stdlib	JetBrains e colaboradores	Apache-2.0	kotlin.txt	https://github.com/JetBrains/kotlin
 kotlinx.coroutines	JetBrains e colaboradores	Apache-2.0	coroutines.txt	https://github.com/Kotlin/kotlinx.coroutines
-Plus Jakarta Sans	The Plus Jakarta Sans Project Authors	OFL-1.1	OFL-PlusJakartaSans.txt	https://github.com/tokotype/PlusJakartaSans
-Outfit	The Outfit Project Authors	OFL-1.1	OFL-Outfit.txt	https://github.com/Outfitio/Outfit-Fonts
-Fraunces	The Fraunces Project Authors	OFL-1.1	OFL-Fraunces.txt	https://github.com/undercasetype/Fraunces
-Bricolage Grotesque	The Bricolage Grotesque Project Authors	OFL-1.1	OFL-BricolageGrotesque.txt	https://github.com/ateliertriay/bricolage
-Doto	The Doto Project Authors	OFL-1.1	OFL-Doto.txt	https://github.com/oliverlalan/Doto
-DM Serif Display (regular + italic)	Adobe / Google LLC (conforme OFL distribuída)	OFL-1.1	OFL-DMSerifDisplay.txt	https://github.com/google/fonts/tree/main/ofl/dmserifdisplay
 Android SDK Platforms	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8598f4e111252d203df6.txt	https://developers.google.com/android/guides/opensource
 AndroidX activity library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource
 AndroidX animated vectordrawable library	Aviso incluído em googleid 1.1.1	Ver texto original do SDK	google-8a9d1ae85f7e294183b3.txt	https://developers.google.com/android/guides/opensource

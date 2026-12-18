@@ -55,11 +55,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal enum class MarkdownRenderer(val storedValue: String, val label: String) {
-    MIKEPENZ("mikepenz", "Material Compose");
+    MATERIAL("mikepenz", "Material Compose");
 
     companion object {
         fun fromStoredValue(value: String): MarkdownRenderer =
-            entries.firstOrNull { it.storedValue == value } ?: MIKEPENZ
+            entries.firstOrNull { it.storedValue == value } ?: MATERIAL
     }
 }
 

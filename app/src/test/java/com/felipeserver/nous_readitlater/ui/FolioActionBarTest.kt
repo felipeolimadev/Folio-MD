@@ -161,7 +161,7 @@ class FolioActionBarTest {
                             onMenu = {}, onDismissMenu = {},
                             article = Article("test", "Artigo de exemplo", "Folio", "", 4),
                             articleDetails = null, selectedProcessorId = ProcessorId.KLEAD.storedValue,
-                            selectedMarkdownRenderer = MarkdownRenderer.MIKEPENZ.storedValue,
+                            selectedMarkdownRenderer = MarkdownRenderer.MATERIAL.storedValue,
                             processingProcessor = null, processingError = null, favorite = false,
                             isLinkArticle = false, savedUrl = null, onFavorite = {},
                             onArchiveToggle = {}, onSelectProcessor = {}, onSelectMarkdownRenderer = {},

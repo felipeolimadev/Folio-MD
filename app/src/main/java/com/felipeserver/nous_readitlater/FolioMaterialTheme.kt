@@ -106,9 +106,9 @@ internal fun FolioChoice(selected: Boolean, onClick: () -> Unit, modifier: Modif
 }
 @Composable
 internal fun FolioPrimaryAction(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
-    Button(onClick, modifier.heightIn(min = 48.dp), enabled = enabled) { content() }
+    Button(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), shapes = ButtonDefaults.shapesFor(48.dp), enabled = enabled) { content() }
 }
 @Composable
 internal fun FolioSecondaryAction(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
-    FilledTonalButton(onClick, modifier.heightIn(min = 48.dp), enabled = enabled) { content() }
+    FilledTonalButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), shapes = ButtonDefaults.shapesFor(48.dp), enabled = enabled) { content() }
 }

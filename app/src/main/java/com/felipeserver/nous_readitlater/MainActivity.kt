@@ -66,6 +66,7 @@ import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
@@ -531,7 +532,7 @@ private fun ReaderApp(
     var selectedArticleId by rememberSaveable { mutableStateOf(activeReader) }
     var previewRefresh by remember { mutableStateOf(0) }
     var selectedProcessorId by rememberSaveable { mutableStateOf(ProcessorId.KLEAD.storedValue) }
-    var selectedMarkdownRenderer by remember(selectedArticleId) { mutableStateOf(MarkdownRenderer.MIKEPENZ.storedValue) }
+    var selectedMarkdownRenderer by remember(selectedArticleId) { mutableStateOf(MarkdownRenderer.MATERIAL.storedValue) }
     var readerOpeningFraction by rememberSaveable { mutableStateOf(0f) }
     var readerControlsVisible by remember(screen, selectedArticleId) { mutableStateOf(true) }
     var showArticleMenu by remember { mutableStateOf(false) }
@@ -3265,7 +3266,7 @@ private fun ReaderRemainingLabel(progress: androidx.compose.runtime.State<Float>
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ProgressBar(progress: () -> Float, modifier: Modifier = Modifier, trackColor: Color = FolioPalette.Border) {
-    androidx.compose.material3.WavyLinearProgressIndicator(progress = { progress().coerceIn(0f, 1f) },
+    androidx.compose.material3.LinearWavyProgressIndicator(progress = { progress().coerceIn(0f, 1f) },
         modifier = modifier, color = MaterialTheme.colorScheme.primary, trackColor = trackColor)
 }
 
@@ -3469,7 +3470,7 @@ private fun ArticleReaderEditorialPreview() {
                 articleDetails = null,
                 statusBarInset = 12.dp,
                 selectedProcessorId = ProcessorId.KLEAD.storedValue,
-                selectedMarkdownRenderer = MarkdownRenderer.MIKEPENZ.storedValue,
+                selectedMarkdownRenderer = MarkdownRenderer.MATERIAL.storedValue,
                 showArticleMenu = false,
                 processingProcessor = null,
                 processingError = null,
@@ -3550,7 +3551,7 @@ private fun ArticleReaderLightPreview() {
                 articleDetails = null,
                 statusBarInset = 12.dp,
                 selectedProcessorId = ProcessorId.KLEAD.storedValue,
-                selectedMarkdownRenderer = MarkdownRenderer.MIKEPENZ.storedValue,
+                selectedMarkdownRenderer = MarkdownRenderer.MATERIAL.storedValue,
                 showArticleMenu = false,
                 processingProcessor = null,
                 processingError = null,

@@ -63,7 +63,7 @@ class FolioMarkdownSelectionTest {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("selection-preview-root")) {
                     Column(Modifier.fillMaxSize()) {
                         Spacer(Modifier.height(150.dp))
-                        MarkdownArticle(markdown, MarkdownRenderer.MIKEPENZ, Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                        MarkdownArticle(markdown, MarkdownRenderer.MATERIAL, Modifier.fillMaxSize().padding(horizontal = 20.dp),
                             document = document, managedDocument = true, selectionState = selection, savedHighlightFragments = saved.value)
                     }
                     ReadingProgressIndicator(progress.value, 189, 0.dp, useHaze = false,
