@@ -11,7 +11,7 @@
 - ME-01 publicado; ME-02/03 implementados, publicados e smoke test físico executado na release 18. Correção de clipping publicada na release 20 e confirmada fisicamente na Biblioteca em tema escuro; demais cenários pendentes.
 - Último APK publicado confirmado: [material-20-1](https://github.com/felipeolimadev/material-expressive/releases/tag/material-20-1), código `a69e1ad5df3ed84f01a80345aae2a6c1fd52e160`.
 - Código posterior à release 20 contém duas previews de biblioteca e seus testes (commits a12da6d, cb081d6, 6972b9e). Ainda não validados pelo CI no instante deste registro.
-- Próxima ação: consultar HEAD, releases e workflows atuais; validar os commits de preview ainda não cobertos, examinar as capturas claras/escuras, conferir busca por autor e layout compacto no POCO (release 20 já instalada; clipping validado em tema escuro). Não repetir se já houver evidência posterior no Git/CI.
+- Próxima ação: consultar HEAD, releases e workflows atuais; validar os commits de preview ainda não cobertos, examinar as capturas claras/escuras, conferir layout compacto no POCO (release 20 já instalada; clipping e busca por autor/domínio validados em tema escuro). Não repetir se já houver evidência posterior no Git/CI.
 - Próxima entrega funcional: ME-04 (redesign do leitor). Começar após registrar a validação ME-02/03; regressão instrumentada deve permanecer explicitamente pendente se o runner falhar, sem ocultar o problema.
 
 ## 2. Missão, escopo e decisões permanentes
@@ -145,6 +145,9 @@ Ao encerrar uma unidade de trabalho ou interromper:
 - CI 20 terminou: validate e publish aprovados; android-regression falhou na etapa Run Android ICU anchor regression on emulator. Causa específica deve ser confirmada nos logs finais.
 - POCO X8 Pro: versão instalada 1.0.19-ci.20.1 (versionCode 20001), confirmada via lista de apps. Abertura da Biblioteca aprovada em tema escuro; cinco artigos preservados, nomes dos autores abaixo dos títulos, indicadores NÃO LIDO completos nos quatro itens visíveis, inclusive domínios longos. Correção de clipping confirmada nesse cenário. Não foram testados tema claro, fonte ampliada, busca por autor ou indicador LIDO nesta versão; o MCP voltou à própria tela antes de prosseguir.
 - Observação visual: linha adicional de autor aumenta a altura dos cards; verificar densidade em ME-03/ME-09. Próximo gate: novas previews pós-release 20 e diagnóstico da regressão Android.
+
+### 2026-12-18 — complemento do smoke físico da Release 20
+- Busca global Tudo por Emma Beddington: exatamente 1 resultado, artigo correto, autora e NÃO LIDO completos. Filtro Sites com o mesmo nome: 0 resultados, conforme contrato. Filtro Sites por theguardian.com: exatamente 2 resultados, ambos com metadados corretos. Back duas vezes fecha IME e overlay, retornando à Biblioteca com cinco artigos. Filtro de busca restaurado para Tudo. Nenhum crash observado durante esse fluxo. Tema claro, escala ampliada e estado LIDO ainda não testados nesta revisão.
 
 ### Modelo de próxima entrada
 
