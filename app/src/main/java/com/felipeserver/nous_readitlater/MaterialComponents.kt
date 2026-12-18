@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -166,8 +167,14 @@ internal fun FolioBottomSheet(onDismiss: () -> Unit, title: String? = null, subt
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { dismissible || it != SheetValue.Hidden })
     ModalBottomSheet(onDismissRequest = { if (dismissible) onDismiss() }, sheetState = sheetState,
         shape = MaterialTheme.shapes.extraLarge) {
-        BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(maxHeightFraction)) {
-            Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .heightIn(max = maxHeight * maxHeightFraction)
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 16.dp)
+                    .testTag("folio-bottom-sheet-content"),
+            ) {
                 title?.let { Text(it, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp)) }
                 subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 content()
@@ -198,7 +205,7 @@ internal data class FolioNavItem(val label: String, val icon: ImageVector?, val 
 internal fun FolioNavigationBar(tabs: List<FolioNavItem>, selected: Int, onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier, height: Dp = 64.dp, labelReveal: Float = 1f) {
     NavigationBar(
-        modifier = modifier.clip(MaterialTheme.shapes.extraLarge),
+        modifier = modifier.height(height).clip(MaterialTheme.shapes.extraLarge),
         windowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
@@ -209,6 +216,13 @@ internal fun FolioNavigationBar(tabs: List<FolioNavItem>, selected: Int, onSelec
                 modifier = Modifier.semantics { contentDescription = item.accessibilityLabel },
                 icon = { item.icon?.let { Icon(it, null) } },
                 label = if (labelReveal > .5f) ({ Text(item.label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }) else null,
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = item.accent,
+                    selectedTextColor = item.accent,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
             )
         }
     }
