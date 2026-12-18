@@ -115,5 +115,33 @@ class ManualLinkBatchPreviewTest {
 
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "pt-rBR-w393dp-h700dp-mdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class FolioBottomSheetLayoutPreviewTest {
+    @get:Rule val compose = createComposeRule()
 
+    @Test fun shortManualLinkSheetWrapsContentInLightTheme() = exercise(false, "light")
+    @Test fun shortManualLinkSheetWrapsContentInDarkTheme() = exercise(true, "dark")
+
+    private fun exercise(dark: Boolean, suffix: String) {
+        compose.setContent {
+            FolioTheme(darkTheme = dark, reduceMotion = true) {
+                Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("sheet-root")) {
+                    FolioBottomSheet(onDismiss = {}) {
+                        ManualLinkSheetContent("https://example.com/article", {}, null, false, {}, {})
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val rootHeight = compose.onNodeWithTag("sheet-root").fetchSemanticsNode().boundsInRoot.height
+        val sheetHeight = compose.onNodeWithTag("folio-bottom-sheet-content").fetchSemanticsNode().boundsInRoot.height
+        assertTrue("Short sheets should wrap content, not occupy 86% of the screen (sheet=$sheetHeight, root=$rootHeight)", sheetHeight < rootHeight * .7f)
+        val file = File("build/outputs/roborazzi/previews/manual-link-sheet-wrap-$suffix.png").absoluteFile
+        requireNotNull(file.parentFile).mkdirs()
+        compose.onNodeWithTag("sheet-root").captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
+    }
+}
 
