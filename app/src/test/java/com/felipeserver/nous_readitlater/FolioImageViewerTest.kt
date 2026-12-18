@@ -185,7 +185,6 @@ class FolioImageViewerTest {
                     document = document,
                     managedDocument = true,
                     lazyListState = readerState,
-                    selectionState = selection,
                 )
             }
         }
