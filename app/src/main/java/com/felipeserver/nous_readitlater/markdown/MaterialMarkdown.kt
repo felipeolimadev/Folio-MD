@@ -52,7 +52,7 @@ private fun decode(text: String): String = text.replace("&amp;", "&").replace("&
     .replace("&nbsp;", " ").replace("&quot;", "\"").replace("&#39;", "'")
 
 /** Texto que consiste apenas em caracteres de separador horizontal (___ --- ***), sem âncoras nem links. */
-private fun isHorizontalRuleText(text: String): Boolean {
+internal fun isHorizontalRuleText(text: String): Boolean {
     val trimmed = text.trim()
     return trimmed.length >= 3 && trimmed.all { it == '_' || it == '-' || it == '*' }
 }
