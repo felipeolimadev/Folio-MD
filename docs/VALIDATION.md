@@ -30,7 +30,8 @@ Build 9 passou JVM/previews/lint e publicou, mas apresentou PatternSyntaxExcepti
 - `:app:recordRoborazziDebug`: aprovado; 460 testes JVM/Robolectric, 0 falhas, 0 erros, 0 ignorados.
 - Galeria HTML local: 77 PNGs, incluindo as previews da fundação clara e escura.
 - `:app:lintRelease`: aprovado localmente; relatório HTML e SARIF gerados em `app/build/reports`.
-- Instrumentação Android, smoke físico no POCO e APK assinado desta revisão: ainda não executados. Não inferir aprovação desses gates a partir dos testes JVM.
+- CI GitHub Actions #17 (`50305044709`): job `validate` aprovado; compilação, 460 testes, galeria de 77 imagens, lintRelease, assinatura v2 e verificação do `applicationId` aprovados. Release [material-17-1](https://github.com/felipeolimadev/material-expressive/releases/tag/material-17-1) publicada; APK 12,1 MB; certificado SHA-1 `1dba0d71f2a48fb747a7a1821e0d383181296994`.
+- Job paralelo `android-regression` (API 35 / ICU) ainda estava em execução no momento deste registro. Smoke físico no POCO ainda não executado. Não inferir aprovação desses gates a partir dos testes JVM.
 
 ## Comandos de referência
 `bash gradlew --no-configuration-cache :app:compileDebugKotlin :app:compileDebugUnitTestKotlin`
