@@ -2667,6 +2667,7 @@ internal fun ReaderTypographySheetContent(
         ) {
             Text(
                 text = "Tipografia da leitura",
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleLarge,
                 color = FolioPalette.Ink,
             )
@@ -2699,13 +2700,13 @@ internal fun ReaderTypographySheetContent(
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             ),
                             color = if (selected) FolioPalette.Ink else FolioPalette.Secondary,
-                            maxLines = 1,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                         Text(
                             preset.fontSizeSp.toString() + " sp · " + preset.lineSpacing.label,
                             style = MaterialTheme.typography.labelSmall,
                             color = FolioPalette.Tertiary,
-                            maxLines = 1,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                     }
                 }
@@ -2737,14 +2738,15 @@ internal fun ReaderTypographySheetContent(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(
-                Triple("Editorial (Fraunces)", true, ReaderSerifFont),
-                Triple("Moderna (ReaderSansFont)", false, ReaderSansFont),
+                Triple("Com serifa", true, ReaderSerifFont),
+                Triple("Sem serifa", false, ReaderSansFont),
             ).forEach { (label, serifOption, family) ->
                 val selected = useSerif == serifOption
                 FolioChoice(
                     selected = selected,
                     onClick = { onTypographyChange(serifOption, fontSizeSp, lineSpacing) },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        .testTag(if (serifOption) "reader-font-serif" else "reader-font-sans"),
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
                         Text(
@@ -2753,8 +2755,7 @@ internal fun ReaderTypographySheetContent(
                             fontSize = 13.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (selected) FolioPalette.Ink else FolioPalette.Secondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                     }
                 }
@@ -2766,7 +2767,12 @@ internal fun ReaderTypographySheetContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Tamanho do texto", style = MaterialTheme.typography.titleSmall, color = FolioPalette.Ink)
+            Text(
+                "Tamanho do texto",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                color = FolioPalette.Ink,
+            )
             Text("$fontSizeSp sp", style = MaterialTheme.typography.labelLarge, color = FolioPalette.Olive)
         }
 
@@ -2794,8 +2800,8 @@ internal fun ReaderTypographySheetContent(
                 FolioChoice(
                     selected = selected,
                     onClick = { onTypographyChange(useSerif, fontSizeSp, option) },
-                    modifier = Modifier.weight(1f).heightIn(min = 42.dp),
-
+                    modifier = Modifier.weight(1f).heightIn(min = 42.dp)
+                        .testTag("reader-line-spacing-" + option.storedValue),
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
                         Text(
@@ -2804,7 +2810,7 @@ internal fun ReaderTypographySheetContent(
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             ),
                             color = if (selected) FolioPalette.Ink else FolioPalette.Secondary,
-                            maxLines = 1,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                     }
                 }
