@@ -13,16 +13,21 @@ import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -30,6 +35,9 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.felipeserver.nous_readitlater.markdown.parseMarkdown
+import com.felipeserver.nous_readitlater.markdown.MaterialMarkdownBlock
+import com.felipeserver.nous_readitlater.markdown.ReaderMarkdownStyle
+import org.intellij.markdown.MarkdownElementTypes
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,6 +65,42 @@ class FolioImageViewerTest {
             }
         }
         compose.onNodeWithText("Open link", useUnmergedTree = true).performTouchInput { click() }
+        compose.runOnIdle { assertEquals("https://folio.invalid/#details", opened) }
+    }
+
+    @Test fun materialMarkdownLinkDispatchesThroughReaderSelectionHost() {
+        var opened: String? = null
+        val markdown = "[Open link](https://folio.invalid/#details)"
+        val parsed = parseMarkdown(markdown) as com.felipeserver.nous_readitlater.markdown.State.Success
+        val paragraph = parsed.node.children.first { it.type == MarkdownElementTypes.PARAGRAPH }
+        compose.setContent {
+            val selection = remember { SelectionState() }
+            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+                CompositionLocalProvider(
+                    LocalUriHandler provides object : UriHandler {
+                        override fun openUri(uri: String) { opened = uri }
+                    },
+                    LocalReaderBlockHighlight provides ReaderBlockHighlight(1, emptyList(), Color.Transparent),
+                ) {
+                    FolioDockSelectionHost(selection) {
+                        SelectionContainer(state = selection) {
+                            MaterialMarkdownBlock(
+                                node = paragraph,
+                                state = parsed,
+                                styles = ReaderMarkdownStyle(
+                                    body = MaterialTheme.typography.bodyLarge,
+                                    headings = emptyList(),
+                                    code = MaterialTheme.typography.bodyMedium,
+                                    quote = MaterialTheme.typography.bodyMedium,
+                                ),
+                                onImageClick = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Open link", useUnmergedTree = true).performClickAtTextOffset(1)
         compose.runOnIdle { assertEquals("https://folio.invalid/#details", opened) }
     }
 
