@@ -1144,6 +1144,12 @@ private fun ReaderApp(
                     onSettings = { settingsReturnScreen = screen; screen = ReaderScreen.Settings },
                     onAddLink = { showManualLinkSheet = true },
                     modifier = Modifier.padding(top = bars.calculateTopPadding() + 12.dp),
+                    title = when (screen) {
+                        ReaderScreen.Notes -> "Notas"
+                        ReaderScreen.Archive -> "Arquivo"
+                        else -> "Folio"
+                    },
+                    showLibraryActions = screen == ReaderScreen.Library,
                 )
             }
         },
@@ -2133,31 +2139,53 @@ private fun LibraryScreen(
 }
 
 @Composable
-private fun ArchiveScreen(
+internal fun ArchiveScreen(
     listState: androidx.compose.foundation.lazy.LazyListState,
     articles: List<Article>,
-    repository: ArticleRepository,
+    repository: ArticleRepository?,
     statusBarInset: Dp,
     onPreviewReady: () -> Unit,
     onOpenArticle: (Article) -> Unit,
     onRestoreArticle: (Article) -> Unit,
     onDeleteArticle: (Article) -> Unit,
 ) {
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(articles, query) {
+        val terms = query.trim().split(Regex("\\s+")).filter(String::isNotBlank)
+        articles.filter { item ->
+            val searchable = "${item.title} ${item.source} ${item.detail} ${item.saved?.url.orEmpty()}"
+            terms.all { searchable.contains(it, ignoreCase = true) }
+        }
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().background(Color.Transparent),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = statusBarInset + 12.dp, bottom = 128.dp),
     ) {
-        if (articles.isEmpty()) {
+        item(key = "archive-search") {
+            ReaderSearchField(
+                value = query,
+                placeholder = "Buscar no arquivo",
+                onValueChange = { query = it },
+                modifier = Modifier.padding(bottom = 12.dp),
+                fieldTag = "archive-search-field",
+            )
+        }
+        if (filtered.isEmpty()) {
             item(key = "empty") {
-                EmptyState("Nenhum artigo arquivado", "Artigos arquivados aparecerão aqui e poderão ser restaurados.")
+                EmptyState(
+                    if (query.isBlank()) "Nenhum artigo arquivado" else "Nada encontrado no arquivo",
+                    if (query.isBlank()) "Artigos arquivados aparecerão aqui e poderão ser restaurados."
+                    else "Tente outro título, autor, site ou URL.",
+                    modifier = Modifier.testTag("archive-empty-state"),
+                )
             }
         } else {
-            items(articles, key = { it.id }) { item ->
+            items(filtered, key = { it.id }) { item ->
                 ArticleRow(
                     article = item,
                     onClick = { onOpenArticle(item) },
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem().testTag("archive-row-${item.id}"),
                     repository = repository,
                     onPreviewReady = onPreviewReady,
                     onRestore = { onRestoreArticle(item) },
@@ -2863,13 +2891,15 @@ private fun BrandHeader(modifier: Modifier = Modifier, onSearch: (() -> Unit)? =
 }
 
 @Composable
-private fun CompactGlassHeader(
+internal fun CompactGlassHeader(
     compact: Boolean,
     activeUnread: Int,
     syncing: Boolean = false,
     onSettings: () -> Unit,
     onAddLink: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String = "Folio",
+    showLibraryActions: Boolean = true,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val progress by androidx.compose.animation.core.animateFloatAsState(
@@ -2879,7 +2909,7 @@ private fun CompactGlassHeader(
         label = "brand-header-morph",
     )
     val wordmarkAlpha = (1f - progress * 1.35f).coerceIn(0f, 1f)
-    val showSyncAccent = syncing && wordmarkAlpha > 0f
+    val showSyncAccent = syncing && showLibraryActions && wordmarkAlpha > 0f
     val syncPhase = if (showSyncAccent && !reduceMotion) {
         rememberInfiniteTransition(label = "drive-sync-wordmark").animateFloat(
             initialValue = 0f,
@@ -2895,7 +2925,7 @@ private fun CompactGlassHeader(
         val wordmarkSize = 27f + (20f - 27f) * progress
         val xOffset = 24.dp + (20.dp - 24.dp) * progress
         val contentInset = 10.dp * (1f - progress)
-        val actionGroupWidth = 112.dp
+        val actionGroupWidth = if (showLibraryActions) 112.dp else 56.dp
         val actionGroupInset = (actionGroupWidth + 8.dp) * progress
         Box(Modifier.offset(x = xOffset, y = (-4f * progress).dp).width(pillWidth).height(48.dp)) {
             Row(Modifier.fillMaxSize().padding(start = contentInset, end = actionGroupInset), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2923,16 +2953,20 @@ private fun CompactGlassHeader(
                         }
                     }
                     Text(
-                        "Folio",
-                        modifier = if (showSyncAccent) Modifier.semantics { stateDescription = "Sincronizando com o Google Drive" } else Modifier,
+                        title,
+                        modifier = Modifier.testTag("compact-glass-header-title").then(
+                            if (showSyncAccent) Modifier.semantics { stateDescription = "Sincronizando com o Google Drive" } else Modifier,
+                        ),
                         fontFamily = ReaderHeadingFont,
                         fontWeight = FontWeight.Medium,
                         fontSize = wordmarkSize.sp,
                         color = FolioPalette.Ink.copy(alpha = wordmarkAlpha),
                     )
                 }
-                Surface(modifier = Modifier.graphicsLayer { alpha = (1f - progress * 1.35f).coerceIn(0f, 1f) }, shape = RoundedCornerShape(999.dp), color = FolioPalette.OliveSoft, border = BorderStroke(1.dp, FolioPalette.Olive.copy(alpha = 0.25f))) {
-                    Text(if (activeUnread > 0) "$activeUnread para ler" else "Em dia", style = MaterialTheme.typography.labelSmall, color = FolioPalette.Olive, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                if (showLibraryActions) {
+                    Surface(modifier = Modifier.graphicsLayer { alpha = (1f - progress * 1.35f).coerceIn(0f, 1f) }, shape = RoundedCornerShape(999.dp), color = FolioPalette.OliveSoft, border = BorderStroke(1.dp, FolioPalette.Olive.copy(alpha = 0.25f))) {
+                        Text(if (activeUnread > 0) "$activeUnread para ler" else "Em dia", style = MaterialTheme.typography.labelSmall, color = FolioPalette.Olive, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                    }
                 }
             }
         }
@@ -2942,32 +2976,38 @@ private fun CompactGlassHeader(
                 .padding(end = 20.dp)
                 .size(width = actionGroupWidth, height = 48.dp)
                 .offset(y = (-4f * progress).dp),
-            actions = listOf(
-                ReaderToolbarAction(
-                    onClick = onAddLink,
-                    contentDescription = "Adicionar artigo",
-                    content = { modifier, _ ->
-                        Icon(
-                            Icons.Filled.Add,
-                            contentDescription = null,
-                            tint = FolioPalette.Olive,
-                            modifier = modifier.size(24.dp),
-                        )
-                    },
-                ),
-                ReaderToolbarAction(
-                    onClick = onSettings,
-                    contentDescription = "Ajustes",
-                    content = { modifier, _ ->
-                        Icon(
-                            Icons.Outlined.Settings,
-                            contentDescription = null,
-                            tint = FolioPalette.Ink,
-                            modifier = modifier.size(24.dp),
-                        )
-                    },
-                ),
-            ),
+            actions = buildList {
+                if (showLibraryActions) {
+                    add(
+                        ReaderToolbarAction(
+                            onClick = onAddLink,
+                            contentDescription = "Adicionar artigo",
+                            content = { modifier, _ ->
+                                Icon(
+                                    Icons.Filled.Add,
+                                    contentDescription = null,
+                                    tint = FolioPalette.Olive,
+                                    modifier = modifier.size(24.dp),
+                                )
+                            },
+                        ),
+                    )
+                }
+                add(
+                    ReaderToolbarAction(
+                        onClick = onSettings,
+                        contentDescription = "Ajustes",
+                        content = { modifier, _ ->
+                            Icon(
+                                Icons.Outlined.Settings,
+                                contentDescription = null,
+                                tint = FolioPalette.Ink,
+                                modifier = modifier.size(24.dp),
+                            )
+                        },
+                    ),
+                )
+            },
         )
     }
 }
@@ -2993,6 +3033,7 @@ private fun ReaderSearchField(
     focusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier,
     onSearch: () -> Unit = {},
+    fieldTag: String? = null,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -3004,8 +3045,14 @@ private fun ReaderSearchField(
     } else {
         Row(modifier.fillMaxWidth().heightIn(min = 56.dp).materialBar(surface = MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            FolioTextField(value, onValueChange, placeholder, modifier = Modifier.weight(1f),
-                focus = focusRequester, accent = FolioPalette.Olive, errorColor = FolioPalette.Clay,
+            FolioTextField(
+                value,
+                onValueChange,
+                placeholder,
+                modifier = Modifier.weight(1f).then(fieldTag?.let { Modifier.testTag(it) } ?: Modifier),
+                focus = focusRequester,
+                accent = FolioPalette.Olive,
+                errorColor = FolioPalette.Clay,
                 containerColor = Color.Transparent,
                 keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch(); keyboard?.hide(); focusManager.clearFocus() }))
