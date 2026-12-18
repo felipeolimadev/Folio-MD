@@ -45,12 +45,12 @@ class FolioReaderDestinationPreviewTest {
 
     private fun exerciseLibraryDestination(dark: Boolean, suffix: String) {
         compose.setContent { MaterialLibraryDestinationPreview(dark) }
-        compose.onNodeWithText("5 artigos · 4 não lidos", substring = false).assertExists()
-        compose.onNodeWithText("Todos 5", substring = false).assertExists()
-        compose.onNodeWithText("Tim Urban", substring = false).assertExists()
-        compose.onNodeWithText("waitbutwhy.com", substring = false).assertExists()
-        compose.onNodeWithText("NÃO LIDO", substring = false).assertExists()
-        compose.onNodeWithText("LIDO", substring = false).assertExists()
+        compose.onNodeWithText("4 para ler", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Todos · 5", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("waitbutwhy.com · Tim Urban", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Não lido", useUnmergedTree = true).onFirst().assertExists()
+        compose.onNodeWithText("Concluído", useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription("Buscar artigos").assertExists()
         capture("library-destination-$suffix")
     }
 
