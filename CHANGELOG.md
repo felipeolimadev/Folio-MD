@@ -3,6 +3,8 @@
 Registro factual e incremental. As entradas anteriores à revisão normativa de 18/12/2026 foram preservadas por rastreabilidade, inclusive referências históricas ao upstream; elas não são instruções de design vigentes. Consulte [DESIGN](docs/DESIGN.md) e [TODO](TODO.md) para a direção atual.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [material-expressive-foundation-20261218-01] [main] **Design:** Substitui a paleta herdada por MaterialExpressiveTheme com cores dinâmicas e fallback claro/escuro acessível; isola as cores de destaque do leitor, aplica tokens oficiais de formas e tipografia, centraliza o MotionScheme e remove recursos cromáticos de template sem uso. Validação local: 460/460 testes, `lintRelease` aprovado e galeria HTML com 77 previews; APK assinado/CI ainda pendente.
+
 - [material-expressive-docs-20261218-01] [main] **Design:** Reescreve a documentação normativa e o vault de referência para a segunda migração Material 3 Expressive, com especificações de telas, movimento, acessibilidade, validação e roadmap. Nenhuma alteração no aplicativo ou APK nesta revisão.
 
 - [material-expressive-validation-20261218-01] [main] **Release validado:** CI #16 (`50296530462`) publicou `material-16-1`: APK 12,1 MB, `applicationId` conferido, assinatura v2 verificada (SHA-1 `1dba0d71f2a48fb747a7a1821e0d383181296994`), 456/456 testes JVM/Robolectric, lint aprovado e galeria HTML com 75 previews. Regressão instrumentada ICU API 35 continua em execução paralela; Drive OAuth permanece offline até configurar `MATERIAL_GOOGLE_WEB_CLIENT_ID`.

@@ -114,7 +114,7 @@ internal val LocalReaderBlockHighlight = staticCompositionLocalOf<ReaderBlockHig
 
 @Composable
 internal fun FolioHighlightBlock(item: Int, fragments: List<String>, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalReaderBlockHighlight provides ReaderBlockHighlight(item, fragments, LocalFolioTokens.current.warningSoft), content = content)
+    CompositionLocalProvider(LocalReaderBlockHighlight provides ReaderBlockHighlight(item, fragments, LocalReaderColorTokens.current.highlightBackground), content = content)
 }
 internal fun decorateReaderText(text: AnnotatedString, highlight: ReaderBlockHighlight?): AnnotatedString {
     if (highlight == null || text.isEmpty()) return text

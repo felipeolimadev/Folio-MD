@@ -370,7 +370,7 @@ internal fun FolioAnnotationCard(
             modifier = Modifier.fillMaxWidth()
                 .testTag("annotation-card-${note.id}")
                 .folioClick(onClick = onOpen, onLongClick = onJump),
-            shape = FolioCardShape, wash = FolioPalette.Surface, blur = 0.dp,
+            shape = MaterialTheme.shapes.large, wash = FolioPalette.Surface, blur = 0.dp,
 
             solidSurface = FolioPalette.Surface,
         ) {

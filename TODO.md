@@ -1,10 +1,10 @@
 # Roadmap — segunda migração Material 3 Expressive
 
-Escopo aprovado em 18/12/2026: redesign completo desta edição independente. Itens abaixo são **pendentes de implementação/validação**, salvo evidência explícita. Não reintroduzir o design antigo.
+Escopo aprovado em 18/12/2026: redesign completo desta edição independente. O ME-01 tem implementação local e previews aprovados; o gate de lint e a publicação ainda estão em execução. Os demais itens permanecem pendentes. Não reintroduzir o design antigo.
 
-| Ordem | ID | Entrega | Critérios |
-|---|---|---|---|
-| P0 | ME-01 | Fundação: FolioMaterialTheme, FolioColorTokens e MaterialComponents | Pares semânticos corretos, remover nomes ópticos onde seguro, dynamic color/fallback, contraste AA, formas e tipografia coerentes |
+| Ordem | ID | Entrega | Estado | Critérios |
+|---|---|---|---|---|
+| P0 | ME-01 | Fundação: FolioMaterialTheme, ReaderColorTokens e MaterialComponents | **Código, testes e lint validados; CI/release pendentes** | Cores dinâmicas e fallback semântico, contraste AA, tema sépia isolado, shapes/typography oficiais; 460/460 testes, lintRelease aprovado e 77 previews geradas |
 | P0 | ME-02 | Scaffold, barras e navegação | Conteúdo final alcançável, insets/IME, cabeçalho por destino, abas selecionadas e acessíveis a 200% |
 | P1 | ME-03 | Biblioteca | Agrupamento tonal/densidade, metadados, filtros/chips, ordenação, busca expandida com resultados |
 | P1 | ME-04 | Leitor | Header editorial, status offline compacto, correção do separador Markdown sem modificar fonte, toolbar/progresso contextual, índice/links e busca preservados |

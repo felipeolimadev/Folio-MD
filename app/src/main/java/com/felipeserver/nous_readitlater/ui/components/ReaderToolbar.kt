@@ -57,7 +57,7 @@ fun ReaderToolbarActionGroup(
     Row(
         modifier = modifier
             .then(if (contentDescription == null) Modifier else Modifier.semantics { this.contentDescription = contentDescription })
-            .materialBar(shape = FolioToolbarShape, surface = MaterialTheme.colorScheme.surfaceContainerHigh)
+            .materialBar(shape = MaterialTheme.shapes.extraLarge, surface = MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,

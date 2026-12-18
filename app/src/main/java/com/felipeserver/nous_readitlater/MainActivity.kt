@@ -1841,7 +1841,7 @@ private fun LibraryScreen(
                         onClick = onOpenFilters,
                         height = 40.dp,
                         horizontalPadding = 12.dp,
-                        shape = FolioFilterShape,
+                        shape = MaterialTheme.shapes.medium,
                         label = "Abrir filtros. Estado: ${filter.label}; ${selectedCollectionIds.size} coleções e ${selectedTagIds.size} tags selecionadas.",
                         surface = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
@@ -1869,7 +1869,7 @@ private fun LibraryScreen(
                 Box(Modifier.onGloballyPositioned { sortAnchor = it.boundsInWindow() }) {
                     FolioFilledButton(
                         onClick = { sortMenuExpanded = true },
-                        height = 40.dp, horizontalPadding = 12.dp, shape = FolioFilterShape, label = "Ordenar artigos. Ordem atual: ${sort.label}", surface = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        height = 40.dp, horizontalPadding = 12.dp, shape = MaterialTheme.shapes.medium, label = "Ordenar artigos. Ordem atual: ${sort.label}", surface = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
                         Row(
                             modifier = Modifier,
@@ -2994,7 +2994,7 @@ private fun ArticleRowContent(
         modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
             .semantics { contentDescription = "Abrir artigo ${article.title}" }
             .folioClick(onClick = onClick, onLongClick = onLongClick),
-        shape = FolioCardShape,
+        shape = MaterialTheme.shapes.large,
         wash = FolioPalette.Surface, blur = 0.dp ,
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -3132,11 +3132,8 @@ internal fun FloatingMaterialContainer(
     level: SurfaceLevel = SurfaceLevel.Real,
     content: @Composable () -> Unit,
 ) {
-    val optical = false
     FolioMaterialSurface(
         modifier = modifier,
-        optical = optical,
-
         shape = shape as? RoundedCornerShape ?: RoundedCornerShape(50),
     ) {
         Box(Modifier.fillMaxSize().clip(shape).then(border?.let { Modifier.border(it, shape) } ?: Modifier),

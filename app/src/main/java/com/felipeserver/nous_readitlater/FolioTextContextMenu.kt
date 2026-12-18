@@ -201,7 +201,7 @@ internal fun FolioSelectionMenu(actions: List<FolioMenuAction>) {
             scaleX = .96f + .04f * progress
             scaleY = scaleX
         }.testTag("folio-selection-menu"),
-        shape = FolioCardShape, wash = FolioPalette.ContainerHigh, blur = 24.dp,
+        shape = MaterialTheme.shapes.large, wash = FolioPalette.ContainerHigh, blur = 24.dp,
         solidSurface = FolioPalette.Surface,
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {

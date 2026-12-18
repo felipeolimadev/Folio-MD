@@ -64,11 +64,11 @@ class ReaderPreferencesTest {
         assertEquals(17, ReaderTypographyPreset.Editorial.fontSizeSp)
     }
 
-    @Test fun sepiaFolioTokensKeepBodyInkAndSecondaryTextAccessible() {
-        listOf(FolioLightTokens, FolioDarkTokens).forEach { base ->
-            val tokens = readerFolioTokens(ReaderThemeChoice.Sepia, base)
-            assertTrue(contrast(tokens.ink, tokens.surface) >= 4.5)
-            assertTrue(contrast(tokens.secondary, tokens.muted) >= 4.5)
+    @Test fun sepiaReaderColorSchemeKeepsBodyAndSecondaryTextAccessible() {
+        listOf(FolioLightColorScheme, FolioDarkColorScheme).forEach { base ->
+            val scheme = readerColorScheme(ReaderThemeChoice.Sepia, base)
+            assertTrue(contrast(scheme.onSurface, scheme.surface) >= 4.5)
+            assertTrue(contrast(scheme.onSurfaceVariant, scheme.surfaceContainerHigh) >= 4.5)
         }
     }
 

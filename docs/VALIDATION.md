@@ -24,6 +24,14 @@
 ## Evidência atual
 Build 9 passou JVM/previews/lint e publicou, mas apresentou PatternSyntaxException no ICU real. Correção e3d4716; regressão adicionada c810835; build 12 validou JVM/lint/assinatura e publicou manualmente após HTTP 403. POCO abriu biblioteca e artigo Neuralink sem reproduzir o crash durante auditoria escura; não equivale a execução completa de testes instrumentados. Tema claro, seleção, sync, captura, desempenho e animações ainda exigem validação. Registre SHA, run, dispositivo/API, estado, resultado e links; não reutilize resultados de outra revisão como aprovação atual.
 
+### ME-01 — fundação visual (18/12/2026)
+
+- `:app:compileDebugKotlin` e `:app:compileDebugUnitTestKotlin`: aprovados.
+- `:app:recordRoborazziDebug`: aprovado; 460 testes JVM/Robolectric, 0 falhas, 0 erros, 0 ignorados.
+- Galeria HTML local: 77 PNGs, incluindo as previews da fundação clara e escura.
+- `:app:lintRelease`: aprovado localmente; relatório HTML e SARIF gerados em `app/build/reports`.
+- Instrumentação Android, smoke físico no POCO e APK assinado desta revisão: ainda não executados. Não inferir aprovação desses gates a partir dos testes JVM.
+
 ## Comandos de referência
 `bash gradlew --no-configuration-cache :app:compileDebugKotlin :app:compileDebugUnitTestKotlin`
 `bash gradlew --no-configuration-cache --rerun-tasks :app:recordRoborazziDebug`
