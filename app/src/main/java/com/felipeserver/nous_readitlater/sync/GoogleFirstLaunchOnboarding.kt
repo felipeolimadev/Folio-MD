@@ -128,7 +128,7 @@ private fun GoogleFirstLaunchScreen(
     val context = LocalContext.current
     val app = remember(context) { context.applicationContext }
     val scope = rememberCoroutineScope()
-    val configured = BuildConfig.NOUS_GOOGLE_WEB_CLIENT_ID.isNotBlank()
+    val configured = BuildConfig.MATERIAL_GOOGLE_WEB_CLIENT_ID.isNotBlank()
     var profile by remember { mutableStateOf(GoogleIdentitySession.read(app)) }
     var busy by remember { mutableStateOf(false) }
     var pendingConsent by rememberSaveable { mutableStateOf(false) }
@@ -221,7 +221,7 @@ private fun GoogleFirstLaunchScreen(
 
     fun signIn() = launchAction("login") {
         val activity = checkNotNull(context.findActivity()) { "Activity is unavailable" }
-        val result = DriveAuthorization.signIn(activity, BuildConfig.NOUS_GOOGLE_WEB_CLIENT_ID)
+        val result = DriveAuthorization.signIn(activity, BuildConfig.MATERIAL_GOOGLE_WEB_CLIENT_ID)
         GoogleIdentitySession.save(app, result)
         profile = GoogleIdentityProfile(result.subject, result.email)
     }

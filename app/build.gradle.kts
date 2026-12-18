@@ -19,12 +19,12 @@ composePreview {
     sdkVersion.set(36)
 }
 
-val ciKeystorePath = providers.environmentVariable("NOUS_SIGNING_KEYSTORE_PATH").orNull
-val ciKeystorePassword = providers.environmentVariable("NOUS_SIGNING_STORE_PASSWORD").orNull
-val ciKeyAlias = providers.environmentVariable("NOUS_SIGNING_KEY_ALIAS").orNull
-val ciKeyPassword = providers.environmentVariable("NOUS_SIGNING_KEY_PASSWORD").orNull
-val googleWebClientId = providers.gradleProperty("NOUS_GOOGLE_WEB_CLIENT_ID")
-    .orElse(providers.environmentVariable("NOUS_GOOGLE_WEB_CLIENT_ID"))
+val ciKeystorePath = providers.environmentVariable("MATERIAL_SIGNING_KEYSTORE_PATH").orNull
+val ciKeystorePassword = providers.environmentVariable("MATERIAL_SIGNING_STORE_PASSWORD").orNull
+val ciKeyAlias = providers.environmentVariable("MATERIAL_SIGNING_KEY_ALIAS").orNull
+val ciKeyPassword = providers.environmentVariable("MATERIAL_SIGNING_KEY_PASSWORD").orNull
+val googleWebClientId = providers.gradleProperty("MATERIAL_GOOGLE_WEB_CLIENT_ID")
+    .orElse(providers.environmentVariable("MATERIAL_GOOGLE_WEB_CLIENT_ID"))
     .getOrElse("").trim()
 val ciSigningEnabled = listOf(ciKeystorePath, ciKeystorePassword, ciKeyAlias, ciKeyPassword)
     .all { !it.isNullOrBlank() }
@@ -61,16 +61,17 @@ val jvmOnly = runtimeGraphOnly ||
 val signingRequired = (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" && !jvmOnly) ||
     requestedTasks.any { it.startsWith("assemble") || it.startsWith("bundle") ||
         it.startsWith("install") || it.startsWith("package") || it == "build" }
-require(!ciSigningEnabled || file(requireNotNull(ciKeystorePath)).isFile) { "NOUS signing keystore missing" }
+require(!ciSigningEnabled || file(requireNotNull(ciKeystorePath)).isFile) { "Material Expressive signing keystore missing" }
+require(!signingRequired || ciSigningEnabled) { "A Material Expressive signing keystore is required for distributable builds" }
 
-val nousCi = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" && !jvmOnly
-val nousRun = if (nousCi) providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toLongOrNull() else null
-val nousAttempt = if (nousCi) providers.environmentVariable("GITHUB_RUN_ATTEMPT").orNull?.toLongOrNull() else null
-val nousCode = if (nousCi) {
-    require(nousRun != null && nousRun in 1L..2_099_999L && nousAttempt != null && nousAttempt in 1L..999L)
-    (requireNotNull(nousRun) * 1000 + requireNotNull(nousAttempt)).toInt()
-} else providers.gradleProperty("nousLocalVersionCode").orNull?.toInt() ?: 11
-val nousName = if (nousCi) "1.0.19-ci.$nousRun.$nousAttempt" else "1.0.19"
+val materialCi = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" && !jvmOnly
+val materialRun = if (materialCi) providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toLongOrNull() else null
+val materialAttempt = if (materialCi) providers.environmentVariable("GITHUB_RUN_ATTEMPT").orNull?.toLongOrNull() else null
+val materialCode = if (materialCi) {
+    require(materialRun != null && materialRun in 1L..2_099_999L && materialAttempt != null && materialAttempt in 1L..999L)
+    (requireNotNull(materialRun) * 1000 + requireNotNull(materialAttempt)).toInt()
+} else providers.gradleProperty("materialLocalVersionCode").orNull?.toInt() ?: 11
+val materialName = if (materialCi) "1.0.19-ci.$materialRun.$materialAttempt" else "1.0.19"
 
 android {
     namespace = "com.felipeserver.nous_readitlater"
@@ -80,9 +81,9 @@ android {
         applicationId = "com.felipeolimadev.folio.materialexpressive"
         minSdk = 31
         targetSdk = 36
-        versionCode = nousCode
-        versionName = nousName
-        buildConfigField("String", "NOUS_GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        versionCode = materialCode
+        versionName = materialName
+        buildConfigField("String", "MATERIAL_GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

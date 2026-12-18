@@ -2148,7 +2148,7 @@ private fun ArticleScreen(
     val density = LocalDensity.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val layoutKey = remember(useSerif, fontSizeSp, lineSpacing, density, configuration.screenWidthDp, configuration.screenHeightDp) {
-        "compose-mp-lazy-v1|$useSerif|$fontSizeSp|$lineSpacing|${density.density}|${density.fontScale}|${configuration.screenWidthDp}|${configuration.screenHeightDp}"
+        "material-markdown-lazy-v1|$useSerif|$fontSizeSp|$lineSpacing|${density.density}|${density.fontScale}|${configuration.screenWidthDp}|${configuration.screenHeightDp}"
     }
     fun currentFraction(index: ReaderDocumentIndex): Float {
         if (scrollState.layoutInfo.totalItemsCount == index.itemCount && scrollState.canScrollBackward && !scrollState.canScrollForward) return 1f

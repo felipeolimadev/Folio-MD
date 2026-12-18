@@ -69,7 +69,7 @@ private fun State.Success.inline(
                             url,
                             linkStyle,
                             linkInteractionListener = LinkInteractionListener { link ->
-                                openUri((link as LinkAnnotation.Url).url.also { println("MATERIAL_DEBUG_LINK $it uriHandler=${uriHandler::class.java.name}") })
+                                openUri((link as LinkAnnotation.Url).url)
                             },
                         ),
                     ) {

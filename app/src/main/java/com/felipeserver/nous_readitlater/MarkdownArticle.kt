@@ -276,7 +276,6 @@ internal fun MarkdownArticle(
             openInternalAnchor = { fragment ->
                 val target = navigation?.itemForAnchor(fragment)
                 val state = lazyListState
-                println("MATERIAL_DEBUG_ANCHOR fragment=$fragment target=$target state=${state != null} nav=${navigation != null}")
                 if (target != null && state != null) {
                     readerScope.launch {
                         val offset = if (target == 0) 0 else -anchorOffset
@@ -367,7 +366,6 @@ internal class SafeArticleUriHandler(
 ) : UriHandler {
     override fun openUri(uri: String) {
         val parsed = Uri.parse(uri)
-        if (uri.contains("folio.invalid")) println("MATERIAL_DEBUG_SAFE_URI uri=$uri host=${parsed.host} path=${parsed.path} fragment=${parsed.fragment}")
         val isHttp = parsed.scheme.equals("http", true) || parsed.scheme.equals("https", true)
         if (isHttp && parsed.host.equals(ReaderInternalLinks.INTERNAL_HOST, ignoreCase = true) &&
             parsed.query.isNullOrBlank() && parsed.fragment?.isNotBlank() == true &&

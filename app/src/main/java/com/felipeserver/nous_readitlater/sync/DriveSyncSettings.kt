@@ -69,7 +69,7 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
         ) == 0f
     }
     val needsConsent = syncState == "needs_consent"
-    val configured = BuildConfig.NOUS_GOOGLE_WEB_CLIENT_ID.isNotBlank()
+    val configured = BuildConfig.MATERIAL_GOOGLE_WEB_CLIENT_ID.isNotBlank()
     val candidate = candidateId?.let { id -> candidateEmail?.let { DriveAccount(id, it) } }
 
     fun launchAction(stage: String = "drive", action: suspend () -> Unit) {
@@ -217,7 +217,7 @@ internal fun DriveSyncSettings(repository: ArticleRepository) {
                 FolioPrimaryAction(enabled = configured && !busy && !pendingConsent, onClick = {
                     launchAction("login") {
                         val activity = checkNotNull(context.findActivity())
-                        val result = DriveAuthorization.signIn(activity, BuildConfig.NOUS_GOOGLE_WEB_CLIENT_ID)
+                        val result = DriveAuthorization.signIn(activity, BuildConfig.MATERIAL_GOOGLE_WEB_CLIENT_ID)
                         candidateId = result.subject
                         candidateEmail = result.email
                     }

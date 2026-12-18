@@ -36,7 +36,7 @@ internal class ReaderReferenceLinks : ReferenceLinkHandler {
 }
 
 /** Private disposable cache. No Java object deserialization, Views or device paths in sync.
- * The schema and type table are tied to Compose MP 0.45.0 / JetBrains Markdown 0.7.9.
+ * The schema and type table are tied to Material Markdown renderer / JetBrains Markdown 0.7.9.
  * A missing/invalid/unsupported entry falls back to parsing the canonical Markdown.
  */
 internal class ReaderAstDiskCache(private val directory: File) {

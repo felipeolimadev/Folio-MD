@@ -18,7 +18,7 @@ def classify_client_id(value: str | None) -> str:
 
 
 def main() -> int:
-    result = classify_client_id(os.environ.get("NOUS_GOOGLE_WEB_CLIENT_ID"))
+    result = classify_client_id(os.environ.get("MATERIAL_GOOGLE_WEB_CLIENT_ID"))
     if result == "missing":
         print("::warning::OAuth Web client ID is not configured; this APK will work offline only.")
         return 0

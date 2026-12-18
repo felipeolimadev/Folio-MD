@@ -121,7 +121,7 @@ internal fun FolioAboutCard() {
     var showCredits by remember { mutableStateOf(false) }
     FolioSettingsCard {
         Text("Sobre", style = MaterialTheme.typography.titleLarge, color = FolioPalette.Ink)
-        Text("Folio by NOUS · ${BuildConfig.VERSION_NAME}",
+        Text("Material Expressive · ${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.bodyMedium, color = FolioPalette.Secondary,
             modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         FolioListItem("Licenças e créditos", { showCredits = true })

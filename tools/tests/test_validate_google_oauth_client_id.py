@@ -31,7 +31,7 @@ class GoogleOAuthClientIdTests(unittest.TestCase):
     def test_main_never_prints_invalid_value(self):
         secret_value = "9300ad15-148f-474f-8c30-b51c00d62616"
         output = io.StringIO()
-        with patch.dict(os.environ, {"NOUS_GOOGLE_WEB_CLIENT_ID": secret_value}):
+        with patch.dict(os.environ, {"MATERIAL_GOOGLE_WEB_CLIENT_ID": secret_value}):
             with contextlib.redirect_stdout(output):
                 self.assertEqual(1, main())
         self.assertNotIn(secret_value, output.getvalue())
@@ -40,7 +40,7 @@ class GoogleOAuthClientIdTests(unittest.TestCase):
     def test_main_validates_without_echoing_valid_value(self):
         client_id = "123456789012-example_client-id.apps.googleusercontent.com"
         output = io.StringIO()
-        with patch.dict(os.environ, {"NOUS_GOOGLE_WEB_CLIENT_ID": client_id}, clear=True):
+        with patch.dict(os.environ, {"MATERIAL_GOOGLE_WEB_CLIENT_ID": client_id}, clear=True):
             with contextlib.redirect_stdout(output):
                 self.assertEqual(0, main())
         self.assertNotIn(client_id, output.getvalue())
