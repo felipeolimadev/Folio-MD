@@ -33,7 +33,7 @@ class MarkdownSeparatorRenderingTest {
 
             ***
 
-            \\_\\_\\_
+            \_\_\_
 
             foo__bar__baz
 
