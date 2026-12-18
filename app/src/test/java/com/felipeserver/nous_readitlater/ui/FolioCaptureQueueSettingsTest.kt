@@ -52,7 +52,7 @@ class FolioCaptureQueueSettingsTest {
         var retried: String? = null
         var cancelled: String? = null
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceMotion = true) {
+            FolioTheme(darkTheme = dark, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).padding(20.dp).testTag("queue-preview")) {
                     FolioCaptureQueuePanel(2, listOf(
                         CaptureQueueSummary("failed", "https://example.com/article", "failed", 4, "browser_required"),
