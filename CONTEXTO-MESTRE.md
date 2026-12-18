@@ -1,0 +1,157 @@
+# Material Expressive — Contexto Mestre Vivo
+
+> Memória operacional compartilhada entre agentes. Criado em 18/12/2026. Atualizar a cada etapa relevante, antes de encerrar uma sessão ou transferir trabalho. Não é necessário criar handoffs separados.
+>
+> Último estado de código observado na criação: `6972b9e3baa48f62aa85f6bb1e41442fdd5c8aca`. Este documento e atualizações documentais posteriores não invalidam o APK desse mesmo código, mas nenhuma validação deve ser atribuída a alterações de código não testadas.
+
+## 1. Retomada em menos de um minuto
+
+- Repositório: [felipeolimadev/material-expressive](https://github.com/felipeolimadev/material-expressive), exclusivamente branch `main`.
+- Objetivo: edição independente do Folio, reconstruída visualmente com Material 3 Expressive oficial, sem NOUS Design System nem bibliotecas de componentes externas.
+- ME-01 publicado; ME-02/03 implementados, publicados e smoke test físico executado na release 18. Correção de clipping publicada na release 20, mas ainda sem teste físico dessa revisão.
+- Último APK publicado confirmado: [material-20-1](https://github.com/felipeolimadev/material-expressive/releases/tag/material-20-1), código `a69e1ad5df3ed84f01a80345aae2a6c1fd52e160`.
+- Código posterior à release 20 contém duas previews de biblioteca e seus testes (commits a12da6d, cb081d6, 6972b9e). Ainda não validados pelo CI no instante deste registro.
+- Próxima ação: consultar HEAD, releases e workflows atuais; validar os commits de preview ainda não cobertos, examinar as capturas claras/escuras, instalar atualização assinada no POCO preservando dados e conferir clipping, busca por autor e layout compacto. Não repetir se já houver evidência posterior no Git/CI.
+- Próxima entrega funcional: ME-04 (redesign do leitor). Começar após registrar a validação ME-02/03; regressão instrumentada deve permanecer explicitamente pendente se o runner falhar, sem ocultar o problema.
+
+## 2. Missão, escopo e decisões permanentes
+
+- Projeto dirigido por Felipe Oliveira Lima. O fork tem identidade independente; não é uma nova versão visual do Folio original.
+- Upstream `felipeolimadev/Folio-by-NOUS`, baseline histórica `b222a498c0400b359de5742577b0a4f141d586e8`. Não editar upstream, seu design system, releases, assinatura ou dados.
+- Não criar branches sem autorização expressa. Não reverter trabalho concorrente. Conferir HEAD e diff antes de qualquer escrita; nunca force-push.
+- UI: AndroidX Jetpack Compose, Material 3 Expressive oficial. Foundation para layout é permitido. Não reintroduzir Artefact, NOUS DS, Haze, liquid glass, shaders decorativos ou biblioteca de componentes externa. Bibliotecas não-UI (Klead, JetBrains Markdown, Coil, Room etc.) permanecem. Nomes e parâmetros legados podem ainda existir como compatibilidade; não confundir com dependência real.
+- Redesenhar composição, hierarquia, navegação, densidade, formas e movimento; não apenas trocar widgets. Usar colorScheme, shapes, typography e MotionScheme oficiais, cores dinâmicas com fallback, contraste AA, alvos >=48dp, layouts 320dp e escala de fonte 200%. Respeitar insets, IME, Back e redução de movimento.
+- Preservar todas as funções: captura, leitura offline, variantes Markdown, cache, favoritos, arquivo, notas e destaques, busca, coleções/tags, maior progresso e posição exata, índice, links, TTS, mídia, backup/restauração, Drive Sync. Não modificar contratos de armazenamento por aparência.
+- Application ID: `com.felipeolimadev.folio.materialexpressive`; namespace Kotlin histórico `com.felipeserver.nous_readitlater` é intencional. Não alterar package ou chave de distribuição.
+- Preferência de revisão: previews reais Roborazzi claro/escuro, galeria HTML com imagens; apresentar imagens reais quando acessíveis (não substituir por mockup ou PDF). Publicar APK diretamente em GitHub Releases, não somente ZIP de artefato. Instalar por cima da versão anterior quando disponível, sem desinstalar/limpar dados.
+
+## 3. Autoridade documental e mapa de código
+
+Ler `AGENTS.md` e este arquivo em toda retomada. `TODO.md` define prioridades; `docs/DESIGN.md`, `docs/SCREEN-SPEC.md` e `docs/MOTION.md` definem design alvo; `docs/VALIDATION.md` define gates; `CHANGELOG.md` registra mudanças. Este contexto consolida fatos e localização do trabalho, não substitui regras normativas. Em caso de discrepância, verificar Git/testes/CI e corrigir o documento desatualizado, sem inventar aprovação.
+
+| Área | Referência |
+|---|---|
+| App Android | `app/`, Gradle Kotlin DSL, `gradlew`, `gradle.properties` |
+| Telas e navegação | `app/src/main/java/com/felipeserver/nous_readitlater/MainActivity.kt` |
+| Tema e componentes de transição | `FolioMaterialTheme.kt`, `MaterialComponents.kt`, `ReaderColorTokens.kt` no pacote principal (conferir árvore atual) |
+| Ações do leitor | `FolioReaderActions.kt` |
+| Modelos e persistência | `data/CaptureModels.kt`, `data/ArticleRepository.kt`, camada Room |
+| Markdown, captura, sync | pacotes de processamento e sync; buscar símbolos no código antes de alterar |
+| Testes JVM | `app/src/test/`, incluindo `ui/FolioReaderDestinationPreviewTest.kt` e teste MaterialNavigationTest (localizar caminho atual) |
+| Testes Android | `app/src/androidTest/`, `ReaderAnchorAndroidTest` |
+| Pipeline | `.github/workflows/material-android.yml` |
+| Galeria | `tools/build_preview_gallery.py` e saídas Roborazzi |
+| Contratos | `docs/CORE-RELIABILITY.md`, `docs/DRIVE-SYNC.md`, documentação MATERIAL-SIGNING e RELEASE-CHANGELOG |
+
+## 4. Roadmap vigente
+
+| ID | Entrega | Situação no checkpoint de 18/12 |
+|---|---|---|
+| ME-01 | Fundação Material Expressive | Publicada na 17; regressão Android não comprovada |
+| ME-02 | Scaffold, TopAppBar, NavigationBar, busca global | Publicada na 18; smoke físico aprovado nos fluxos testados; regressão Android pendente |
+| ME-03 | Biblioteca Material ListItem, filtros, ordenação, organização | Publicada na 18; clipping corrigido e publicado na 20; revisão física 20 e novas previews pendentes |
+| ME-04 | Leitor | Próxima entrega funcional |
+| ME-05 | Tipografia e seleção | Pendente |
+| ME-06 | Notas e Arquivo | Redesign específico pendente (navegação básica já funcional) |
+| ME-07 | Ajustes e operação | Pendente |
+| ME-08 | Captura, adicionar link e organização | Redesign específico pendente |
+| ME-09 | Motion e responsividade | Pendente; validar também etapas anteriores |
+| ME-10 | Validação e distribuição | Contínuo |
+
+Não tratar o número de itens concluídos como porcentagem de esforço. Não criar fila paralela que contradiga TODO. Atualizar status e evidência conforme evolução.
+
+## 5. Histórico e evidências
+
+### Fundação e estabilização anteriores
+
+- Release 9 passou JVM/previews/lint, mas apresentou PatternSyntaxException do ICU Android real. Correção `e3d4716`, regressão adicionada `c810835`. Release 12 publicada manualmente após HTTP 403, e artigo Neuralink abriu sem reproduzir o crash no POCO; isso não equivale ao teste instrumentado.
+- Release 16: 456/456 JVM/Robolectric, lint e assinatura aprovados, 75 PNGs na galeria. Independência visual, créditos offline e validação OAuth; cliente OAuth do fork ainda não confirmado em login real.
+- ME-01, release [17](https://github.com/felipeolimadev/material-expressive/releases/tag/material-17-1), [CI 17](https://github.com/felipeolimadev/material-expressive/actions/runs/50305044709): tema MaterialExpressiveTheme, dynamic color/fallback, tokens semânticos, sépia separado, tipografia/shapes e MotionScheme centralizados. 460 testes aprovados, 77 previews, lint e APK assinado aprovados. Registros anteriores em CHANGELOG e VALIDATION preservados.
+
+### ME-02/03 — navegação e biblioteca
+
+- Commit `4178db4b151266ac6778dcb3319c0ec2c937dd6d`: TopAppBar por destino, NavigationBar oficial (Biblioteca, Notas, Arquivo), busca state-based com ExpandedFullScreenSearchBar, filtros e retorno à origem. ListItem Expressive, contagens, FilterChip/AssistChip, organização por coleções/tags, ordenação, teste de navegação a 200%/320dp e atualização de previews.
+- [CI 18](https://github.com/felipeolimadev/material-expressive/actions/runs/50317195699): validate e publish aprovados; 461/461 testes JVM, lint, assinatura, pacote, galeria HTML. Job android-regression falhou por timeout de boot do emulador (emulator-5554 not found), sem executar regressão; status global failure apesar do APK publicado.
+- [Release 18](https://github.com/felipeolimadev/material-expressive/releases/tag/material-18-1): 1.0.19-ci.18.1, ~12,4 MB. SHA-1 do certificado `1dba0d71f2a48fb747a7a1821e0d383181296994`. Instalada por atualização sobre a anterior no POCO.
+- Smoke físico 18: Biblioteca com cinco artigos preservados, troca Biblioteca/Notas/Arquivo, busca em tela cheia, digitar Neuralink retorna um resultado, Back fecha IME depois fecha busca, abrir artigo e retornar mantém consulta, filtros de estado (Lidos 0 exibe vazio; Todos restaura lista), sheet de coleções/tags, ordenação A-Z e retorno a Recentes. Artigo Neuralink abriu e renderizou. Não houve crash visível. Consulta logcat pelo backend app retornou vazio, logo não prova ausência global de ANR/crash. Tema claro, notas com conteúdo, exclusão, login, captura e demais fluxos não foram cobertos integralmente neste smoke.
+- Defeito encontrado: metadados site + autor na mesma linha comprimiam e cortavam LIDO/NÃO LIDO (especialmente theguardian.com e ourworldindata.org).
+- Commit `2818278c8f7b9f4d0508382ddb3cfe0cf05711e0`: separa host em Article.source e autor em Article.detail, concede weight(1f) ao site, preserva autor na busca Tudo e status na linha. Revisão publicada na release 20; não declarar clipping resolvido fisicamente antes de testar. Em filtro Sites, só host é pesquisado; Tudo inclui título, site e autor.
+- Commits posteriores `a12da6ddfc373ada3f89e7b63d9cb6f4cc4a53f7` (MaterialLibraryDestinationPreview), `cb081d6154412e5486ecf17661dc93cd4f1e135f` (testes claros/escuros de biblioteca), `6972b9e3baa48f62aa85f6bb1e41442fdd5c8aca` (corrige quebras de linha do fixture). Usam cinco artigos de demonstração, um lido, fallback cromático determinístico e a composição real. Testes ainda não confirmados no CI. Possível ponto de atenção: assertExists() para vários nós com o mesmo texto NÃO LIDO pode exigir assertCountEquals/onAllNodes, e itens LazyColumn podem não estar compostos fora da viewport; investigar se falhar, não suprimir teste para publicar. Verificar também as imports e manter fixtures fora do fluxo produtivo.
+
+### CI Android — diagnóstico atual
+
+- Workflow manual (`workflow_dispatch`), jobs validate, android-regression e publish; publish depende de validate, não do job de emulador. Não alterar essa política silenciosamente.
+- CI 17 e 18: regressão falhou ao iniciar emulador API 35, timeout esperando boot. Não atribuir automaticamente a código Kotlin.
+- `94300f8652008e3deecc97456d4bb48339ead7f8`: adiciona pacotes do emulador/SDK e verificação explícita. [CI 19](https://github.com/felipeolimadev/material-expressive/actions/runs/50320392134): validate aprovado, regressão falhou no setup (a lista YAML multilinha foi passada como um único argumento), publish falhou; não considerar release 19 existente sem consultar.
+- `a69e1ad5df3ed84f01a80345aae2a6c1fd52e160`: lista de packages separada por espaços para setup-android. [CI 20](https://github.com/felipeolimadev/material-expressive/actions/runs/50321058454): validate e publish aprovados; setup e verificação do SDK no job instrumentado aprovados, regressão ainda in_progress na criação deste arquivo. Ainda não comprova boot completo nem execução/aprovação do teste. Consultar logs ao finalizar.
+- Última release confirmada [20](https://github.com/felipeolimadev/material-expressive/releases/tag/material-20-1), com APK, assinatura, SHA256SUMS.txt e ZIP de previews. [APK 20](https://github.com/felipeolimadev/material-expressive/releases/download/material-20-1/Material-Expressive.apk).
+- HEAD de código posterior às releases: 6972b9e. Nenhum APK validado para essas três alterações de preview foi verificado neste checkpoint.
+
+## 6. Como executar, testar e publicar
+
+1. Ler instruções e contexto, verificar git status, HEAD remoto, commits/CI/release desde o último checkpoint. Usar GitHub MCP e SentinelX se disponíveis; trabalhar só no repo correto. Não assumir disponibilidade de checkout, permissões de VM ou keystore.
+2. Conferir docs normativos e código real; definir escopo e critérios. Alterações estreitas e reversíveis, sem descarte de trabalho concorrente. Para API experimental, verificar versão resolvida do Material3 no Gradle.
+3. Compilar com `bash gradlew --no-configuration-cache :app:compileDebugKotlin :app:compileDebugUnitTestKotlin`.
+4. Testar e gerar capturas com `bash gradlew --no-configuration-cache --rerun-tasks :app:recordRoborazziDebug`. Galeria via script oficial do repo. Validar claro/escuro, telas compactas, texto longo e acessibilidade.
+5. Regresso Android: `bash gradlew --no-configuration-cache :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.felipeserver.nous_readitlater.ReaderAnchorAndroidTest`. Requer emulador ou dispositivo conectado e autorizado. Registrar resultado separado de JVM.
+6. Distribuição: `bash gradlew --no-configuration-cache :app:lintRelease :app:assembleRelease` com assinatura própria configurada pelo CI; conferir apksigner e applicationId. Não solicitar/expor valores de segredos, não gerar nova chave incompatível.
+7. CI pelo SentinelX, se o conector e gh autenticado estiverem disponíveis: `gh workflow run material-android.yml --repo felipeolimadev/material-expressive --ref main`. Verificar URL e SHA retornado; consultar jobs individualmente. Nunca marcar teste aprovado por mera execução. Não disparar build para alteração exclusivamente documental.
+8. Releases: APK direto, fingerprints, SHA256 e ZIP da galeria HTML. Smoke no POCO por MCP quando possível. Se assinatura incompatível, parar e investigar sem desinstalar. Se o logcat estiver limitado, registrar limitação. Não tocar em dados reais sem necessidade; testes destrutivos só com fixtures/ambiente isolado.
+9. Atualizar TODO/CHANGELOG/VALIDATION conforme necessário e ESTE ARQUIVO, preservando histórico. Não repetir execução já aprovada para o mesmo código sem justificativa.
+
+## 7. Plano de retomada detalhado
+
+### Gate imediato — fechar ME-02/03 com evidências
+- Consultar HEAD atual e resultados CI 20; obter logs do emulador. Se boot falhar, diagnosticar mensagens de lançamento, disponibilidade KVM e configuração do runner antes de aumentar timeout ou alterar GPU. Não afirmar que instalação de pacotes resolveu boot até observar evidência.
+- Verificar se o código pós-release 20 das previews já foi testado. Caso não, disparar workflow no HEAD pertinente (evitar builds duplicados); conferir testes novos, galeria e layout de status/autor. Corrigir asserts de teste conforme semântica real.
+- Instalar último APK assinado aprovado no POCO e conferir nome do autor e status sem clipping, busca Tudo por autor e filtro Sites por domínio, filtros/ordenação, IME e Back. Verificar claro/escuro e font scale quando viável, restaurar preferências modificadas durante teste. Registrar versão e SHA testados.
+- Atualizar documentação normativa de validação e TODO com status exato; não declarar cobertura integral dos fluxos não testados.
+
+### ME-04 — leitor
+- Ler SCREEN-SPEC, DESIGN e MOTION na versão vigente; localizar ReaderScreen, header, toolbar e barra de progresso, renderer Markdown e ações em MainActivity/FolioReaderActions.
+- Preservar Klead + renderer existente; não substituir processamento Markdown nem persistência. Melhorar header editorial (título, origem, autor, data, duração), compactar indicador de mídia offline; tratar separador Markdown escapado observado como texto no artigo Neuralink sem alterar fonte original indevidamente; verificar testes para parsing/âncoras.
+- Usar componentes Material oficiais nas barras e controles; preservar índice, busca no artigo, links, scroll suave/restauração, progresso máximo, ação marcar lido, notas/destaques, TTS e seleção. Não reintroduzir vidro. Manter dock contextual de leitura apenas enquanto necessário à migração.
+- Testar artigos longos/curtos, conteúdo offline, títulos longos, links, código, tabelas, imagens, headings, tema sépia, claro/escuro, IME, Back, fonte 200%, reduce motion. Capturar previews de estados úteis.
+- Prosseguir ME-05 a ME-10 conforme TODO, sem reimplementar fases aprovadas.
+
+### Débitos independentes
+- OAuth do fork com cliente Web/Android próprio: conexão Drive apareceu indisponível em auditoria anterior. Validar configuração e login com conta de teste; não inventar credenciais nem copiar chaves do upstream.
+- Testar backup/restauração, Drive Sync entre instalações, mídia offline, captura em fila, reinício, migrações, TTS, seleção, desempenho e movimento. Evidências de desempenho precisam de medição, não impressão.
+- Auditar wrappers/comentários de UI legada gradualmente; remover só após verificar referências. Não confundir nomes legados com efeito renderizado.
+
+## 8. Protocolo permanente de continuidade (obrigatório)
+
+Este documento deve sobreviver à troca de chat/agente. Ao iniciar:
+- Leia AGENTS.md, este documento e os documentos normativos da etapa.
+- Revalide HEAD, releases e runs; o checkpoint é referência, não garantia de estado em tempo real.
+- Não pergunte novamente fatos já documentados. Se houver conflito, examine Git, preserve concorrência e registre a decisão.
+
+Ao encerrar uma unidade de trabalho ou interromper:
+- Atualize o resumo de retomada, data, SHA de código observado e release, estado do roadmap e próximo passo executável.
+- Acrescente registro cronológico conciso com objetivo, alterações, arquivos/commits, decisões, testes executados e resultados exatos, links de CI/release/preview, evidência física, bloqueios, hipóteses e trabalho ainda não validado.
+- Registre mudanças não commitadas e localização apenas se realmente existirem; não guardar trabalho unicamente em checkout temporário. Se não houver acesso, registrar limitação em vez de alegar execução.
+- Use estados distintos: proposto, implementado, compilado, testado, publicado, validado fisicamente, bloqueado. Nunca confundir.
+- Preserve histórico e atualize resumos que ficaram obsoletos. Não duplicar integralmente changelog ou logs enormes; referenciar evidência. Nunca gravar tokens, senhas, keystores ou dados pessoais desnecessários.
+- Documento puro não dispara build. Qualquer código novo deve passar pelos gates e ter APK publicado conforme AGENTS.
+
+## 9. Diário de sessões
+
+### 2026-12-18 — checkpoint consolidado
+- Contexto recuperado e HEAD 4178db4 preservado. CI 18 validado e release 18 instalada; smoke conforme seção 5.
+- Correção clipping em 2818278; preparação CI em 94300f8 e a69e1ad; release 20 publicada e regressão em execução no último check. Previews/testes novos a12da6d, cb081d6, 6972b9e sem validação confirmada.
+- Próximo agente deve iniciar na seção 7 e atualizar este registro. Não há necessidade de handoff separado.
+
+### Modelo de próxima entrada
+
+```
+Data / sessão:
+HEAD inicial → HEAD de código final:
+Objetivo / ME-ID:
+Implementação e arquivos:
+Decisões e motivos:
+Commits / CI / release / previews:
+Testes JVM / Android / lint / assinatura:
+Smoke físico (versão, casos, resultado):
+Pendências e bloqueios:
+Próxima ação concreta:
+```
