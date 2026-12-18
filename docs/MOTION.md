@@ -7,7 +7,7 @@ O movimento esclarece causa, destino e mudança de estado. Use MotionScheme.expr
 |---|---|---|
 | Biblioteca ↔ Notas ↔ Arquivo | Mudança de destino | Indicador e conteúdo sincronizados, sem reset de scroll; breve crossfade/entrada conforme componente |
 | Busca expandida | Origem/destino claros | Campo se expande e recebe foco depois de layout; fechar restaura foco e estado, IME acompanha |
-| Leitor ↔ biblioteca | Continuidade editorial | Entrada/saída coerente com Back e gesto; preservar posição e lista |
+| Leitor ↔ biblioteca | Preservar morphing do dock flutuante para progresso de leitura | Entrada/saída coerente com Back e gesto; preservar posição e lista, aparência do leitor aprovada |
 | Progresso ↔ ações | Revelar ferramentas sem trocar contexto | Alterar geometria com animação oficial de tamanho/conteúdo, manter semântica, reservar insets; sem salto do artigo |
 | Seleção ↔ toolbar | Mostrar ferramentas relevantes | Sem roubar foco/seleção; cancelamento restaura progresso e ação anterior |
 | Bottom sheet | Conteúdo subordinado | ModalBottomSheet com gestos e Back nativos; alturas adaptáveis, sem animação duplicada |
