@@ -66,7 +66,7 @@ class FolioReaderDestinationPreviewTest {
         var jumped = 0
         var deleting by mutableStateOf<ReaderAnnotationEntity?>(null)
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceMotion = true) {
+            FolioTheme(darkTheme = dark, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("preview-root")) {
                     FolioScene(
                         modifier = Modifier.fillMaxSize(),
@@ -137,7 +137,7 @@ class FolioReaderDestinationPreviewTest {
         var selected by mutableStateOf(ReaderScreen.Library)
         var jump = -1
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceMotion = true) {
+            FolioTheme(darkTheme = dark, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("preview-root")) {
                     when (destination) {
                         "notes" -> {
