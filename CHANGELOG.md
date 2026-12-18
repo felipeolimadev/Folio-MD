@@ -3,25 +3,27 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
-- [material-expressive-previews-20261218-02] [main] **Previews:** Força a execução de `recordRoborazziDebug` para evitar capturas omitidas por cache `UP-TO-DATE` e inclui também os screenshots de teste como fallback da galeria HTML. Validação CI pendente.
+- [material-expressive-validation-20261218-01] [main] **Release validado:** CI #16 (`50296530462`) publicou `material-16-1`: APK 12,1 MB, `applicationId` conferido, assinatura v2 verificada (SHA-1 `1dba0d71f2a48fb747a7a1821e0d383181296994`), 456/456 testes JVM/Robolectric, lint aprovado e galeria HTML com 75 previews. Regressão instrumentada ICU API 35 continua em execução paralela; Drive OAuth permanece offline até configurar `MATERIAL_GOOGLE_WEB_CLIENT_ID`.
 
-- [material-expressive-android-icu-20261218-04] [main] **CI Android:** Executa a regressão ICU em paralelo, sem bloquear a publicação do APK validado por JVM/Robolectric, lint e assinatura; usa imagem `default` menor e timeout ampliado. Validação CI pendente.
+- [material-expressive-previews-20261218-02] [main] **Previews:** Força a execução de `recordRoborazziDebug` para evitar capturas omitidas por cache `UP-TO-DATE` e inclui também os screenshots de teste como fallback da galeria HTML. Validado no CI 50296530462: 75 PNGs, galeria HTML e ZIP publicados.
 
-- [material-expressive-android-icu-20261218-03] [main] **CI Android:** Aplica explicitamente `packages: platform-tools` ao setup do job de emulador, evitando a instalação obsoleta do pacote SDK `tools`. Validação CI pendente.
+- [material-expressive-android-icu-20261218-04] [main] **CI Android:** Executa a regressão ICU em paralelo, sem bloquear a publicação do APK validado por JVM/Robolectric, lint e assinatura; usa imagem `default` menor e timeout ampliado. CI 50296530462 publicou o APK após validação principal; regressão instrumentada continua em execução paralela.
 
-- [material-expressive-android-icu-20261218-02] [main] **CI Android:** Corrige a instalação do SDK no job instrumentado, deixando o `android-emulator-runner` gerenciar a imagem API 35 e instalando apenas `platform-tools` no setup base. Validação CI pendente.
+- [material-expressive-android-icu-20261218-03] [main] **CI Android:** Aplica explicitamente `packages: platform-tools` ao setup do job de emulador, evitando a instalação obsoleta do pacote SDK `tools`. Setup `platform-tools` concluído com sucesso no CI 50296530462; teste instrumentado continua em execução.
 
-- [material-expressive-android-icu-20261218-01] [main] **Compatibilidade Android:** Escapa chaves literais na regex de âncoras explícitas Markdown para evitar falha do ICU Android e executa uma regressão instrumentada em emulador API 35 antes de publicar; o job limita o setup do SDK a `platform-tools` e deixa o runner instalar a imagem do emulador. Validação CI pendente.
+- [material-expressive-android-icu-20261218-02] [main] **CI Android:** Corrige a instalação do SDK no job instrumentado, deixando o `android-emulator-runner` gerenciar a imagem API 35 e instalando apenas `platform-tools` no setup base. Setup do SDK validado no CI 50296530462; teste instrumentado continua em execução.
 
-- [material-expressive-previews-20261218-01] [main] **Previews:** Gera uma galeria HTML a partir das capturas Robolectric e publica `Material-Expressive-Previews.zip` junto ao APK e aos fingerprints. Validação CI pendente.
+- [material-expressive-android-icu-20261218-01] [main] **Compatibilidade Android:** Escapa chaves literais na regex de âncoras explícitas Markdown para evitar falha do ICU Android e executa uma regressão instrumentada em emulador API 35 antes de publicar; o job limita o setup do SDK a `platform-tools` e deixa o runner instalar a imagem do emulador. Regex corrigida e compilada; teste instrumentado Android API 35 continua em execução no CI 50296530462.
 
-- [material-expressive-signing-20261218-01] [main] **Correções:** Exige o keystore Material apenas em tarefas que geram ou distribuem APK/AAB; compilação, testes JVM e previews não dependem da chave. Validação CI pendente.
+- [material-expressive-previews-20261218-01] [main] **Previews:** Gera uma galeria HTML a partir das capturas Robolectric e publica `Material-Expressive-Previews.zip` junto ao APK e aos fingerprints. Validado no CI 50296530462: 75 capturas Robolectric e ZIP da galeria anexado ao release.
 
-- [material-expressive-cleanup-20261218-01] [main] **Independência:** Remove assets e ferramentas de UI herdados e não utilizados, atualiza créditos, identidade visual, OAuth para o applicationId independente e exige a chave própria de assinatura nos builds distribuíveis. Validação CI pendente.
+- [material-expressive-signing-20261218-01] [main] **Correções:** Exige o keystore Material apenas em tarefas que geram ou distribuem APK/AAB; compilação, testes JVM e previews não dependem da chave. Validado no CI 50296530462: APK Release 12,1 MB, assinatura v2 verificada e pacote conferido.
+
+- [material-expressive-cleanup-20261218-01] [main] **Independência:** Remove assets e ferramentas de UI herdados e não utilizados, atualiza créditos, identidade visual, OAuth para o applicationId independente e exige a chave própria de assinatura nos builds distribuíveis. Validado no CI 50296530462: 456/456 testes JVM/Robolectric, lint Release e publicação concluídos.
 
 - [material-expressive-diagnostic-20261218-01] [main] **Testes:** Adiciona rastreamento temporário da rota de links internos e da árvore semântica da navegação para isolar as cinco falhas Robolectric remanescentes. Diagnóstico temporário; validação CI pendente.
 
-- [material-expressive-20261218-01] [main] **Correções:** Adiciona teste isolado do renderer Markdown no host de seleção e melhora a semântica das abas; a barra final foi consolidada em `NavigationBar`/`NavigationBarItem` no commit seguinte. Validação CI pendente.
+- [material-expressive-20261218-01] [main] **Correções:** Adiciona teste isolado do renderer Markdown no host de seleção e melhora a semântica das abas; a barra final foi consolidada em `NavigationBar`/`NavigationBarItem` no commit seguinte. Validado no CI 50296530462: renderer e semântica de navegação aprovados na suíte de 456 testes.
 
 - [folio-capture-098] [main] **Biblioteca:** Amplia a área de atribuição de coleções e tags para a linha inteira, com semântica única de checkbox; mantém renomear/excluir como ações independentes e desativa a atribuição durante edição. Validação CI pendente.
 
@@ -359,4 +361,4 @@ Registro contínuo de alterações. Entradas novas devem indicar a branch exata 
 
 - [material-expressive-20261217] [main] **Design:** Edição independente com Material 3 Expressive, cores dinâmicas, componentes Material, renderizador Markdown nativo e ID de instalação separado.
 
-- [material-expressive-20261218-02] [main] **Correções:** Exercita âncoras e notas de rodapé com documentos suficientemente longos e verifica a entrada e saída dos destinos na área visível. Adota NavigationBar/NavigationBarItem oficiais do Material 3 para investigar a distribuição e acessibilidade das abas; tema Expressive preservado. Validação CI pendente (execução 50290790306).
+- [material-expressive-20261218-02] [main] **Correções:** Exercita âncoras e notas de rodapé com documentos suficientemente longos e verifica a entrada e saída dos destinos na área visível. Adota NavigationBar/NavigationBarItem oficiais do Material 3 para investigar a distribuição e acessibilidade das abas; tema Expressive preservado. Validado no CI 50296530462: 456/456 testes JVM/Robolectric; teste ICU instrumentado permanece em execução.
