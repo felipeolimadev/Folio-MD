@@ -1,4 +1,4 @@
-# Material Expressive
+# Folio - MD
 
 Edição independente do Folio para Android. Uma biblioteca pessoal local-first para capturar, organizar, ler e reencontrar conhecimento, com interface **Material 3 Expressive oficial** e leitura editorial tranquila.
 
@@ -27,7 +27,7 @@ Kotlin + Jetpack Compose, Material 3 Expressive 1.5.0 (catálogo Gradle é fonte
 | [CHANGELOG](CHANGELOG.md) | Histórico |
 
 ## Build
-Use [GitHub Actions](https://github.com/felipeolimadev/material-expressive/actions/workflows/material-android.yml), workflow_dispatch em main. JVM/Roborazzi, galeria HTML, lintRelease, assembleRelease e verificação de assinatura; regressão Android em job paralelo. Leia o resultado de cada job, não confunda publicação com aprovação do emulador. Acesse [Releases](https://github.com/felipeolimadev/material-expressive/releases). APK de release exige chave própria; login Drive requer cliente OAuth próprio. Não desinstale uma versão para contornar conflito de assinatura sem proteger a biblioteca.
+Use [GitHub Actions](https://github.com/felipeolimadev/Folio-MD/actions/workflows/material-android.yml), workflow_dispatch em main. JVM/Roborazzi, galeria HTML, lintRelease, assembleRelease e verificação de assinatura; regressão Android em job paralelo. Leia o resultado de cada job, não confunda publicação com aprovação do emulador. Acesse [Releases](https://github.com/felipeolimadev/Folio-MD/releases). APK de release exige chave própria; login Drive requer cliente OAuth próprio. Não desinstale uma versão para contornar conflito de assinatura sem proteger a biblioteca.
 
 
-> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/material-expressive/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/README.md). As propostas anteriores não são instruções ativas.
+> Revisão normativa de 18/12/2026. [Documento anterior no histórico Git](https://github.com/felipeolimadev/Folio-MD/blob/1c91de510b1aee8b2e891de73aefbda6568a9418/README.md). As propostas anteriores não são instruções ativas.
