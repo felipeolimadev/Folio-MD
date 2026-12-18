@@ -3,6 +3,12 @@
 ## Missão
 Edição Android independente do Folio, dedicada à leitura editorial e à linguagem oficial Google Material 3 Expressive. A auditoria física de 18/12/2026 orienta a segunda migração: redesenhar a composição, não apenas substituir widgets. Leia [DESIGN](docs/DESIGN.md), [TELAS](docs/SCREEN-SPEC.md), [MOVIMENTO](docs/MOTION.md), [VALIDAÇÃO](docs/VALIDATION.md) e [TODO](TODO.md) antes de editar UI.
 
+## Continuidade obrigatória entre agentes
+
+- Antes de qualquer trabalho, leia [CONTEXTO-MESTRE.md](CONTEXTO-MESTRE.md) e confirme HEAD, releases e CI atuais. Esse arquivo é a memória operacional compartilhada do projeto e indica exatamente onde retomar.
+- Ao concluir uma etapa, interromper a sessão ou transferir trabalho, atualize o Contexto Mestre: resumo de retomada, SHA de código, roadmap, decisões, commits, evidências, testes, bloqueios e próxima ação concreta. Preserve o histórico e diferencie implementação de validação.
+- Não exigir um handoff separado nem perguntar novamente informações já registradas. Não deixar estado crítico apenas no chat ou em checkout temporário. Mudança exclusivamente documental não dispara build.
+
 ## Regras obrigatórias
 - Trabalhar exclusivamente em `felipeolimadev/material-expressive`, branch `main`; não criar branches sem autorização expressa. Não tocar no upstream `felipeolimadev/Folio-by-NOUS` (baseline b222a498c0400b359de5742577b0a4f141d586e8), releases, assinatura, dados ou credenciais dele. Preservar trabalho concorrente; reler HEAD antes de publicar.
 - Application ID `com.felipeolimadev.folio.materialexpressive`; namespace legado não implica dependência visual. Não alterar contratos persistidos, IDs, dados ou pacote por estética.
