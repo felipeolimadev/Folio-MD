@@ -581,7 +581,7 @@ internal fun LibraryAnnotationsContent(notes: List<ReaderAnnotationEntity>, arti
             (query.isBlank() || listOf(note.quote, note.note, titles[note.articleId]?.title.orEmpty()).any { it.contains(query, ignoreCase = true) }) }
     }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = statusBarInset + 12.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(top = statusBarInset + 12.dp, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             FolioTextField(
