@@ -363,7 +363,7 @@ internal fun FolioImageViewerSurface(
 @Preview(name = "Folio image viewer", showBackground = true, widthDp = 393, heightDp = 852)
 @Composable
 private fun FolioImageViewerPreview() {
-    FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+    FolioTheme(darkTheme = true, reduceMotion = true) {
         FolioImageViewerSurface(
             painter = ColorPainter(Color(0xFF354A43)),
             loading = false,

@@ -131,10 +131,6 @@ internal val FolioDarkColorScheme: ColorScheme = darkColorScheme(
     surfaceDim = Color(0xFF12131B),
 )
 
-// Temporary no-op values retained only for legacy function signatures during screen migration.
-internal const val FolioRefractionPercent = 0
-internal const val FolioReadabilityPercent = 100
-
 internal val LocalReduceMotion = staticCompositionLocalOf { false }
 // Kept true while older screen call sites are migrated; no transparency effect is rendered.
 internal val LocalReduceTransparency = staticCompositionLocalOf { true }
@@ -147,7 +143,6 @@ internal val ReaderSerifFont = FontFamily.Serif
 @Suppress("UNUSED_PARAMETER")
 internal fun FolioTheme(
     darkTheme: Boolean,
-    reduceTransparency: Boolean = true,
     reduceMotion: Boolean = false,
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,

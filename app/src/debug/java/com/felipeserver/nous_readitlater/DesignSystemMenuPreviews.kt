@@ -18,7 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 @Preview(name = "Menu aberto, vidro", widthDp = 320, heightDp = 200)
 @Composable
 private fun NousExpandedGlassMenuPreview() {
-    ExpandedMenuPreview(darkTheme = false, reduceTransparency = false)
+    ExpandedMenuPreview(darkTheme = false)
 }
 
 @Preview(
@@ -29,14 +29,13 @@ private fun NousExpandedGlassMenuPreview() {
 )
 @Composable
 private fun NousExpandedOpaqueMenuPreview() {
-    ExpandedMenuPreview(darkTheme = true, reduceTransparency = true)
+    ExpandedMenuPreview(darkTheme = true)
 }
 
 @Composable
-private fun ExpandedMenuPreview(darkTheme: Boolean, reduceTransparency: Boolean) {
+private fun ExpandedMenuPreview(darkTheme: Boolean) {
     FolioTheme(
         darkTheme = darkTheme,
-        reduceTransparency = reduceTransparency,
         reduceMotion = false,
 
     ) {

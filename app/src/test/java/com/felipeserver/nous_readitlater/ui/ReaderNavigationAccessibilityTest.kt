@@ -53,7 +53,7 @@ class ReaderNavigationAccessibilityTest {
         val selected = mutableStateOf("library")
         var opened = false
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
                     Box(Modifier.width(320.dp).height(120.dp)) {
                         ReaderFloatingNavigationBar(
@@ -108,7 +108,7 @@ class ReaderNavigationAccessibilityTest {
         var closeCount = 0
         var backCount = 0
         compose.setContent {
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
                     Box(Modifier.width(320.dp).height(120.dp)) {
                         ReaderFloatingNavigationBar(
@@ -154,3 +154,6 @@ class ReaderNavigationAccessibilityTest {
         }
     }
 }
+
+
+

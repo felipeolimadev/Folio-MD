@@ -78,7 +78,7 @@ class ReaderTextActionsTest {
         val actions = folioSelectedTextActions(context, "Extensions of the mind")
 
         compose.setContent {
-            FolioTheme(darkTheme = darkTheme, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = darkTheme, reduceMotion = true) {
                 Surface(color = FolioPalette.Canvas) {
                     FolioSelectionDockContent(actions)
                 }
@@ -110,3 +110,4 @@ class ReaderTextActionsTest {
             .captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 }
+

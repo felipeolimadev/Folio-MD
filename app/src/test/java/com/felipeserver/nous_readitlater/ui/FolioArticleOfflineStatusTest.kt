@@ -35,7 +35,7 @@ class FolioArticleOfflineStatusTest {
     private fun exercise(dark: Boolean, suffix: String) {
         val availability = mutableStateOf(OfflineImageAvailability(6, 3, true))
         compose.setContent {
-            FolioTheme(darkTheme = dark, reduceMotion = true, reduceTransparency = true) {
+            FolioTheme(darkTheme = dark, reduceMotion = true) {
                 Column(Modifier.fillMaxSize().background(FolioPalette.Canvas).padding(24.dp).testTag("offline-label-preview")) {
                     FolioOfflineImageLabel(availability.value)
                     FolioOfflineImageLabel(OfflineImageAvailability(2, 2, false))
@@ -55,3 +55,4 @@ class FolioArticleOfflineStatusTest {
         compose.onNodeWithText("0 de 0 imagens elegíveis offline").assertDoesNotExist()
     }
 }
+

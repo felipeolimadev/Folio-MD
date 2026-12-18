@@ -51,6 +51,12 @@ private val linkTypes = setOf(E.INLINE_LINK,E.FULL_REFERENCE_LINK,E.SHORT_REFERE
 private fun decode(text: String): String = text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
     .replace("&nbsp;", " ").replace("&quot;", "\"").replace("&#39;", "'")
 
+/** Texto que consiste apenas em caracteres de separador horizontal (___ --- ***), sem âncoras nem links. */
+private fun isHorizontalRuleText(text: String): Boolean {
+    val trimmed = text.trim()
+    return trimmed.length >= 3 && trimmed.all { it == '_' || it == '-' || it == '*' }
+}
+
 private fun State.Success.inline(
     node: ASTNode,
     linkStyle: TextLinkStyles,
@@ -86,7 +92,10 @@ private fun State.Success.inline(
                 n.type == T.HTML_TAG || n.type == E.LINK_DEFINITION -> Unit
                 n.children.isNotEmpty() -> n.children.forEach { appendNode(it, skipDelimiters) }
                 skipDelimiters && source in delimiters -> Unit
-                else -> append(decode(source))
+                else -> {
+                    val decoded = decode(source)
+                    if (!isHorizontalRuleText(decoded)) append(decoded)
+                }
             }
         }
         appendNode(node)
@@ -165,7 +174,11 @@ internal fun MaterialMarkdownBlock(node: ASTNode, state: State.Success, styles: 
             n.type == T.HORIZONTAL_RULE -> HorizontalDivider()
             n.type == E.LINK_DEFINITION || n.type == T.EOL || n.type == T.WHITE_SPACE -> Unit
             n.type == E.HTML_BLOCK -> Unit
-            else -> if (state.raw(n).isNotBlank()) RenderText(n)
+            else -> {
+                val raw = state.raw(n)
+                if (raw.isNotBlank() && isHorizontalRuleText(raw)) HorizontalDivider()
+                else if (raw.isNotBlank()) RenderText(n)
+            }
         }
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Render(node) }

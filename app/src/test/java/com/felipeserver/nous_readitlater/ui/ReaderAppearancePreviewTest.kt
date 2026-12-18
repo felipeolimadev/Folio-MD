@@ -38,7 +38,7 @@ class ReaderAppearancePreviewTest {
         var theme by mutableStateOf(ReaderThemeChoice.System)
 
         compose.setContent {
-            FolioTheme(darkTheme = darkTheme, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = darkTheme, reduceMotion = true) {
                 Box(
                     Modifier.fillMaxSize()
                         .background(FolioPalette.Canvas)
@@ -100,7 +100,7 @@ class ReaderAppearancePreviewTest {
         var darkTheme by mutableStateOf(false)
 
         compose.setContent {
-            FolioTheme(darkTheme = darkTheme, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = darkTheme, reduceMotion = true) {
                 ReaderContentTheme(ReaderThemeChoice.Sepia) {
                     Box(
                         Modifier.fillMaxSize()
@@ -203,3 +203,4 @@ class ReaderAppearancePreviewTest {
         ).captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 }
+

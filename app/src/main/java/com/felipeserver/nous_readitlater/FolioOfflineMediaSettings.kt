@@ -122,7 +122,7 @@ internal fun FolioOfflineMediaPanel(
 @Preview(name = "Imagens offline — recuperação", widthDp = 393, heightDp = 700)
 @Composable
 private fun FolioOfflineMediaPreview() {
-    FolioTheme(darkTheme = false, reduceMotion = true, reduceTransparency = true) {
+    FolioTheme(darkTheme = false, reduceMotion = true) {
         Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).padding(20.dp)) {
             FolioOfflineMediaPanel(1, 2, listOf(OfflineMediaSummary("preview", "Um artigo salvo para ler depois", 6, 3)),
                 true, 0, onToggle = {}, onPrevious = {}, onNext = {}, onRetry = {})

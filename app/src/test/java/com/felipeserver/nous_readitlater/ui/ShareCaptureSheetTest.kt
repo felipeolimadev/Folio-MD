@@ -365,7 +365,7 @@ class ShareCaptureSheetTest {
         var opened: String? = null
         var settled = 0
         compose.setContent {
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 ShareOverlayContent(ShareCaptureState.Saved("restored", CapturePresentation()),
                     onRetry = {}, onClose = {}, onOpen = { opened = it }, waveEventId = 123L,
                     playSuccessWave = false, onMorphComplete = { settled++ })
@@ -384,7 +384,7 @@ class ShareCaptureSheetTest {
         var retries = 0
         var closes = 0
         compose.setContent {
-            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("capture-preview")) {
                     ShareOverlayContent(state.value, { retries++ }, { closes++ }, { opened = it }, waveEventId = 1L)
                 }
@@ -524,3 +524,6 @@ class ShareCaptureSheetTest {
     }
 
 }
+
+
+

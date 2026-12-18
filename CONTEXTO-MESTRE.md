@@ -209,3 +209,40 @@ Commits / CI / release / previews:
 Decisões e motivos: manter o job instrumentado real sem `continue-on-error`; `publish=false` evita release redundante de código inalterado.
 Pendências e bloqueios: nenhum bloqueio de CI conhecido. Avisos de depreciação (`actions/setup-java@v4`, Node 20) não falham o run.
 Próxima ação concreta: executar ME-04 com subagente, preservando aparência e contratos; corrigir separador Markdown (`___` exibido como `\_\_\_...` no leitor físico da Release 22).
+
+### 2026-12-18 — execução ME-04 (leitor aprovado)
+
+Data / sessão: 18/12/2026
+HEAD inicial → HEAD de código final: f8fb982 → 460fffd (working tree, sem commit)
+Objetivo / ME-ID: ME-04 — limpeza de legado Haze/glass/Artefact sem mudança visual; correção de separador Markdown (`___` exibido literal)
+
+Implementação e arquivos:
+- MaterialComponents.kt: removido `blur` de FolioCard; `solid` de FolioIconButton; `immediate` de FolioBackButton; parâmetros órfãos `selectedSurface`/`selectedInk`/`selectedTintAlpha`/`opaqueSelection`/`selectedBlur`/`selectedRestingLens` de FolioNavigationBar (mantido `labelReveal`)
+- MainActivity.kt: removido enum `SurfaceLevel`; variáveis `glassRefractionPercent`/`glassReadabilityPercent`; simplificado `FloatingMaterialContainer` (só `modifier`/`shape`/`border`/`content`); `ReadingProgressIndicator` (removido `useHaze`/`darkTheme`/`refractionPercent`/`readabilityPercent`/`speechPlaying`); `UndoActionBar` (parâmetros legacy removidos); `FolioSnackbar` (parâmetros legacy removidos); `ReaderSearchField` (parâmetros legacy removidos); `SearchFieldOverlay` (sem chamador externo — removido); `SettingsScreen` (parâmetros `reduceTransparency`/`onReduceTransparencyChange` removidos da assinatura; chave `glass_reduce_transparency` mantida em ShareOverlayActivity.kt)
+- FolioMaterialTheme.kt: removidas constantes no-op `FolioRefractionPercent`/`FolioReadabilityPercent`; parâmetro `reduceTransparency` de `FolioTheme` removido
+- Chamadores ajustados: FolioReaderActions.kt (blur, solid), FolioTextContextMenu.kt (blur), ReaderNavigation.kt (parâmetros órfãos), ShareOverlayActivity.kt (reduceTransparency mantido na lógica, removido da chamada FolioTheme), todos os arquivos de preview/teste com FolioTheme
+- markdown/MaterialMarkdown.kt: adicionada `isHorizontalRuleText()` e tratamento no `inline()` e `Render` para texto que consiste apenas em `_`/`-`/`*` (renderiza HorizontalDivider; não afeta AST/âncoras/persistência)
+
+Decisões e motivos:
+- Remover apenas parâmetros/constantes/tipos órfãos sem efeito na renderização, preservando aparência e interações aprovadas
+- Não alterar `ReaderColorTokens`/`ReaderContentTheme` (ativos); não mudar cores/dimensões/espaçamentos/textos/semântica/insets/layout
+- Não remover dependências Gradle (JetBrains Markdown/Klead necessárias); não unificar bifurcação `useHaze`/`useRealGlass`
+- Correção do separador é defensiva: texto de 3+ caracteres `_`/`-`/`*` vira HorizontalDivider; underscores em palavras não são afetados
+
+Commits / CI / release / previews:
+- Nenhum commit (working tree). Build `:app:compileDebugKotlin` e `:app:compileDebugUnitTestKotlin` aprovados. `:app:lintRelease` aprovado.
+- APK release assinado: impossível localmente (sem `MATERIAL_SIGNING_B64`/keystore).
+- Previews via Roborazzi: não gerados (falha de ambiente `UnsatisfiedLinkError` em `RenderNode.java` sob Java 25, ocorre também no baseline).
+
+Testes JVM / Android / lint / assinatura:
+- Testes de lógica pura aprovados: ReaderNavigationContentTest, ReaderToolsTest, ReaderAstDiskCacheTest, MarkdownSeparatorTest (novo, 6 testes: `___`, `---`, `***`, `<hr>` não separador, `\___` escape, underscores legítimos)
+- Testes de Compose UI (FolioActionBarTest, FolioMarkdownSelectionTest, MaterialNavigationTest): falham com `UnsatisfiedLinkError` no ambiente local (mesma falha do baseline, não regressão de código)
+
+Smoke físico: não executado (sem dispositivo POCO conectado nesta sessão).
+
+Pendências e bloqueios:
+- Comparação visual de previews não pôde ser feita (Roborazzi falha no ambiente local)
+- Regressão Android instrumentada não executada (falha de infraestrutura do emulador no CI)
+- APK release não assinado localmente (sem keystore)
+
+Próxima ação concreta: publicar working tree na main, disparar CI `material-android.yml` com `publish=false` para validar compile/teste/lint/previews na nuvem; se passar, avaliar release com assinatura.

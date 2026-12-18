@@ -44,8 +44,8 @@ class FolioActionBarTest {
     @Test fun progressLabelsFollowUpdatesWithReducedMotion() {
         val progress = mutableStateOf(24f)
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
-                ReadingProgressIndicator(progress.value, 4, 0.dp, useHaze = false)
+            FolioTheme(darkTheme = false, reduceMotion = true) {
+                ReadingProgressIndicator(progress.value, 4, 0.dp)
             }
         }
         compose.onNodeWithText("24% lido").assertExists()
@@ -70,9 +70,9 @@ class FolioActionBarTest {
             override fun dismiss() {}
         }
         compose.setContent {
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
-                    FolioSnackbar(data, false, true, 35, 72,
+                    FolioSnackbar(data,
                         Modifier.align(Alignment.BottomCenter).testTag("compact-snackbar"))
                 }
             }
@@ -93,15 +93,14 @@ class FolioActionBarTest {
         val previewFrame = mutableStateOf<Float?>(null)
         val selected = mutableStateOf(ReaderScreen.Library)
         compose.setContent {
-            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = false) {
+            FolioTheme(darkTheme = false, reduceMotion = false) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("screen-morph-root")) {
                     CompositionLocalProvider(LocalReaderDockPreviewFrame provides previewFrame.value) {
                     ReaderFloatingToolbar(selected.value, 0.dp, { selected.value = it },
                         modifier = Modifier.align(Alignment.BottomCenter),
                         readerMode = reading.value,
                         readingContent = { modifier, height, alpha ->
-                            ReadingProgressIndicator(61f, 189, 0.dp, useHaze = false,
-                                modifier = modifier.testTag("morph-reading"), embedded = true,
+                            ReadingProgressIndicator(61f, 189, 0.dp, modifier = modifier.testTag("morph-reading"), embedded = true,
                                 collapsedHeight = height, contentAlpha = alpha)
                         })
                     }
@@ -151,7 +150,7 @@ class FolioActionBarTest {
             var typography by remember { mutableStateOf(false) }
             var expanded by remember { mutableStateOf(false) }
             var speaking by remember { mutableStateOf(false) }
-            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 androidx.compose.foundation.layout.Column(Modifier.width(393.dp).background(FolioPalette.Canvas)) {
                     Box(Modifier.testTag("top-actions")) {
                         ReaderTopActions(
@@ -171,9 +170,9 @@ class FolioActionBarTest {
                     Box(Modifier.testTag("reader-dock").padding(top = 12.dp)) {
                         ReadingProgressIndicator(
                             progress = 24f, articleMinutes = 4, bottomInset = 0.dp,
-                            useHaze = false, darkTheme = dark, expanded = expanded,
+                            expanded = expanded,
                             onToggleExpanded = { expanded = !expanded },
-                            speechPlaying = speaking, onSpeech = { speaking = !speaking },
+                            onSpeech = { speaking = !speaking },
                             onPanel = { panel = it },
                         )
                     }
@@ -205,3 +204,5 @@ class FolioActionBarTest {
         compose.onNodeWithText("Ouvir").assertDoesNotExist()
     }
 }
+
+

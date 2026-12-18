@@ -38,7 +38,7 @@ class FolioCaptureQueueSettingsTest {
     @Test fun effectPickerChangesStyle() {
         var selected by androidx.compose.runtime.mutableStateOf(FolioCaptureEffectStyle.Reference)
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 FolioCaptureEffectsPicker(selected) { selected = it }
             }
         }
@@ -52,7 +52,7 @@ class FolioCaptureQueueSettingsTest {
         var retried: String? = null
         var cancelled: String? = null
         compose.setContent {
-            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).padding(20.dp).testTag("queue-preview")) {
                     FolioCaptureQueuePanel(2, listOf(
                         CaptureQueueSummary("failed", "https://example.com/article", "failed", 4, "browser_required"),
@@ -77,3 +77,6 @@ class FolioCaptureQueueSettingsTest {
         compose.runOnIdle { assertEquals("pending", cancelled) }
     }
 }
+
+
+

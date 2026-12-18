@@ -48,7 +48,7 @@ class FolioAnnotationAnchorPreviewTest {
         )
 
         compose.setContent {
-            FolioTheme(darkTheme = darkTheme, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = darkTheme, reduceMotion = true) {
                 Surface(color = FolioPalette.Canvas) {
                     FolioAnnotationCard(note, onOpen = { opened = true }, anchorUnavailable = true)
                 }
@@ -79,3 +79,4 @@ class FolioAnnotationAnchorPreviewTest {
             .captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 }
+

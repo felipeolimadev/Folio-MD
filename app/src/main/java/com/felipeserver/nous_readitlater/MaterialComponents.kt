@@ -39,8 +39,8 @@ internal fun Modifier.folioClick(onClick: () -> Unit, onLongClick: (() -> Unit)?
 
 @Composable
 internal fun FolioCard(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.large,
-    wash: Color = MaterialTheme.colorScheme.surfaceContainer, blur: Dp = 0.dp,
-    solidSurface: Color? = null, content: @Composable ColumnScope.() -> Unit) {
+    wash: Color = MaterialTheme.colorScheme.surfaceContainer, solidSurface: Color? = null,
+    content: @Composable ColumnScope.() -> Unit) {
     Card(modifier, shape = shape, colors = CardDefaults.cardColors(containerColor = (solidSurface ?: wash).copy(alpha = 1f)), content = content)
 }
 
@@ -70,7 +70,7 @@ internal fun FolioFilterChip(onClick: () -> Unit, modifier: Modifier = Modifier,
 @Composable
 internal fun FolioIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 48.dp,
     tint: Color = Color.Unspecified, surface: Color = Color.Unspecified, label: String? = null,
-    ink: Color = Color.Unspecified, solid: Boolean = false, content: @Composable () -> Unit) {
+    ink: Color = Color.Unspecified, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val active = tint != Color.Unspecified
     FilledTonalIconButton(onClick = onClick, modifier = modifier.size(size).label(label), shapes = IconButtonDefaults.shapes(),
@@ -87,7 +87,7 @@ internal fun FolioToolbarIconButton(onClick: () -> Unit, label: String, modifier
 }
 
 @Composable
-internal fun FolioBackButton(onBack: () -> Unit, modifier: Modifier = Modifier, label: String? = null, immediate: Boolean = false) {
+internal fun FolioBackButton(onBack: () -> Unit, modifier: Modifier = Modifier, label: String? = null) {
     IconButton(onBack, modifier.label(label)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, null) }
 }
 
@@ -196,9 +196,7 @@ internal fun FolioDropdownMenu(anchor: Rect, onDismiss: () -> Unit, items: List<
 internal data class FolioNavItem(val label: String, val icon: ImageVector?, val accent: Color, val accessibilityLabel: String = label)
 @Composable
 internal fun FolioNavigationBar(tabs: List<FolioNavItem>, selected: Int, onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier, height: Dp = 64.dp, selectedSurface: Color = Color.Unspecified,
-    selectedInk: Color = Color.Unspecified, selectedTintAlpha: Float? = null, opaqueSelection: Color? = null,
-    selectedBlur: Dp = 0.dp, selectedRestingLens: Float = 0f, labelReveal: Float = 1f) {
+    modifier: Modifier = Modifier, height: Dp = 64.dp, labelReveal: Float = 1f) {
     NavigationBar(
         modifier = modifier.clip(MaterialTheme.shapes.extraLarge),
         windowInsets = WindowInsets(0, 0, 0, 0),

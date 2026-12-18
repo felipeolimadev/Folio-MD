@@ -69,7 +69,7 @@ internal fun FolioOfflineImageLabel(availability: OfflineImageAvailability) {
 @Preview(name = "Imagens no leitor", widthDp = 393, heightDp = 150)
 @Composable
 private fun FolioOfflineImageLabelPreview() {
-    FolioTheme(darkTheme = false, reduceMotion = true, reduceTransparency = true) {
+    FolioTheme(darkTheme = false, reduceMotion = true) {
         Column(Modifier.fillMaxSize().background(FolioPalette.Canvas).padding(24.dp)) {
             FolioOfflineImageLabel(OfflineImageAvailability(6, 3, true))
             FolioOfflineImageLabel(OfflineImageAvailability(6, 6, false))

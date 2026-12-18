@@ -370,7 +370,7 @@ internal fun FolioAnnotationCard(
             modifier = Modifier.fillMaxWidth()
                 .testTag("annotation-card-${note.id}")
                 .folioClick(onClick = onOpen, onLongClick = onJump),
-            shape = MaterialTheme.shapes.large, wash = FolioPalette.Surface, blur = 0.dp,
+            shape = MaterialTheme.shapes.large, wash = FolioPalette.Surface,
 
             solidSurface = FolioPalette.Surface,
         ) {
@@ -431,7 +431,7 @@ internal fun FolioAnnotationCard(
 @androidx.compose.ui.tooling.preview.Preview(name = "Anotação sem âncora · claro", showBackground = true, widthDp = 393)
 @Composable
 private fun FolioAnnotationUnresolvedLightPreview() {
-    FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+    FolioTheme(darkTheme = false, reduceMotion = true) {
         androidx.compose.material3.Surface(color = FolioPalette.Canvas) {
             FolioAnnotationCard(
                 ReaderAnnotationEntity("sample", "unresolved", "A quotation that moved after the article changed.", "A note remains safe.", 1, 0),
@@ -444,7 +444,7 @@ private fun FolioAnnotationUnresolvedLightPreview() {
 @androidx.compose.ui.tooling.preview.Preview(name = "Anotação sem âncora · escuro", showBackground = true, widthDp = 393, uiMode = 32)
 @Composable
 private fun FolioAnnotationUnresolvedDarkPreview() {
-    FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+    FolioTheme(darkTheme = true, reduceMotion = true) {
         androidx.compose.material3.Surface(color = FolioPalette.Canvas) {
             FolioAnnotationCard(
                 ReaderAnnotationEntity("sample", "unresolved", "A quotation that moved after the article changed.", "A note remains safe.", 1, 0),
@@ -457,7 +457,7 @@ private fun FolioAnnotationUnresolvedDarkPreview() {
 @androidx.compose.ui.tooling.preview.Preview(name = "Anotações — editorial", showBackground = true, widthDp = 393)
 @Composable
 private fun FolioAnnotationCardPreview() {
-    FolioTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme(), reduceTransparency = true, reduceMotion = true) {
+    FolioTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme(), reduceMotion = true) {
         FolioAnnotationCard(ReaderAnnotationEntity("sample", "preview", "A thought worth saving.", "", 1, 0),
             onOpen = {}, onJump = {}, onDeleteRequest = {})
     }
@@ -488,7 +488,7 @@ private fun ColumnScope.ReaderSpeechContent(speech: ReaderSpeechState, currentIt
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically) {
                     FolioIconButton({ speech.skip(-1) }, size = 48.dp, label = "Trecho anterior") { Icon(Icons.Outlined.SkipPrevious, null, tint = androidx.compose.material3.LocalContentColor.current) }
-                    FolioIconButton({ speech.toggle() }, size = 60.dp, tint = FolioPalette.Olive, solid = true,
+                    FolioIconButton({ speech.toggle() }, size = 60.dp, tint = FolioPalette.Olive,
                         label = if (speech.playing) "Pausar" else "Reproduzir") {
                         Icon(if (speech.playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, null, tint = androidx.compose.material3.LocalContentColor.current)
                     }

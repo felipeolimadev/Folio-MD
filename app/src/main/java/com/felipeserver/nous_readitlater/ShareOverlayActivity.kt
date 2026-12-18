@@ -393,7 +393,7 @@ class ShareOverlayActivity : ComponentActivity() {
             val effectStyle = remember { FolioCaptureEffectStyle.parse(prefs.getString(CAPTURE_EFFECT_STYLE_KEY, null)) }
             val reduceMotion = remember { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
 
-            FolioTheme(darkTheme = dark, reduceTransparency = reduceTransparency, reduceMotion = reduceMotion) {
+            FolioTheme(darkTheme = dark, reduceMotion = reduceMotion) {
                 val state by captureModel.state.collectAsState()
                 // Deliberately exclude article titles, URLs, identifiers and payloads.
                 val stateLabel = when (state) {
@@ -614,7 +614,7 @@ private fun ShareCaptureSlot(
 @Preview(name = "Captura — salvo", widthDp = 393, heightDp = 700)
 @Composable
 private fun ShareOverlayPreview() {
-    FolioTheme(darkTheme = false, reduceMotion = true, reduceTransparency = true) {
+    FolioTheme(darkTheme = false, reduceMotion = true) {
         Box(Modifier.fillMaxSize().background(FolioPalette.Canvas)) {
             ShareOverlayContent(ShareCaptureState.Saved("sample", CapturePresentation("The future of intelligence", "example.com", 8)),
                 onRetry = {}, onClose = {}, onOpen = {})

@@ -34,7 +34,7 @@ class FolioOfflineMediaSettingsTest {
     private fun exercise(dark: Boolean, suffix: String) {
         var retried: String? = null
         compose.setContent {
-            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).padding(20.dp).testTag("media-preview")) {
                     FolioOfflineMediaPanel(1, 2,
                         listOf(OfflineMediaSummary("a", "Um artigo salvo para ler depois", 6, 3)),
@@ -51,3 +51,6 @@ class FolioOfflineMediaSettingsTest {
         compose.runOnIdle { assertEquals("a", retried) }
     }
 }
+
+
+

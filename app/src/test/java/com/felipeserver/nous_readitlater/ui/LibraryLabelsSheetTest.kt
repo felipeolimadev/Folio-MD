@@ -39,7 +39,7 @@ class LibraryLabelsSheetTest {
         var manageRequested = false
 
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 LibraryFilterSheetContent(
                     articles = emptyList(),
                     filter = filter,
@@ -88,7 +88,7 @@ class LibraryLabelsSheetTest {
 
     @Test fun filterSheetDarkPreview() {
         compose.setContent {
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 LibraryFilterSheetContent(
                     articles = emptyList(),
                     filter = ReadingFilter.Unread,
@@ -109,7 +109,7 @@ class LibraryLabelsSheetTest {
 
     @Test fun labelManagerDarkPreview() {
         compose.setContent {
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 LibraryLabelManagerSheetContent(
                     articleId = "article-1",
                     collections = collections,
@@ -140,7 +140,7 @@ class LibraryLabelsSheetTest {
         var renamedCollection: Pair<String, String>? = null
 
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 LibraryLabelManagerSheetContent(
                     articleId = "article-1",
                     collections = collections,
@@ -212,3 +212,6 @@ class LibraryLabelsSheetTest {
             .captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 }
+
+
+

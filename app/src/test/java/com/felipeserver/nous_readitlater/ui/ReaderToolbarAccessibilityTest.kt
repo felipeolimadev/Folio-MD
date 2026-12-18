@@ -37,7 +37,7 @@ class ReaderToolbarAccessibilityTest {
     @Test fun groupedActionsExposeNamesAndKeyboardActivationAtDoubleFontScale() {
         val clicks = mutableStateOf(0)
         compose.setContent {
-            FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
                     ReaderToolbarActionGroup(
                         modifier = Modifier.width(240.dp),
@@ -81,3 +81,6 @@ class ReaderToolbarAccessibilityTest {
             .assertIsDisplayed().assertIsNotEnabled()
     }
 }
+
+
+

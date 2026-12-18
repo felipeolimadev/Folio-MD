@@ -66,7 +66,7 @@ class FolioReaderDestinationPreviewTest {
         var jumped = 0
         var deleting by mutableStateOf<ReaderAnnotationEntity?>(null)
         compose.setContent {
-            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("preview-root")) {
                     FolioScene(
                         modifier = Modifier.fillMaxSize(),
@@ -137,7 +137,7 @@ class FolioReaderDestinationPreviewTest {
         var selected by mutableStateOf(ReaderScreen.Library)
         var jump = -1
         compose.setContent {
-            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("preview-root")) {
                     when (destination) {
                         "notes" -> {
@@ -192,3 +192,6 @@ class FolioReaderDestinationPreviewTest {
 private fun TextForPreview(text: String) {
     androidx.compose.material3.Text(text, style = androidx.compose.material3.MaterialTheme.typography.headlineLarge, color = FolioPalette.Ink)
 }
+
+
+

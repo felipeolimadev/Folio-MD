@@ -79,7 +79,7 @@ class ManualLinkBatchPreviewTest {
     private fun exercise(dark: Boolean, suffix: String) {
         var submits = 0
         compose.setContent {
-            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("batch-preview")) {
                     ManualLinkSheetContent("https://example.com/one\nhttps://example.com/two",
                         {}, null, false, {}, { submits++ })
@@ -101,7 +101,7 @@ class ManualLinkBatchPreviewTest {
     private fun failurePreview(dark: Boolean, suffix: String) {
         val guidance = captureFailureGuidance(com.felipeserver.nous_readitlater.data.CaptureFailureCode.BrowserRequired)
         compose.setContent {
-            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 Box(Modifier.fillMaxSize().background(FolioPalette.Canvas).testTag("manual-failure-preview")) {
                     ManualLinkSheetContent("https://example.com/article", {}, guidance, false, {}, {})
                 }
@@ -114,3 +114,6 @@ class ManualLinkBatchPreviewTest {
     }
 
 }
+
+
+

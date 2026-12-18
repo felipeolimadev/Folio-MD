@@ -201,7 +201,7 @@ internal fun FolioSelectionMenu(actions: List<FolioMenuAction>) {
             scaleX = .96f + .04f * progress
             scaleY = scaleX
         }.testTag("folio-selection-menu"),
-        shape = MaterialTheme.shapes.large, wash = FolioPalette.ContainerHigh, blur = 24.dp,
+        shape = MaterialTheme.shapes.large, wash = FolioPalette.ContainerHigh,
         solidSurface = FolioPalette.Surface,
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -235,7 +235,7 @@ internal fun FolioSelectionMenu(actions: List<FolioMenuAction>) {
 @Preview(name = "Menu de seleção escuro", showBackground = true, widthDp = 393, uiMode = 32)
 @Composable
 private fun FolioSelectionMenuPreview() {
-    FolioTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme(), reduceTransparency = true, reduceMotion = true) {
+    FolioTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme(), reduceMotion = true) {
         FolioSelectionMenu(listOf(
             FolioMenuAction("Copiar", "Copiar", Icons.Outlined.ContentCopy) {},
             FolioMenuAction("Destacar", "Salvar destaque", Icons.Outlined.Highlight) {},
@@ -357,7 +357,7 @@ internal fun FolioSelectionDockContent(actions: List<FolioMenuAction>, enabled: 
 @Preview(name = "Ações de texto · claro", showBackground = true, widthDp = 393)
 @Composable
 private fun FolioSelectedTextActionsLightPreview() {
-    FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+    FolioTheme(darkTheme = false, reduceMotion = true) {
         androidx.compose.material3.Surface(color = FolioPalette.Canvas) {
             FolioSelectionDockContent(folioSelectedTextActions(LocalContext.current, "Extensions of the mind"))
         }
@@ -367,7 +367,7 @@ private fun FolioSelectedTextActionsLightPreview() {
 @Preview(name = "Ações de texto · escuro", showBackground = true, widthDp = 393, uiMode = 32)
 @Composable
 private fun FolioSelectedTextActionsDarkPreview() {
-    FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+    FolioTheme(darkTheme = true, reduceMotion = true) {
         androidx.compose.material3.Surface(color = FolioPalette.Canvas) {
             FolioSelectionDockContent(folioSelectedTextActions(LocalContext.current, "Extensions of the mind"))
         }

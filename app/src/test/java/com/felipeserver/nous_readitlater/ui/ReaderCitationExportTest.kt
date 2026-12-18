@@ -85,7 +85,7 @@ class ReaderCitationExportTest {
     fun citationShareActionRendersAccessiblyInLightAndDark() {
         var darkTheme by mutableStateOf(false)
         compose.setContent {
-            FolioTheme(darkTheme = darkTheme, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = darkTheme, reduceMotion = true) {
                 Surface(color = FolioPalette.Canvas) {
                     ReaderCitationShareAction(
                         enabled = true,
@@ -118,3 +118,4 @@ class ReaderCitationExportTest {
             .captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 }
+

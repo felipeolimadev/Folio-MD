@@ -96,7 +96,7 @@ internal fun ReaderCitationShareAction(
 @Preview(name = "Compartilhar citação · claro", showBackground = true, widthDp = 393)
 @Composable
 private fun ReaderCitationShareActionLightPreview() {
-    FolioTheme(darkTheme = false, reduceTransparency = true, reduceMotion = true) {
+    FolioTheme(darkTheme = false, reduceMotion = true) {
         androidx.compose.material3.Surface(color = FolioPalette.Canvas) {
             ReaderCitationShareAction(enabled = true, onShare = {})
         }
@@ -106,7 +106,7 @@ private fun ReaderCitationShareActionLightPreview() {
 @Preview(name = "Compartilhar citação · escuro", showBackground = true, widthDp = 393, uiMode = 32)
 @Composable
 private fun ReaderCitationShareActionDarkPreview() {
-    FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+    FolioTheme(darkTheme = true, reduceMotion = true) {
         androidx.compose.material3.Surface(color = FolioPalette.Canvas) {
             ReaderCitationShareAction(enabled = true, onShare = {})
         }

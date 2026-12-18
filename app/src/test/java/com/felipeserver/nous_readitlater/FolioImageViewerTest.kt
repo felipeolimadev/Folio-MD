@@ -60,7 +60,7 @@ class FolioImageViewerTest {
     @Test fun composeLinkAnnotationDispatchesWithoutSelectionContainer() {
         var opened: String? = null
         compose.setContent {
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = true, reduceMotion = true) {
                 Text(annotatedTestLink { opened = it })
             }
         }
@@ -75,7 +75,7 @@ class FolioImageViewerTest {
         val paragraph = parsed.node.children.first { it.type == MarkdownElementTypes.PARAGRAPH }
         compose.setContent {
             val selection = remember { SelectionState() }
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = true, reduceMotion = true) {
                 CompositionLocalProvider(
                     LocalUriHandler provides object : UriHandler {
                         override fun openUri(uri: String) { opened = uri }
@@ -107,7 +107,7 @@ class FolioImageViewerTest {
     @Test fun composeLinkAnnotationDispatchesInsideSelectionContainer() {
         var opened: String? = null
         compose.setContent {
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = true, reduceMotion = true) {
                 SelectionContainer {
                     Text(annotatedTestLink { opened = it })
                 }
@@ -184,7 +184,7 @@ class FolioImageViewerTest {
         canvas.drawRoundRect(110f, 360f, 1090f, 760f, 70f, 70f, paint)
 
         compose.setContent {
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = true, reduceMotion = true) {
                 FolioImageViewerSurface(
                     painter = BitmapPainter(bitmap.asImageBitmap()),
                     loading = false,
@@ -220,7 +220,7 @@ class FolioImageViewerTest {
         lateinit var readerState: LazyListState
 
         compose.setContent {
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = true, reduceMotion = true) {
                 readerState = rememberLazyListState()
                 MarkdownArticle(
                     markdown = markdown,
@@ -267,7 +267,7 @@ class FolioImageViewerTest {
         lateinit var readerState: LazyListState
 
         compose.setContent {
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = true, reduceMotion = true) {
                 val selection = remember { SelectionState() }
                 readerState = rememberLazyListState()
                 MarkdownArticle(
@@ -310,7 +310,7 @@ class FolioImageViewerTest {
         lateinit var readerState: LazyListState
 
         compose.setContent {
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = true, reduceMotion = true) {
                 val selection = remember { SelectionState() }
                 readerState = rememberLazyListState()
                 MarkdownArticle(
@@ -372,7 +372,7 @@ class FolioImageViewerTest {
         }
 
         compose.setContent {
-            FolioTheme(darkTheme = true, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = true, reduceMotion = true) {
                 FolioImageViewer(file.toURI().toString(), onDismiss = {})
             }
         }
@@ -418,3 +418,4 @@ private fun annotatedTestLink(onOpen: (String) -> Unit) = buildAnnotatedString {
         ),
     ) { append("Open link") }
 }
+

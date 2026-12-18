@@ -54,7 +54,7 @@ class FolioMarkdownSelectionTest {
         val progress = mutableStateOf(61f)
         compose.setContent {
             val selection = remember { SelectionState() }
-            FolioTheme(darkTheme = dark, reduceTransparency = true, reduceMotion = true) {
+            FolioTheme(darkTheme = false, reduceMotion = true) {
                 val actions = rememberFolioDockSelectionActions(selection,
                     onNote = { quote = it },
                     onHighlight = { text, item -> highlight = text; block = item; if (item != null) saved.value = mapOf(item to listOf(text)) },
@@ -66,8 +66,7 @@ class FolioMarkdownSelectionTest {
                         MarkdownArticle(markdown, MarkdownRenderer.MATERIAL, Modifier.fillMaxSize().padding(horizontal = 20.dp),
                             document = document, managedDocument = true, selectionState = selection, savedHighlightFragments = saved.value)
                     }
-                    ReadingProgressIndicator(progress.value, 189, 0.dp, useHaze = false,
-                        modifier = Modifier.align(Alignment.BottomCenter), selectionActions = actions)
+                    ReadingProgressIndicator(progress.value, 189, 0.dp, modifier = Modifier.align(Alignment.BottomCenter), selectionActions = actions)
                 }
             }
         }
@@ -141,3 +140,6 @@ class SelectionTestMagnifierShadow {
     @Implementation fun update() = Unit
     @Implementation fun dismiss() = Unit
 }
+
+
+

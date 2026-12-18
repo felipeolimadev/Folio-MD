@@ -280,15 +280,6 @@ private enum class ArticleSort(val label: String, val shortLabel: String) {
     Title("Título A-Z", "A-Z"),
 }
 
-/**
- * Liquid Glass rendering level.
- *
- * - [Real] (L1): samples the backdrop through Haze (blur + refraction) when the device/API supports it.
- * - [Translucent] (L2): dense tint + vertical specular gradient + 1dp border, with **no backdrop blur**.
- *   Used for popups, separate windows and dialogs where backdrop sampling is not possible or not desired.
- */
-internal enum class SurfaceLevel { Real, Translucent }
-
 /** Mirrors the system animator duration scale (0 = animations off). */
 
 internal data class Article(
@@ -338,8 +329,6 @@ class MainActivity : ComponentActivity() {
             var themeChoice by rememberSaveable {
                 mutableStateOf(AppThemeChoice.from(getSharedPreferences("nous_preferences", MODE_PRIVATE).getString("theme", "system")))
             }
-            val glassRefractionPercent = FolioRefractionPercent
-            val glassReadabilityPercent = FolioReadabilityPercent
             var readerUseSerif by rememberSaveable {
                 mutableStateOf(
                     getSharedPreferences("nous_preferences", MODE_PRIVATE)
@@ -363,12 +352,6 @@ class MainActivity : ComponentActivity() {
             }
             var readerTheme by rememberSaveable {
                 mutableStateOf(ReaderThemeStore.read(this@MainActivity))
-            }
-            var reduceTransparency by rememberSaveable {
-                mutableStateOf(
-                    getSharedPreferences("nous_preferences", MODE_PRIVATE)
-                        .getBoolean("glass_reduce_transparency", false),
-                )
             }
             val reduceMotion = remember {
                 android.provider.Settings.Global.getFloat(
@@ -405,7 +388,6 @@ class MainActivity : ComponentActivity() {
                 ) {
                 FolioTheme(
                     darkTheme = useDarkTheme,
-                    reduceTransparency = reduceTransparency,
                     reduceMotion = reduceMotion,
 
                 ) {
@@ -419,21 +401,15 @@ class MainActivity : ComponentActivity() {
                             onCaptureDestinationConsumed = { captureDestination = null },
                             themeChoice = themeChoice,
                             darkTheme = useDarkTheme,
-                            glassRefractionPercent = glassRefractionPercent,
-                            glassReadabilityPercent = glassReadabilityPercent,
                             readerUseSerif = readerUseSerif,
                             readerFontSizeSp = readerFontSizeSp,
                             readerLineSpacing = ReaderLineSpacing.fromStoredValue(readerLineSpacingValue),
                             readerTheme = readerTheme,
-                            reduceTransparency = reduceTransparency,
                             onThemeChoice = { choice ->
                                 themeChoice = choice
                                 getSharedPreferences("nous_preferences", MODE_PRIVATE).edit().putString("theme", choice.storedValue).apply()
                             },
-                            onReduceTransparencyChange = { enabled ->
-                                reduceTransparency = enabled
-                                getSharedPreferences("nous_preferences", MODE_PRIVATE).edit().putBoolean("glass_reduce_transparency", enabled).apply()
-                            },
+
 
                             onReaderTypographyChange = { useSerif, fontSize, lineSpacing ->
                                 val clampedFont = fontSize.coerceIn(14, 22)
@@ -506,15 +482,11 @@ private fun ReaderApp(
     pendingShare: PendingShare?,
     themeChoice: AppThemeChoice,
     darkTheme: Boolean,
-    glassRefractionPercent: Int,
-    glassReadabilityPercent: Int,
     readerUseSerif: Boolean,
     readerFontSizeSp: Int,
     readerLineSpacing: ReaderLineSpacing,
     readerTheme: ReaderThemeChoice = ReaderThemeChoice.System,
-    reduceTransparency: Boolean,
     onThemeChoice: (AppThemeChoice) -> Unit,
-    onReduceTransparencyChange: (Boolean) -> Unit,
 
 
     onReaderTypographyChange: (Boolean, Int, ReaderLineSpacing) -> Unit,
@@ -1149,13 +1121,10 @@ private fun ReaderApp(
                 readingContent = { modifier, height, alpha ->
                     ReadingProgressIndicator(
                         progress = progress, articleMinutes = minutes, bottomInset = 0.dp,
-                        useHaze = useHaze, darkTheme = darkTheme,
-                        refractionPercent = glassRefractionPercent, readabilityPercent = glassReadabilityPercent,
                         modifier = modifier, embedded = true, collapsedHeight = height, contentAlpha = alpha,
                         expanded = isReader && readerActionsExpanded,
                         selectionActions = if (isReader) selectionActions else emptyList(),
                         onToggleExpanded = { if (isReader) readerActionsExpanded = !readerActionsExpanded },
-                        speechPlaying = speech.playing,
                         onSpeech = { if (isReader) { speechActivated = true; readerActionPanel = ReaderActionPanel.Speech } },
                         onPanel = { if (isReader) readerActionPanel = it },
                     )
@@ -1187,10 +1156,6 @@ private fun ReaderApp(
             ) { data ->
                 FolioSnackbar(
                     data = data,
-                    useHaze = useHaze,
-                    darkTheme = darkTheme,
-                    refractionPercent = glassRefractionPercent,
-                    readabilityPercent = glassReadabilityPercent,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
@@ -1342,8 +1307,6 @@ private fun ReaderApp(
                                     }
                                 },
                                 useRealGlass = false,
-                                refractionPercent = glassRefractionPercent,
-                                readabilityPercent = glassReadabilityPercent,
                                 onArchiveToggle = {
                                     if (article.archivedAt == null) archiveArticle(article) else restoreArticle(article)
                                     screen = previousScreen
@@ -1359,11 +1322,6 @@ private fun ReaderApp(
                     message = if (action.kind == UndoKind.Delete) "Artigo excluído" else "Artigo arquivado",
                     onUndo = undoPendingAction,
                     onDismiss = dismissPendingAction,
-                    useHaze = false,
-                    darkTheme = darkTheme,
-                    refractionPercent = glassRefractionPercent,
-                    readabilityPercent = glassReadabilityPercent,
-                    level = SurfaceLevel.Translucent,
                     modifier = Modifier.align(Alignment.BottomCenter)
                         .padding(horizontal = 12.dp)
                         .padding(bottom = navigation.calculateBottomPadding() + 88.dp),
@@ -1565,8 +1523,6 @@ private fun ReaderApp(
                         themeChoice = themeChoice,
                         darkTheme = darkTheme,
                         onThemeChoice = onThemeChoice,
-                        reduceTransparency = reduceTransparency,
-                        onReduceTransparencyChange = onReduceTransparencyChange,
                         statusBarInset = bars.calculateTopPadding(),
                         syncRepository = repository,
 
@@ -1621,8 +1577,6 @@ private fun ReaderApp(
                                     }
                                 },
                                 useRealGlass = true,
-                                refractionPercent = glassRefractionPercent,
-                                readabilityPercent = glassReadabilityPercent,
                                 onArchiveToggle = {
                                     if (article.archivedAt == null) archiveArticle(article) else restoreArticle(article)
                                     screen = previousScreen
@@ -1638,11 +1592,6 @@ private fun ReaderApp(
                             message = if (action.kind == UndoKind.Delete) "Artigo removido" else "Artigo arquivado",
                             onUndo = undoPendingAction,
                             onDismiss = dismissPendingAction,
-                            useHaze = screen == ReaderScreen.Settings,
-                            darkTheme = darkTheme,
-                            refractionPercent = glassRefractionPercent,
-                            readabilityPercent = glassReadabilityPercent,
-                            level = if (screen == ReaderScreen.Settings) SurfaceLevel.Real else SurfaceLevel.Translucent,
                             modifier = Modifier.align(Alignment.BottomCenter)
                                 .padding(horizontal = 12.dp)
                                 .padding(bottom = navigation.calculateBottomPadding() + 88.dp),
@@ -1650,10 +1599,6 @@ private fun ReaderApp(
                     }
                     CaptureStatusBar(
                         feedback = captureFeedback,
-                        useHaze = true,
-                        darkTheme = darkTheme,
-                        refractionPercent = glassRefractionPercent,
-                        readabilityPercent = glassReadabilityPercent,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = bars.calculateTopPadding()),
@@ -1666,10 +1611,6 @@ private fun ReaderApp(
         FolioScene(modifier = Modifier.fillMaxSize(), background = { screenScaffold() }, content = {
             CaptureStatusBar(
                 feedback = captureFeedback,
-                useHaze = false,
-                darkTheme = darkTheme,
-                refractionPercent = glassRefractionPercent,
-                readabilityPercent = glassReadabilityPercent,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = bars.calculateTopPadding()),
@@ -1829,7 +1770,6 @@ internal fun MaterialLibraryDestinationPreview(darkTheme: Boolean) {
     }
     FolioTheme(
         darkTheme = darkTheme,
-        reduceTransparency = true,
         reduceMotion = true,
         dynamicColor = false,
     ) {
@@ -1867,16 +1807,10 @@ internal fun MaterialLibraryDestinationPreview(darkTheme: Boolean) {
 @Composable
 private fun CaptureStatusBar(
     feedback: CaptureFeedback?,
-    useHaze: Boolean,
-    darkTheme: Boolean,
-    refractionPercent: Int,
-    readabilityPercent: Int,
     modifier: Modifier = Modifier,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val reduceTransparency = LocalReduceTransparency.current
-    // L1 keeps Haze's own material fill; the L2 fallback is pinned to a 0.88 veil so the
-    // Secondary subtitle keeps >= 4.5:1 against the densest veil.
     val effectiveVeilAlpha = if (reduceTransparency) 0.98f else 0.88f
     val subtitleLegible = effectiveVeilAlpha >= 0.86f
     AnimatedVisibility(
@@ -1888,13 +1822,7 @@ private fun CaptureStatusBar(
         val status = feedback ?: return@AnimatedVisibility
         val isSaving = status.phase == CapturePhase.Saving
         FloatingMaterialContainer(
-            useHaze = useHaze,
-            darkTheme = darkTheme,
-            refractionPercent = refractionPercent,
-            readabilityPercent = readabilityPercent,
-            level = SurfaceLevel.Real,
             shape = RoundedCornerShape(18.dp),
-            veilAlphaOverride = 0.88f,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Column {
@@ -3057,9 +2985,6 @@ private fun ReaderSearchField(
     onValueChange: (String) -> Unit,
     onClick: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
-    useHaze: Boolean = false,
-    refractionPercent: Int = 25,
-    readabilityPercent: Int = 80,
     modifier: Modifier = Modifier,
     onSearch: () -> Unit = {},
 ) {
@@ -3082,27 +3007,6 @@ private fun ReaderSearchField(
                 Icon(Icons.Outlined.Close, null, tint = FolioPalette.Ink)
             }
         }
-    }
-}
-
-@Composable
-private fun SearchFieldOverlay(bounds: Rect, query: String, onQueryChange: (String) -> Unit, useHaze: Boolean, refractionPercent: Int, readabilityPercent: Int, modifier: Modifier = Modifier) {
-    val requester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { requester.requestFocus(); keyboard?.show() }
-    val density = LocalDensity.current
-    Box(modifier.fillMaxSize().clipToBounds()) {
-        ReaderSearchField(
-            value = query,
-            placeholder = "Buscar artigos",
-            onValueChange = onQueryChange,
-            focusRequester = requester,
-            useHaze = useHaze,
-            refractionPercent = refractionPercent,
-            readabilityPercent = readabilityPercent,
-            modifier = Modifier.offset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
-                .width(with(density) { bounds.width.toDp() }).height(with(density) { bounds.height.toDp() }),
-        )
     }
 }
 
@@ -3356,20 +3260,10 @@ private fun ArticleRowContent(
 }
 
 @Composable
-@Suppress("UNUSED_PARAMETER")
 internal fun FloatingMaterialContainer(
-    useHaze: Boolean,
-    darkTheme: Boolean,
-    refractionPercent: Int,
-    readabilityPercent: Int,
     modifier: Modifier = Modifier,
     shape: Shape = CircleShape,
     border: BorderStroke? = null,
-    shadowElevation: Dp = 6.dp,
-    veilAlphaOverride: Float? = null,
-    denseTint: Boolean = false,
-    frostOverride: Dp? = null,
-    level: SurfaceLevel = SurfaceLevel.Real,
     content: @Composable () -> Unit,
 ) {
     FolioMaterialSurface(
@@ -3386,14 +3280,9 @@ internal fun ReadingProgressIndicator(
     progress: Float,
     articleMinutes: Int,
     bottomInset: Dp,
-    useHaze: Boolean = true,
-    darkTheme: Boolean = false,
-    refractionPercent: Int = 35,
-    readabilityPercent: Int = 72,
     modifier: Modifier = Modifier,
     expanded: Boolean = false,
     onToggleExpanded: () -> Unit = {},
-    speechPlaying: Boolean = false,
     onSpeech: () -> Unit = {},
     onPanel: (ReaderActionPanel) -> Unit = {},
     selectionActions: List<FolioMenuAction> = emptyList(),
@@ -3748,10 +3637,6 @@ private fun ArticleReaderEditorialPreview() {
                 progress = 24f,
                 articleMinutes = 4,
                 bottomInset = 0.dp,
-                useHaze = false,
-                darkTheme = true,
-                refractionPercent = 35,
-                readabilityPercent = 72,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
@@ -3829,10 +3714,6 @@ private fun ArticleReaderLightPreview() {
                 progress = 100f,
                 articleMinutes = 4,
                 bottomInset = 0.dp,
-                useHaze = false,
-                darkTheme = false,
-                refractionPercent = 35,
-                readabilityPercent = 72,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
@@ -3901,8 +3782,6 @@ private fun SettingsAppearancePreview() {
             themeChoice = AppThemeChoice.System,
             darkTheme = true,
             onThemeChoice = {},
-            reduceTransparency = false,
-            onReduceTransparencyChange = {},
             statusBarInset = 12.dp,
         )
     }
@@ -3916,8 +3795,6 @@ private fun SettingsReduceTransparencyLightPreview() {
             themeChoice = AppThemeChoice.Light,
             darkTheme = false,
             onThemeChoice = {},
-            reduceTransparency = true,
-            onReduceTransparencyChange = {},
             statusBarInset = 12.dp,
         )
     }
@@ -3931,8 +3808,6 @@ private fun SettingsReduceTransparencyDarkPreview() {
             themeChoice = AppThemeChoice.Dark,
             darkTheme = true,
             onThemeChoice = {},
-            reduceTransparency = true,
-            onReduceTransparencyChange = {},
             statusBarInset = 12.dp,
         )
     }
@@ -3943,19 +3818,9 @@ private fun UndoActionBar(
     message: String,
     onUndo: () -> Unit,
     onDismiss: () -> Unit,
-    useHaze: Boolean,
-    darkTheme: Boolean,
-    refractionPercent: Int,
-    readabilityPercent: Int,
     modifier: Modifier = Modifier,
-    level: SurfaceLevel = SurfaceLevel.Real,
 ) {
     FloatingMaterialContainer(
-        useHaze = useHaze,
-        darkTheme = darkTheme,
-        refractionPercent = refractionPercent,
-        readabilityPercent = readabilityPercent,
-        level = level,
         shape = RoundedCornerShape(16.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -3998,10 +3863,6 @@ private fun FolioSnackbarAction(
 @Composable
 internal fun FolioSnackbar(
     data: SnackbarData,
-    useHaze: Boolean,
-    darkTheme: Boolean,
-    refractionPercent: Int,
-    readabilityPercent: Int,
     modifier: Modifier = Modifier,
 ) {
     Snackbar(snackbarData = data, modifier = modifier)
@@ -4070,11 +3931,6 @@ private fun UndoActionBarSample(darkTheme: Boolean) {
                 message = "Artigo excluído",
                 onUndo = {},
                 onDismiss = {},
-                useHaze = false,
-                darkTheme = darkTheme,
-                refractionPercent = 35,
-                readabilityPercent = 72,
-                level = SurfaceLevel.Translucent,
             )
         }
     }
@@ -4098,10 +3954,6 @@ private fun CaptureStatusBarSample(phase: CapturePhase, darkTheme: Boolean) {
                     phase = phase,
                     message = if (phase == CapturePhase.Failed) "Sem conexão com o servidor." else null,
                 ),
-                useHaze = false,
-                darkTheme = darkTheme,
-                refractionPercent = 35,
-                readabilityPercent = 72,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -4121,11 +3973,7 @@ private fun GlassSnackbarSample(darkTheme: Boolean) {
     FolioTheme(darkTheme = darkTheme) {
         Box(Modifier.background(FolioPalette.Canvas).padding(20.dp)) {
             FolioSnackbar(
-                data = PreviewSnackbarData(PreviewSnackbarVisuals("Artigo arquivado", "Desfazer", withDismissAction = true)),
-                useHaze = false,
-                darkTheme = darkTheme,
-                refractionPercent = 35,
-                readabilityPercent = 72,
+                data = PreviewSnackbarData(PreviewSnackbarVisuals("Artigo arquivado", "Desfazer", withDismissAction = true))
             )
         }
     }
@@ -4197,8 +4045,6 @@ private fun SettingsScreen(
     themeChoice: AppThemeChoice,
     darkTheme: Boolean,
     onThemeChoice: (AppThemeChoice) -> Unit,
-    reduceTransparency: Boolean,
-    onReduceTransparencyChange: (Boolean) -> Unit,
     statusBarInset: Dp,
     syncRepository: ArticleRepository? = null,
 
@@ -4216,7 +4062,7 @@ private fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            FolioBackButton(onBack = onBack, label = "Voltar dos ajustes", immediate = true)
+            FolioBackButton(onBack = onBack, label = "Voltar dos ajustes")
             Text("Ajustes", style = MaterialTheme.typography.headlineLarge, color = FolioPalette.Ink)
         }
         Column(

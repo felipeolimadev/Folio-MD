@@ -142,8 +142,6 @@ fun ReaderFloatingNavigationBar(
     val fraction = expansion.coerceIn(0f, 1f)
     val selected = items.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
     val accent = FolioPalette.Olive
-    val selectedSurface = FolioPalette.OliveSoft
-    val selectedInk = FolioPalette.Ink
     val searchIcon = androidx.compose.material.icons.Icons.Outlined.Search
     val closeIcon = androidx.compose.material.icons.Icons.Outlined.Close
     val backIcon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ArrowBack
@@ -175,9 +173,6 @@ fun ReaderFloatingNavigationBar(
                         selected = selected, onSelect = { index -> if (!readerMode) items.getOrNull(index)?.let { onSelect(it.id) } },
                         modifier = Modifier.width((available - right).coerceAtLeast(0.dp)),
                         height = height, labelReveal = (1f - compactProgress) * (1f - 2f * morph).coerceIn(0f, 1f),
-                        selectedSurface = selectedSurface.copy(alpha = 0.35f), selectedInk = selectedInk,
-                        selectedTintAlpha = 0.06f, opaqueSelection = selectedSurface,
-                        selectedBlur = 20.dp, selectedRestingLens = 0.40f,
                     )
                 } else {
                     Spacer(Modifier.width((available - right).coerceAtLeast(0.dp)))
