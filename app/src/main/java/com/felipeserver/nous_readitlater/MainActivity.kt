@@ -1766,6 +1766,119 @@ internal fun MainNavigationBar(
     }
 }
 
+
+private fun materialPreviewArticle(
+    id: String,
+    url: String,
+    title: String,
+    source: String,
+    author: String,
+    minutes: Int,
+    createdAt: String,
+    read: Boolean,
+): Article {
+    val savedAt = Instant.parse(createdAt).toEpochMilli()
+    val saved = SavedArticle(
+        id = id,
+        url = url,
+        title = title,
+        author = author,
+        excerpt = null,
+        sourceKind = SourceKind.LINK,
+        snapshotFile = null,
+        primaryMarkdown = "# $title\\n\\nConteúdo de demonstração para a prévia da Biblioteca.",
+        primaryProcessor = null,
+        createdAt = savedAt,
+        error = null,
+        isRead = read,
+    )
+    return Article(
+        id = id,
+        title = title,
+        source = source,
+        detail = author,
+        minutes = minutes,
+        complete = read,
+        markdown = saved.primaryMarkdown,
+        saved = saved,
+        savedAt = savedAt,
+    )
+}
+
+@Composable
+internal fun MaterialLibraryDestinationPreview(darkTheme: Boolean) {
+    val articles = remember {
+        listOf(
+            materialPreviewArticle(
+                "preview-neuralink", "https://waitbutwhy.com/2017/04/neuralink.html",
+                "Neuralink and the Brain's Magical Future", "waitbutwhy.com", "Tim Urban", 189,
+                "2026-12-18T10:30:00Z", false,
+            ),
+            materialPreviewArticle(
+                "preview-exploration", "https://www.theguardian.com/science/2024/apr/27/exploration",
+                "We live in a golden time of exploration: astronomer Lisa Kaltenegger on the hunt for signs of extraterrestrial life",
+                "theguardian.com", "Emma Beddington", 10, "2026-12-18T09:15:00Z", true,
+            ),
+            materialPreviewArticle(
+                "preview-solar", "https://www.theguardian.com/science/2024/feb/20/solar-storms",
+                "Solar storms, ice cores and nuns' teeth: the new science of history",
+                "theguardian.com", "Jacob Mikanowski", 24, "2026-12-18T08:30:00Z", false,
+            ),
+            materialPreviewArticle(
+                "preview-internet", "https://ourworldindata.org/data-insights/internet-use",
+                "Internet use became the norm for humanity only very recently",
+                "ourworldindata.org", "Simon van Teutem", 12, "2026-12-18T07:00:00Z", false,
+            ),
+            materialPreviewArticle(
+                "preview-technology", "https://ourworldindata.org/technology-long-run",
+                "Technology over the long run: zoom out to see how dramatically the world can change within a lifetime",
+                "ourworldindata.org", "Max Roser", 10, "2026-12-18T06:00:00Z", false,
+            ),
+        )
+    }
+    FolioTheme(
+        darkTheme = darkTheme,
+        reduceTransparency = true,
+        reduceMotion = true,
+        dynamicColor = false,
+    ) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("preview-root")) {
+            Scaffold(
+                topBar = {
+                    MainDestinationTopBar(
+                        screen = ReaderScreen.Library,
+                        syncing = false,
+                        onSearch = {},
+                        onAdd = {},
+                        onSettings = {},
+                    )
+                },
+                bottomBar = { MainNavigationBar(ReaderScreen.Library, onSelect = {}) },
+                containerColor = MaterialTheme.colorScheme.background,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            ) { innerPadding ->
+                Box(Modifier.fillMaxSize().padding(innerPadding)) {
+                    LibraryScreen(
+                        listState = rememberLazyListState(),
+                        articles = articles,
+                        repository = null,
+                        statusBarInset = 0.dp,
+                        onPreviewReady = {},
+                        query = "",
+                        onQueryChange = {},
+                        filter = ReadingFilter.All,
+                        sort = ArticleSort.Newest,
+                        onSort = {},
+                        onOpenArticle = {},
+                        onArchiveArticle = {},
+                        onDeleteArticle = {},
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun CaptureStatusBar(
     feedback: CaptureFeedback?,
