@@ -3,6 +3,10 @@
 Registro contínuo de alterações. Entradas novas devem indicar a branch exata e possuir ID único.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+- [material-expressive-previews-20261218-02] [main] **Previews:** Força a execução de `recordRoborazziDebug` para evitar capturas omitidas por cache `UP-TO-DATE` e inclui também os screenshots de teste como fallback da galeria HTML. Validação CI pendente.
+
+- [material-expressive-android-icu-20261218-04] [main] **CI Android:** Executa a regressão ICU em paralelo, sem bloquear a publicação do APK validado por JVM/Robolectric, lint e assinatura; usa imagem `default` menor e timeout ampliado. Validação CI pendente.
+
 - [material-expressive-android-icu-20261218-03] [main] **CI Android:** Aplica explicitamente `packages: platform-tools` ao setup do job de emulador, evitando a instalação obsoleta do pacote SDK `tools`. Validação CI pendente.
 
 - [material-expressive-android-icu-20261218-02] [main] **CI Android:** Corrige a instalação do SDK no job instrumentado, deixando o `android-emulator-runner` gerenciar a imagem API 35 e instalando apenas `platform-tools` no setup base. Validação CI pendente.
