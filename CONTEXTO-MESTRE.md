@@ -303,3 +303,11 @@ Próxima etapa — ME-09 (acabamento visual e animações):
 - ME-09 permanece aberto exclusivamente para inspeção real no dispositivo e comparação visual das variantes atuais; não há evidência de jank/frame pacing. Não declarar performance ou transições físicas aprovadas a partir de screenshots estáticos.
 - Limitação operacional mantida: `MATERIAL_GOOGLE_WEB_CLIENT_ID` ausente; Google Drive login/sync indisponível nesta release offline-only.
 - Próxima ação: quando o POCO voltar a responder, confirmar pacote/versão e dados existentes; instalar Release 44 como atualização sem limpar dados; executar checklist físico descrito em `docs/VALIDATION.md`. Depois retomar ME-06, sem criar branch e sem alterar o Folio original.
+
+
+### 23/12/2026 — inspeção das previews Release 44
+
+- Baixado o artefato `material-validation` do run 50814568124 e extraído em ambiente temporário para inspeção; galeria contém 91 PNGs.
+- Inspeção visual amostral de `library-destination-light/dark`, `notes-empty-dark`, `archive-empty-dark`, `dock-morph-navigation-light`, `dock-morph-transition-light` e `material-foundation-light`: paleta oliva consistente em claro/escuro, estados vazios legíveis, dock e fade presentes.
+- A preview da Biblioteca mostra o terceiro card parcialmente atrás do dock na posição inicial. Código das listas define `contentPadding.bottom = 128dp`, mas a acessibilidade integral do último item ainda deve ser confirmada no POCO por rolagem até o fim.
+- Relatório de testes do artefato: 483 testes JVM/Robolectric, 0 falhas, 0 ignorados; 91 previews PNG. Isso é evidência de testes e screenshots estáticas, não de movimento/performance real.
