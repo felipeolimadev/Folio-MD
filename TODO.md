@@ -51,3 +51,11 @@ Realizar em etapas coerentes, preservar concorrência e main. Em cada etapa: lei
 - Bloqueios remanescentes ME-09: comparar previews atuais em claro/escuro; smoke físico da Release 44 incluindo lista/dock, busca/IME/Back, Notas/Arquivo, ajustes, leitor, movimento e escala de animação zero. Roborazzi/CI não substituem essa revisão física.
 - Google Drive segue offline-only: `MATERIAL_GOOGLE_WEB_CLIENT_ID` ausente; configuração OAuth requer credenciais próprias e teste de login real.
 - Próxima ação: assim que o POCO estiver acessível, instalar Release 44 como atualização (sem desinstalar nem limpar dados), executar matriz física e fechar ME-09 apenas com evidência. Depois retomar ME-06; ME-07/08 continuam adiadas.
+
+
+### Inspeção amostral das previews da Release 44 (23/12/2026)
+
+- Artefato `material-validation` do CI 50814568124 baixado e inspecionado localmente; galeria contém 91 PNGs.
+- Conferidas imagens reais Roborazzi `library-destination-light/dark`, `notes-empty-dark`, `archive-empty-dark`, `dock-morph-navigation-light`, `dock-morph-transition-light` e `material-foundation-light`.
+- A paleta oliva e a hierarquia editorial aparecem consistentes nas variantes claras/escuras; estados vazios de Notas/Arquivo têm conteúdo e contraste legíveis. O dock e o fade são visíveis nas capturas estáticas.
+- A captura da Biblioteca mostra um card parcialmente sob a área do dock no estado inicial; as duas listas usam `contentPadding.bottom = 128dp`, mas o alcance completo do último artigo continua sem confirmação física. Previews não demonstram a trajetória animada nem jank.
