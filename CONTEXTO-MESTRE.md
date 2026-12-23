@@ -334,3 +334,10 @@ Próxima etapa — ME-09 (acabamento visual e animações):
 - Previews claro/escuro e teste de abertura adicionados. Compilação Kotlin local passou. Testes, galeria, CI e smoke desta alteração ainda precisam de confirmação.
 - Próxima ação concreta — concluir a compilação dos testes, executar o CI com publicação condicionada aos gates e inspecionar a expansão no dispositivo.
 - CI 51427119767 aprovou a regressão Android e falhou em um teste de teclado com movimento reduzido. A abertura sem animação agora chama a navegação imediatamente. Adicionado teste da abertura após a animação normal. Revalidar no CI antes de publicar.
+
+### 23/12/2026 — Release 50, busca do dock validada em CI
+
+- Código publicado em `922fb56032058886e0349a65ffb9680c26fa628b` na `main`. [CI 51428457663](https://github.com/felipeolimadev/Folio-MD/actions/runs/51428457663) aprovou validate, android-regression e publish. [Release 50](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-50-1) publicada com APK assinado e galeria.
+- Inspecionados os seis PNGs Roborazzi da busca, recolhida, intermediária e expandida, em claro e escuro. O botão transparente e a barra aparecem nas capturas. Os previews são quadros estáticos e não comprovam fluidez.
+- O CLI compose-preview falhou ao resolver os identificadores dos previews. Os quadros foram gerados pelo teste Roborazzi no CI e inspecionados na galeria publicada.
+- O POCO não estava conectado ao ADB durante a tentativa de atualização, e o conector retornou erro interno. Nenhuma instalação da Release 50 foi feita. Próxima ação concreta — instalar por atualização quando o aparelho estiver disponível e testar expansão, teclado, Back e movimento reduzido.
