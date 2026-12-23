@@ -314,3 +314,10 @@ Próxima etapa — ME-09 (acabamento visual e animações):
 
 
 - HEAD documental final desta sessão: main atualizado com os registros desta rodada. As alterações desta sessão são somente documentação; não houve mudança de código de aplicação, portanto não foi disparado novo build nem nova release. O código de aplicação permanece no commit validado/publicado `ae0e8e047856c674330fd07c098763a2ba76847c`.
+
+
+## 7.1 MaterialGlass — plano documental (23/12/2026)
+
+- Felipe solicitou análise da biblioteca MaterialGlass e um documento com o mapeamento dos componentes do Folio e prompt para o agente.
+- Criado `docs/MATERIALGLASS-INTEGRATION.md` (commit documental `1478fa006ee0ec7bec927dcff5758b02286d24ea`). O documento define a integração seletiva, mapeia `ReaderFloatingNavigationBar` e `ReaderToolbarActionGroup`, registra componentes que não devem ser substituídos, compatibilidade API 31–33 com fallback, etapas, critérios de aceite e prompt operacional.
+- Nenhum código de produção foi alterado e nenhum build foi executado. Próxima ação autorizada: seguir o prompt do documento, começando por auditoria de dependências/API e prova mínima do motor; não avançar para o dock antes de demonstrar compatibilidade.
