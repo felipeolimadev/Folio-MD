@@ -66,8 +66,16 @@ Use configuração de assinatura segura para release. Relatórios em material-va
 
 - HEAD: `ae0e8e047856c674330fd07c098763a2ba76847c`; release [material-44-1](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-44-1).
 - CI [50814568124](https://github.com/felipeolimadev/Folio-MD/actions/runs/50814568124): `validate`, `android-regression` e `publish` success. O job instrumentado executou a regressão ICU no emulador API 35 e concluiu com sucesso.
-- `validate` aprovou compile, testes JVM/Compose/Robolectric, gravação Roborazzi, galeria HTML, lintRelease e APK assinado. APK 12.325.798 bytes; SHA-256 `99737e970aba1cc8dab94e8efad4152bdd2af601503a49e493519ece6a1ad678`. Previews ZIP 1.194.759 bytes; signing.txt e SHA256SUMS publicados.
+- `validate` aprovou compile, testes JVM/Compose/Robolectric, gravação Roborazzi, galeria HTML, lintRelease e APK assinado. O relatório HTML extraído do artefato registra **483 testes, 0 falhas e 0 ignorados**; galeria com **91 PNGs**. APK 12.325.798 bytes; SHA-256 `99737e970aba1cc8dab94e8efad4152bdd2af601503a49e493519ece6a1ad678`. Previews ZIP 1.194.759 bytes; signing.txt e SHA256SUMS publicados.
 - A implementação ME-09 incluída no release contém paleta oliva sem dynamic color por padrão, FolioMotion centralizado, empty states editoriais, dock compacto com estado selecionado explícito e fade de canvas reforçado (56dp/92%), cards da Biblioteca com intervalo vertical de 8dp e bottom sheets wrap-content.
 - **Não validado fisicamente nesta revisão:** instalação/upgrade no POCO, comparação visual clara/escura no aparelho, lista com último artigo totalmente acessível acima do dock, busca com IME/Back, Notas/Arquivo, Ajustes, leitor, navegação rápida/interrupções e escala de animação zero. Tentativas de chamar o conector POCO nesta sessão retornaram erro interno antes de fornecer dados; nenhuma alteração foi feita no dispositivo.
 - **Não alegar:** fluidez/jank, frame pacing, consumo/performance ou aprovação física com base apenas em CI, emulador ou previews estáticas. Para fechar ME-09, registrar modelo/API, versão instalada, estados, capturas e resultado de cada fluxo no dispositivo real.
 - Limitação independente: sem `MATERIAL_GOOGLE_WEB_CLIENT_ID`, a release é offline-only e login/sync Google Drive não pode ser aprovado.
+
+
+#### Inspeção amostral das imagens Roborazzi da Release 44 (23/12/2026)
+
+- Artefato `material-validation` do run 50814568124 extraído; galeria de 91 PNGs.
+- Conferidas: `library-destination-light.png`, `library-destination-dark.png`, `notes-empty-dark.png`, `archive-empty-dark.png`, `dock-morph-navigation-light.png`, `dock-morph-transition-light.png` e `material-foundation-light.png`.
+- Resultado amostral: paleta oliva coerente em claro/escuro, empty states legíveis e dock/fade presentes. A preview da Biblioteca deixa parte do terceiro card atrás do dock na posição inicial; o código usa 128dp de padding inferior nas listas, mas somente o teste de rolagem física confirma que o último item fica integralmente acessível.
+- As capturas de morph/dock são estados estáticos e não comprovam a fluidez, continuidade quadro a quadro ou jank. Esses critérios continuam pendentes de inspeção no POCO.
