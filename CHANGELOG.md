@@ -3,6 +3,11 @@
 Registro factual e incremental. As entradas anteriores à revisão normativa de 18/12/2026 foram preservadas por rastreabilidade, inclusive referências históricas ao upstream; elas não são instruções de design vigentes. Consulte [DESIGN](docs/DESIGN.md) e [TODO](TODO.md) para a direção atual.
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
+
+### 23/12/2026 — Vitro nas ações superiores do leitor
+
+- Voltar, Tipografia, Lido e Mais opções passam a usar Vitro individualmente quando habilitado, com fallback Material e transparência reduzida.
+- Adicionados previews claro/escuro e testes de interação. Validação completa e publicação dependem do CI.
 - [material-expressive-me09-library-density-20261218-04] [main] **Validado por CI:** reduz o espaço inferior entre cards editoriais da Biblioteca de 12dp para 8dp, preservando o padding interno e a composição. CI 50381705059 passou; ainda aguarda smoke físico no POCO. Não publicado.
 - [material-expressive-me09-dock-fade-20261218-03] [main] **Em validação:** aplica fade vertical com o canvas semântico atrás do dock flutuante, mantendo as cápsulas separadas e evitando que títulos da lista apareçam nos intervalos transparentes. CI 50381705059 aprovou o fade inicial de 44dp/72%; variante reforçada de 56dp/92% em 9aa5950 aguarda nova CI. Não publicado.
 - [material-expressive-me09-dock-sheet-20261218-02] [main] **Em validação:** dock usa altura compacta prevista e cores selecionadas oliva explícitas; folhas pequenas passam a envolver o conteúdo, com altura máxima e teste Roborazzi de formulário de link em claro/escuro. CI 50378975290 aprovado para HEAD 76ba689; fade adicional do dock em aa286345 aguarda CI. Não publicado.

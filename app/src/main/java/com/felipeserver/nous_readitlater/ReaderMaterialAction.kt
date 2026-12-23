@@ -3,6 +3,7 @@ package com.felipeserver.nous_readitlater
 import com.felipeserver.nous_readitlater.*
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -24,6 +25,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import io.github.itshedimisawi.vitro.Glass
 
 @Composable
 internal fun ReaderMaterialAction(
@@ -35,6 +40,30 @@ internal fun ReaderMaterialAction(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val useGlass = useRealGlass && LocalFolioGlassBackdrop.current != null && !LocalReduceTransparency.current
+    if (useGlass) {
+        val interaction = remember { MutableInteractionSource() }
+        val scheme = MaterialTheme.colorScheme
+        FilledTonalIconButton(
+            onClick = onClick,
+            modifier = Modifier
+                .size(48.dp)
+                .semantics { contentDescription = label }
+                .folioGlassSurface(
+                    shape = CircleShape,
+                    glass = Glass.Regular.tint(scheme.primaryContainer.copy(alpha = if (active) .55f else .22f)),
+                    interactive = true,
+                    interactionSource = interaction,
+                ),
+            shapes = IconButtonDefaults.shapes(),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = if (active) scheme.onPrimary else scheme.onSecondaryContainer,
+            ),
+            interactionSource = interaction,
+        ) { content() }
+        return
+    }
     FolioIconButton(
         onClick = onClick,
         size = 48.dp,

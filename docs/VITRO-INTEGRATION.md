@@ -21,6 +21,7 @@ Segundo o README, API 33+ usa shader AGSL e API 31–32 usa blur com lente aprox
 | `ReaderFloatingNavigationBar` em `ui/components/ReaderNavigation.kt` | Primeira prova no fundo da cápsula e, se necessário, no botão de busca recolhido. | Seleção, rótulos, callbacks, larguras, insets, compactação e transição para progresso. |
 | Busca expandida | Manter o campo atual na primeira etapa. Avaliar o fundo depois de validar foco e contraste. | IME, limpar, fechar, submissão e busca full-screen. |
 | `ReaderToolbarActionGroup` em `ui/components/ReaderToolbar.kt` | Segunda etapa, após validar o dock. Aplicar vidro ao fundo do grupo. | Ordem, conteúdo customizado, estados enabled e selectedIndex, semântica, foco e alvos de 48dp. |
+| `ReaderMaterialAction` em `ReaderMaterialAction.kt` | Ações superiores do leitor Voltar, Aa, Lido e menu usam Vitro individualmente mediante `useRealGlass`. | Botões de 48dp separados, semântica, feedback e fallback Material com transparência reduzida ou sem fundo disponível. |
 | Indicador de progresso do leitor | Manter Material. | Estado e leitura do progresso. |
 
 Os caminhos são relativos a `app/src/main/java/com/felipeserver/nous_readitlater/`. Não alterar adaptadores globais de botões para ativar vidro em outras telas.

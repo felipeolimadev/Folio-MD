@@ -320,3 +320,9 @@ Próxima etapa — ME-09 (acabamento visual e animações):
 
 - O plano anterior baseado em MaterialGlass (`docs/MATERIALGLASS-INTEGRATION.md`, commit documental `1478fa006ee0ec7bec927dcff5758b02286d24ea`) foi substituído por **Vitro** (`https://github.com/itshedimisawi/vitro`, Apache-2.0, `io.github.itshedimisawi:vitro:0.1.0`).
 - `docs/VITRO-INTEGRATION.md`, `AGENTS.md`, `docs/DESIGN.md`, `docs/SCREEN-SPEC.md`, `docs/MOTION.md`, `docs/VALIDATION.md`, `TODO.md` e `THIRD_PARTY.md` foram atualizados para autorizar e documentar o vidro seletivo via Vitro nos controles flutuantes (`ReaderFloatingNavigationBar` e `ReaderToolbarActionGroup`), preservando Material 3 Expressive e a paleta oliva.
+
+### 23/12/2026 — ações superiores do leitor com Vitro
+
+- Base `e236eb61f4d5d0dd689e149843824eff6cbe308c`, Release 47 e CI 51411500309 aprovados. A versão instalada no POCO correspondeu ao SHA-256 do APK publicado. Biblioteca, Notas, Arquivo, busca e leitor foram inspecionados no aparelho, com animações e tema restaurados. Medições de desempenho e rotação continuam pendentes.
+- Implementados Vitro nos botões separados Voltar, Tipografia, Lido e Mais opções, respeitando `useRealGlass`, fundo disponível e transparência reduzida. Mantidos alvos de 48dp e callbacks. Previews claro/escuro e teste de fallback adicionados.
+- Compilação Kotlin local passou. O conector expirou durante os testes locais; a validação completa e os renders ainda precisam de confirmação. Próxima ação concreta — executar o CI com publicação condicionada aos gates e inspecionar a galeria antes do smoke físico desta alteração.
