@@ -1133,24 +1133,9 @@ private fun ReaderApp(
 
     val screenScaffold: @Composable () -> Unit = {
       Scaffold(
-        topBar = {
-            if (screen in setOf(ReaderScreen.Library, ReaderScreen.Notes, ReaderScreen.Archive)) {
-                CompactGlassHeader(
-                    compact = compactNavigation,
-                    syncing = driveSyncing && screen == ReaderScreen.Library,
-                    activeUnread = activeArticles.count { !it.complete },
-                    onSettings = { settingsReturnScreen = screen; screen = ReaderScreen.Settings },
-                    onAddLink = { showManualLinkSheet = true },
-                    modifier = Modifier.padding(top = bars.calculateTopPadding() + 12.dp),
-                    title = when (screen) {
-                        ReaderScreen.Notes -> "Notas"
-                        ReaderScreen.Archive -> "Arquivo"
-                        else -> "Folio"
-                    },
-                    showLibraryActions = screen == ReaderScreen.Library,
-                )
-            }
-        },
+        // The destination header floats over the list (drawn below, after the
+        // content) instead of occupying the Scaffold topBar slot, so its band
+        // stays transparent and the list scrolls behind it like the original Folio.
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
@@ -1165,7 +1150,14 @@ private fun ReaderApp(
             }
         },
     ) { scaffoldPadding ->
-        val topInset = if (isReader) bars.calculateTopPadding() else 0.dp
+        val destinationHeader = screen in setOf(ReaderScreen.Library, ReaderScreen.Notes, ReaderScreen.Archive)
+        val topInset = when {
+            // Destination screens rest below the floating header; the Scaffold no
+            // longer reserves that space via topBar, so the list carries it here.
+            destinationHeader -> bars.calculateTopPadding() + DestinationHeaderInset
+            isReader -> bars.calculateTopPadding()
+            else -> 0.dp
+        }
         Box(
             Modifier
                 .fillMaxSize()
@@ -1270,6 +1262,30 @@ private fun ReaderApp(
                     }
                     }
                 }
+            }
+            if (destinationHeader) {
+                // Solid backing only behind the status bar plus a short fade; the
+                // rest of the header band stays transparent so the list shows through.
+                TopFadeScrim(
+                    statusBarInset = bars.calculateTopPadding(),
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+                CompactGlassHeader(
+                    compact = compactNavigation,
+                    syncing = driveSyncing && screen == ReaderScreen.Library,
+                    activeUnread = activeArticles.count { !it.complete },
+                    onSettings = { settingsReturnScreen = screen; screen = ReaderScreen.Settings },
+                    onAddLink = { showManualLinkSheet = true },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = bars.calculateTopPadding() + DestinationHeaderTopSpacing),
+                    title = when (screen) {
+                        ReaderScreen.Notes -> "Notas"
+                        ReaderScreen.Archive -> "Arquivo"
+                        else -> "Folio"
+                    },
+                    showLibraryActions = screen == ReaderScreen.Library,
+                )
             }
             if (!useHaze) {
                 if (isReader && article != null) {
@@ -2881,6 +2897,13 @@ private fun BrandHeader(modifier: Modifier = Modifier, onSearch: (() -> Unit)? =
     }
 }
 
+/** Top spacing below the status bar for the floating destination header. */
+private val DestinationHeaderTopSpacing = 12.dp
+/** Fixed height of the floating destination header row. */
+private val DestinationHeaderHeight = 56.dp
+/** Space content must keep below the status bar so it rests under the header. */
+private val DestinationHeaderInset = DestinationHeaderTopSpacing + DestinationHeaderHeight
+
 @Composable
 internal fun CompactGlassHeader(
     compact: Boolean,
@@ -2909,7 +2932,7 @@ internal fun CompactGlassHeader(
         )
     } else null
     val syncColor = FolioPalette.Olive
-    BoxWithConstraints(modifier = modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.TopStart) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth().height(DestinationHeaderHeight), contentAlignment = Alignment.TopStart) {
         val compactWidth = (maxWidth - 40.dp).coerceAtLeast(0.dp)
         val pillWidth = 166.dp + (compactWidth - 166.dp) * progress
         val wordmarkSize = 27f + (20f - 27f) * progress
