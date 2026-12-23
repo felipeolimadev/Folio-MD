@@ -60,3 +60,14 @@ Use configuração de assinatura segura para release. Relatórios em material-va
 - Assinatura: APK Signature Scheme v2 verificada; certificate SHA-256 `02d28def3e3756a7f61c6cd98e9511f8c7c80fca9cb81e6606d89c350c21a48d`; certificate SHA-1 `1dba0d71f2a48fb747a7a1821e0d383181296994`. SHA256SUMS e signing.txt publicados na release.
 - Limitação conhecida: `MATERIAL_GOOGLE_WEB_CLIENT_ID` não está configurado; a release é offline-only e não oferece login/sync Google Drive.
 - Smoke físico no POCO não executado nesta sessão porque o conector do dispositivo não estava disponível. Não inferir validação física a partir do emulador.
+
+
+### Release 44 — ME-09 / estado verificado em 23/12/2026
+
+- HEAD: `ae0e8e047856c674330fd07c098763a2ba76847c`; release [material-44-1](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-44-1).
+- CI [50814568124](https://github.com/felipeolimadev/Folio-MD/actions/runs/50814568124): `validate`, `android-regression` e `publish` success. O job instrumentado executou a regressão ICU no emulador API 35 e concluiu com sucesso.
+- `validate` aprovou compile, testes JVM/Compose/Robolectric, gravação Roborazzi, galeria HTML, lintRelease e APK assinado. APK 12.325.798 bytes; SHA-256 `99737e970aba1cc8dab94e8efad4152bdd2af601503a49e493519ece6a1ad678`. Previews ZIP 1.194.759 bytes; signing.txt e SHA256SUMS publicados.
+- A implementação ME-09 incluída no release contém paleta oliva sem dynamic color por padrão, FolioMotion centralizado, empty states editoriais, dock compacto com estado selecionado explícito e fade de canvas reforçado (56dp/92%), cards da Biblioteca com intervalo vertical de 8dp e bottom sheets wrap-content.
+- **Não validado fisicamente nesta revisão:** instalação/upgrade no POCO, comparação visual clara/escura no aparelho, lista com último artigo totalmente acessível acima do dock, busca com IME/Back, Notas/Arquivo, Ajustes, leitor, navegação rápida/interrupções e escala de animação zero. Tentativas de chamar o conector POCO nesta sessão retornaram erro interno antes de fornecer dados; nenhuma alteração foi feita no dispositivo.
+- **Não alegar:** fluidez/jank, frame pacing, consumo/performance ou aprovação física com base apenas em CI, emulador ou previews estáticas. Para fechar ME-09, registrar modelo/API, versão instalada, estados, capturas e resultado de cada fluxo no dispositivo real.
+- Limitação independente: sem `MATERIAL_GOOGLE_WEB_CLIENT_ID`, a release é offline-only e login/sync Google Drive não pode ser aprovado.
