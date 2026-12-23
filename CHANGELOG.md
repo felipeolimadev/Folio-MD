@@ -376,3 +376,13 @@ Registro factual e incremental. As entradas anteriores à revisão normativa de 
 - [material-expressive-20261217] [main] **Design:** Edição independente com Material 3 Expressive, cores dinâmicas, componentes Material, renderizador Markdown nativo e ID de instalação separado.
 
 - [material-expressive-20261218-02] [main] **Correções:** Exercita âncoras e notas de rodapé com documentos suficientemente longos e verifica a entrada e saída dos destinos na área visível. Adota NavigationBar/NavigationBarItem oficiais do Material 3 para investigar a distribuição e acessibilidade das abas; tema Expressive preservado. Validado no CI 50296530462: 456/456 testes JVM/Robolectric; teste ICU instrumentado permanece em execução.
+
+
+## 2026-12-23 — ME-09 / Release 44 validada em CI
+
+- Atualização da documentação de continuidade: Release 44 (`material-44-1`) é a versão distribuída vigente; corrige referências antigas à Release 37.
+- HEAD: `ae0e8e047856c674330fd07c098763a2ba76847c`; código funcional ME-09 mais recente `9aa59503`.
+- CI [50814568124](https://github.com/felipeolimadev/Folio-MD/actions/runs/50814568124): validate, android-regression e publish aprovados. Regressão ICU instrumentada passou no emulador API 35; previews Roborazzi/galeria HTML, lintRelease e APK assinado aprovados.
+- Release [material-44-1](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-44-1): APK 12.325.798 bytes (SHA-256 `99737e970aba1cc8dab94e8efad4152bdd2af601503a49e493519ece6a1ad678`), previews ZIP, signing.txt e SHA256SUMS.
+- ME-09 permanece pendente de smoke físico pós-Release 44. O conector POCO falhou internamente nesta sessão, portanto não houve instalação nem teste no dispositivo. Não declarar movimento/performance física aprovados.
+- Google Drive continua indisponível nesta build offline-only enquanto `MATERIAL_GOOGLE_WEB_CLIENT_ID` não estiver configurado.
