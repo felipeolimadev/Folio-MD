@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.itshedimisawi.vitro.glassEffectContainer
 
 /** Deterministic frame sampling for design previews. Production leaves this null
  * and uses the live Compose animation. */
@@ -163,7 +164,11 @@ fun ReaderFloatingNavigationBar(
         val available = (maxWidth - gap).coerceAtLeast(0.dp)
         val right = ((navigationHeight + (available - navigationHeight * 2) * fraction) * (1f - morph)).coerceIn(0.dp, available)
         val left = (available - right).coerceAtLeast(0.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.glassEffectContainer(spacing = 0.dp),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(Modifier.width(left).testTag("folio-dock-main-capsule"), contentAlignment = Alignment.Center) {
                 if (readingContent != null && morph >= .5f) {
                     readingContent(Modifier.width(left), height, ((morph - .5f) * 2f).coerceIn(0f, 1f))
@@ -226,13 +231,26 @@ fun ReaderFloatingNavigationBar(
                     }
                 } else {
                     // The detached search capsule contracts into the dock's right edge.
+                    val useGlassSearch = LocalFolioGlassBackdrop.current != null && !LocalReduceTransparency.current
                     Box(Modifier.width(right).height(height), contentAlignment = Alignment.Center) {
-                        FolioIconButton(onClick = { if (!readerMode) onSearchOpen() }, modifier = Modifier
-                                    .focusRequester(buttonFocus)
-                                    .focusable(enabled = !readerMode)
-                                    .readerFocusOutline(CircleShape)
-                                    .readerKeyboardActivate(enabled = !readerMode) { onSearchOpen() },
-                            size = minOf(height, right), label = if (readerMode) null else searchLabels.search, surface = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        FolioIconButton(
+                            onClick = { if (!readerMode) onSearchOpen() },
+                            modifier = Modifier
+                                .then(
+                                    if (useGlassSearch) Modifier.folioGlassSurface(
+                                        shape = CircleShape,
+                                        fallbackSurface = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        interactive = true,
+                                    ) else Modifier,
+                                )
+                                .focusRequester(buttonFocus)
+                                .focusable(enabled = !readerMode)
+                                .readerFocusOutline(CircleShape)
+                                .readerKeyboardActivate(enabled = !readerMode) { onSearchOpen() },
+                            size = minOf(height, right),
+                            label = if (readerMode) null else searchLabels.search,
+                            surface = if (useGlassSearch) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {
                             if (right >= 22.dp) Icon(searchIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
                         }
                     }

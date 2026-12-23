@@ -34,6 +34,7 @@ Usar shapes de MaterialTheme e defaults expressivos. Cantos grandes nas superfí
 
 ## Componentes
 - Manter dock flutuante original com NavigationBar/NavigationBarItem oficiais em superfície própria e botão de busca separado; preservar compactação e continuidade com progresso do leitor. Validar largura pequena.
+- **Vidro seletivo (Vitro, exceção autorizada em 23/12/2026):** controles flutuantes (`ReaderFloatingNavigationBar` e `ReaderToolbarActionGroup`) podem aplicar `glassEffect` da biblioteca [Vitro](https://github.com/itshedimisawi/vitro) (Apache-2.0) sobre um `glassBackdrop` explícito do conteúdo rolável. Usar `Glass.Regular` com tint derivado da paleta oliva, `LocalGlassDarkTheme` alinhado ao tema do app e fallback para superfície Material legível / `Glass.Identity` quando transparência estiver reduzida ou não houver backdrop. Não aplicar vidro a cards, corpo do artigo, diálogos, bottom sheets ou superfícies globais. Detalhes em [VITRO-INTEGRATION.md](VITRO-INTEGRATION.md).
 - Preservar cabeçalho compacto e ações adicionar/Ajustes do Folio. ExpandedFullScreenSearchBar oficial acionada pelo dock, preservando Back/IME e aba de origem.
 - Card Material com composição editorial original (título à esquerda, miniatura à direita, metadados e status abaixo); filtros e ordenação compactos em uma linha, componentes oficiais.
 - FloatingToolbar / HorizontalFloatingToolbar para ações contextuais do leitor, se compatível com a versão; barra de progresso não deve cobrir texto. LinearProgressIndicator para progresso real; Slider para seek deliberado.

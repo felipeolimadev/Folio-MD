@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -95,7 +96,11 @@ internal fun FolioBackButton(onBack: () -> Unit, modifier: Modifier = Modifier, 
 @Composable
 internal fun Modifier.materialBar(shape: Shape = MaterialTheme.shapes.extraLarge,
     surface: Color = MaterialTheme.colorScheme.surfaceContainerHigh): Modifier =
-    clip(shape).background(surface.copy(alpha = 1f))
+    if (shape is CornerBasedShape) {
+        folioGlassSurface(shape = shape, fallbackSurface = surface)
+    } else {
+        clip(shape).background(surface.copy(alpha = 1f))
+    }
 
 @Composable
 internal fun FolioTextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
@@ -204,10 +209,20 @@ internal data class FolioNavItem(val label: String, val icon: ImageVector?, val 
 @Composable
 internal fun FolioNavigationBar(tabs: List<FolioNavItem>, selected: Int, onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier, height: Dp = 64.dp, labelReveal: Float = 1f) {
+    val useGlass = LocalFolioGlassBackdrop.current != null && !LocalReduceTransparency.current
+    val navShape = MaterialTheme.shapes.extraLarge
+    val barModifier = if (useGlass && navShape is CornerBasedShape) {
+        modifier.height(height).folioGlassSurface(
+            shape = navShape,
+            fallbackSurface = MaterialTheme.colorScheme.surfaceContainer,
+        )
+    } else {
+        modifier.height(height).clip(navShape)
+    }
     NavigationBar(
-        modifier = modifier.height(height).clip(MaterialTheme.shapes.extraLarge),
+        modifier = barModifier,
         windowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = if (useGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
     ) {
         tabs.forEachIndexed { index, item ->
             NavigationBarItem(

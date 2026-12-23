@@ -2,13 +2,14 @@
 
 > Documento de atribuição, não especificação de design. As licenças, inventário e avisos existentes são preservados; conferir dependências resolvidas antes de qualquer alteração.
 
-Esta edição independente do Folio usa **Jetpack Compose + Material 3 Expressive oficial** como base de toda a interface, com layouts e composições específicos do app. O renderer Markdown é código do próprio aplicativo sobre a AST de JetBrains Markdown. Não são dependências de runtime: NOUS Design System, Artefact, Haze, Backdrop, AndroidLiquidGlass, Kyant Shapes, LiquidTracker, bot-avatars, Lucide/Feather ou Compose Multiplatform Markdown Renderer.
+Esta edição independente do Folio usa **Jetpack Compose + Material 3 Expressive oficial** como base de toda a interface, com layouts e composições específicos do app. Exceção autorizada em 23/12/2026: **Vitro** (vidro seletivo opt-in nos controles flutuantes). O renderer Markdown é código do próprio aplicativo sobre a AST de JetBrains Markdown. Não são dependências de runtime: NOUS Design System, Artefact, Haze, Backdrop, AndroidLiquidGlass, MaterialGlass, Kyant Shapes, LiquidTracker, bot-avatars, Lucide/Feather ou Compose Multiplatform Markdown Renderer.
 
 ## Dependências de runtime
 
 | Componente | Uso | Licença |
 |---|---|---|
 | [AndroidX Jetpack Compose / Material 3 Expressive 1.5.0](https://github.com/androidx/androidx) | UI, Foundation, Graphics, Material, ícones, animações e texto | Apache-2.0 |
+| [Vitro 0.1.0](https://github.com/itshedimisawi/vitro) | Vidro seletivo em controles flutuantes (`io.github.itshedimisawi:vitro:0.1.0`) | Apache-2.0 |
 | [Klead 1.0.2](https://github.com/prof18/klead) | Extração e processamento de artigos | Apache-2.0 |
 | [JetBrains Markdown 0.7.9](https://github.com/JetBrains/markdown) | Parser/AST; o renderer visual é mantido pelo app | Apache-2.0 |
 | [Coil 3.6.0](https://github.com/coil-kt/coil) | Carregamento de imagens | Apache-2.0 |

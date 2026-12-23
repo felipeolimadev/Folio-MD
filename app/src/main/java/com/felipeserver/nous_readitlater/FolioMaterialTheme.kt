@@ -3,6 +3,7 @@ package com.felipeserver.nous_readitlater
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -28,12 +30,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.github.itshedimisawi.vitro.Glass
+import io.github.itshedimisawi.vitro.GlassBackdrop
+import io.github.itshedimisawi.vitro.LocalGlassDarkTheme
+import io.github.itshedimisawi.vitro.glassBackdrop
+import io.github.itshedimisawi.vitro.glassEffect
+import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 
 /**
  * Product identity inherited from the original Folio palette.
@@ -141,8 +150,34 @@ internal val FolioDarkColorScheme: ColorScheme = darkColorScheme(
 )
 
 internal val LocalReduceMotion = staticCompositionLocalOf { false }
-// Kept true while older screen call sites are migrated; no transparency effect is rendered.
-internal val LocalReduceTransparency = staticCompositionLocalOf { true }
+internal val LocalReduceTransparency = staticCompositionLocalOf { false }
+internal val LocalFolioGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
+
+/**
+ * Selective Vitro glass modifier for floating controls. Falls back cleanly to a
+ * solid Material surface whenever no backdrop is scoped or transparency is reduced.
+ */
+@Composable
+internal fun Modifier.folioGlassSurface(
+    shape: CornerBasedShape = MaterialTheme.shapes.extraLarge,
+    fallbackSurface: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    glass: Glass = Glass.Regular.tint(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f)),
+    interactive: Boolean = false,
+    interactionSource: InteractionSource? = null,
+): Modifier {
+    val backdrop = LocalFolioGlassBackdrop.current
+    val reduceTransparency = LocalReduceTransparency.current
+    return if (backdrop != null && !reduceTransparency) {
+        glassEffect(
+            backdrop = backdrop,
+            glass = if (interactive) glass.interactive() else glass,
+            shape = shape,
+            interactionSource = interactionSource,
+        )
+    } else {
+        clip(shape).background(fallbackSurface.copy(alpha = 1f))
+    }
+}
 
 internal val ReaderHeadingFont = FontFamily.SansSerif
 internal val ReaderSansFont = FontFamily.SansSerif
@@ -153,6 +188,7 @@ internal fun FolioTheme(
     darkTheme: Boolean,
     reduceMotion: Boolean = false,
     dynamicColor: Boolean = false,
+    reduceTransparency: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -173,7 +209,8 @@ internal fun FolioTheme(
     ) {
         CompositionLocalProvider(
             LocalReduceMotion provides reduceMotion,
-            LocalReduceTransparency provides true,
+            LocalReduceTransparency provides reduceTransparency,
+            LocalGlassDarkTheme provides darkTheme,
             content = content,
         )
     }
@@ -185,9 +222,22 @@ internal fun FolioScene(
     background: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val backdrop = rememberGlassBackdrop()
+    val useGlass = !LocalReduceTransparency.current
     Box(modifier.background(MaterialTheme.colorScheme.background)) {
-        background()
-        content()
+        Box(
+            modifier = if (useGlass) {
+                Modifier.glassBackdrop(backdrop).background(MaterialTheme.colorScheme.background)
+            } else {
+                Modifier.background(MaterialTheme.colorScheme.background)
+            },
+            content = background,
+        )
+        CompositionLocalProvider(
+            LocalFolioGlassBackdrop provides if (useGlass) backdrop else null,
+        ) {
+            Box(content = content)
+        }
     }
 }
 

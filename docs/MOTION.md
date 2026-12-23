@@ -1,7 +1,7 @@
 # Movimento e feedback — Expressive
 
 ## Princípio
-O movimento esclarece causa, destino e mudança de estado. Use MotionScheme.expressive() e transições oficiais quando a versão resolver, não engines externas, refracção, shimmer contínuo, beam ou ondas herdadas. Em redução de movimento, remover deslocamentos/morfismos não essenciais, respeitar animações do sistema e preservar mudança de estado imediatamente.
+O movimento esclarece causa, destino e mudança de estado. Use MotionScheme.expressive() e transições oficiais quando a versão resolver, não engines externas, shimmer contínuo, beam ou ondas herdadas. A exceção autorizada de vidro seletivo via **Vitro** (ver [VITRO-INTEGRATION.md](VITRO-INTEGRATION.md)) pode usar resposta tátil `Glass.Regular.interactive()` nos controles flutuantes, compartilhando `MutableInteractionSource` com o clique. Em redução de movimento/transparência, usar `Glass.Identity` ou superfície Material opaca, remover deslocamentos/morfismos não essenciais, respeitar animações do sistema e preservar mudança de estado imediatamente.
 
 | Transição | Intenção | Critério |
 |---|---|---|

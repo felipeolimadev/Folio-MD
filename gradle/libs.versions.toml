@@ -21,8 +21,10 @@ robolectric = "4.18.1"
 roborazzi = "1.82.0"
 okhttp = "4.12.0"
 androidsvg = "1.4"
+vitro = "0.1.0"
 
 [libraries]
+vitro = { group = "io.github.itshedimisawi", name = "vitro", version.ref = "vitro" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }

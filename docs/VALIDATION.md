@@ -19,6 +19,7 @@
 | Ações | seleção, nota, arquivo/restauração, exclusão, captura | Feedback, confirmação/desfazer conforme contrato; nenhuma duplicação |
 | Operações | offline, falha, fila, restart, sync sem OAuth e com conta de teste | Texto local preservado, status honesto, retry seguro |
 | Movimento | normal, escala 0, interrupções, IME, Back, navegação rápida | FolioMotion consistente, sem salto, flicker, jank observado, atraso artificial ou foco perdido; escala 0 remove movimentos customizados |
+| Vidro seletivo (Vitro) | API 33+ (AGSL), API 31–32 (blur aproximado), claro/escuro, `reduceTransparency` | Contraste AA e paleta oliva preservados em dock e toolbar; `Glass.Identity`/Material opaco quando transparência reduzida ou sem backdrop; sem jank/vazamento de vidro em cards ou corpo do artigo |
 | TalkBack/teclado | Labels, estado selecionado, headings, Enter/Space | Ordem lógica, alternativa aos gestos, sem labels duplicados |
 
 ## Evidência atual
