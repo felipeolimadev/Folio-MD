@@ -29,3 +29,7 @@ Preferir transições/componentes Compose Material e especificações do MotionS
 
 ## Validação
 Gravar as transições em dispositivo real, testar toques repetidos, navegação rápida, rotação, IME, Back preditivo e escala de animação zero. Medir jank/frame pacing se alegar fluidez; Roborazzi mostra estado, não mede movimento. Auditoria de 18/12 observou capturas estáticas, não confirmou performance ou qualidade quadro a quadro.
+
+## Busca do dock
+
+A lupa se alarga até formar a barra antes da abertura da busca Material em tela cheia. Com movimento reduzido, a abertura ocorre sem animação. A transparência do botão permite que o Vitro apareça sobre o conteúdo quando habilitado.

@@ -326,3 +326,10 @@ Próxima etapa — ME-09 (acabamento visual e animações):
 - Base `e236eb61f4d5d0dd689e149843824eff6cbe308c`, Release 47 e CI 51411500309 aprovados. A versão instalada no POCO correspondeu ao SHA-256 do APK publicado. Biblioteca, Notas, Arquivo, busca e leitor foram inspecionados no aparelho, com animações e tema restaurados. Medições de desempenho e rotação continuam pendentes.
 - Implementados Vitro nos botões separados Voltar, Tipografia, Lido e Mais opções, respeitando `useRealGlass`, fundo disponível e transparência reduzida. Mantidos alvos de 48dp e callbacks. Previews claro/escuro e teste de fallback adicionados.
 - Compilação Kotlin local passou. O conector expirou durante os testes locais; a validação completa e os renders ainda precisam de confirmação. Próxima ação concreta — executar o CI com publicação condicionada aos gates e inspecionar a galeria antes do smoke físico desta alteração.
+
+### 23/12/2026 — expansão visual da busca do dock
+
+- O checkpoint anterior `da4ba58574a4e3362e160601f400226367a0ce88` passou no CI 51422893945 e foi publicado na Release 48. O APK foi instalado por atualização no POCO sem limpar dados. A tela do leitor foi inspecionada. O teste físico dos cliques de Tipografia e menu foi inconclusivo.
+- Corrigido o fundo opaco da lupa com Vitro. O botão se expande visualmente antes de abrir a busca Material em tela cheia. A transição respeita movimento reduzido.
+- Previews claro/escuro e teste de abertura adicionados. Compilação Kotlin local passou. Testes, galeria, CI e smoke desta alteração ainda precisam de confirmação.
+- Próxima ação concreta — concluir a compilação dos testes, executar o CI com publicação condicionada aos gates e inspecionar a expansão no dispositivo.

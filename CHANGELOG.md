@@ -4,6 +4,12 @@ Registro factual e incremental. As entradas anteriores à revisão normativa de 
 
 <!-- NOUS-CHANGELOG-ENTRIES -->
 
+### 23/12/2026 — expansão visual da busca do dock
+
+- Corrigido o fundo opaco da lupa com Vitro.
+- A lupa se alarga até formar uma barra antes de abrir a busca oficial em tela cheia. A redução de movimento mantém a abertura sem animação.
+- Adicionados previews dos estados recolhido, intermediário e expandido em claro e escuro, além de teste de abertura com movimento reduzido.
+
 ### 23/12/2026 — Vitro nas ações superiores do leitor
 
 - Voltar, Tipografia, Lido e Mais opções passam a usar Vitro individualmente quando habilitado, com fallback Material e transparência reduzida.

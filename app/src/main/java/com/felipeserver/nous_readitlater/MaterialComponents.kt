@@ -3,6 +3,7 @@ package com.felipeserver.nous_readitlater
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
@@ -72,13 +73,15 @@ internal fun FolioFilterChip(onClick: () -> Unit, modifier: Modifier = Modifier,
 @Composable
 internal fun FolioIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 48.dp,
     tint: Color = Color.Unspecified, surface: Color = Color.Unspecified, label: String? = null,
-    ink: Color = Color.Unspecified, content: @Composable () -> Unit) {
+    ink: Color = Color.Unspecified, interactionSource: MutableInteractionSource? = null, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val active = tint != Color.Unspecified
     FilledTonalIconButton(onClick = onClick, modifier = modifier.size(size).label(label), shapes = IconButtonDefaults.shapes(),
         colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = if (active) tint else if (surface != Color.Unspecified) surface.copy(alpha = 1f) else scheme.secondaryContainer,
+            containerColor = if (active) tint else if (surface == Color.Transparent) Color.Transparent
+            else if (surface != Color.Unspecified) surface.copy(alpha = 1f) else scheme.secondaryContainer,
             contentColor = if (ink != Color.Unspecified) ink else if (active) scheme.onPrimary else scheme.onSecondaryContainer),
+        interactionSource = interactionSource,
         content = content)
 }
 

@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -57,6 +59,7 @@ import io.github.itshedimisawi.vitro.glassEffectContainer
 /** Deterministic frame sampling for design previews. Production leaves this null
  * and uses the live Compose animation. */
 internal val LocalReaderDockPreviewFrame = compositionLocalOf<Float?> { null }
+internal val LocalReaderSearchPreviewFrame = compositionLocalOf<Float?> { null }
 
 /** One destination. IDs must be unique within the bar and stable across recompositions. */
 @Immutable
@@ -113,6 +116,11 @@ fun ReaderFloatingNavigationBar(
 
     val density = LocalDensity.current
     val reduceMotion = LocalReduceMotion.current || inspection
+    var openingSearch by remember { mutableStateOf(false) }
+    val openSearch by rememberUpdatedState(onSearchOpen)
+    val requestSearch = {
+        if (!readerMode && !openingSearch) openingSearch = true
+    }
     val compactAnimation = androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (compact && !searchExpanded) 1f else 0f,
         animationSpec = FolioMotion.standard<Float>(reduceMotion, 280),
@@ -131,11 +139,17 @@ fun ReaderFloatingNavigationBar(
 
     val ime = if (imeAlreadyConsumed) 0.dp else with(density) { WindowInsets.ime.getBottom(this).toDp() }
     val expansion by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (searchExpanded) 1f else 0f,
-        animationSpec = FolioMotion.reveal<Float>(reduceMotion, searchExpanded),
-        label = "ArtefactSearchMorph",
+        targetValue = if (searchExpanded || openingSearch) 1f else 0f,
+        animationSpec = FolioMotion.reveal<Float>(reduceMotion, searchExpanded || openingSearch),
+        label = "FolioSearchMorph",
+        finishedListener = { value ->
+            if (openingSearch && value >= 1f) {
+                openSearch()
+                openingSearch = false
+            }
+        },
     )
-    val fraction = expansion.coerceIn(0f, 1f)
+    val fraction = (LocalReaderSearchPreviewFrame.current ?: expansion).coerceIn(0f, 1f)
     val selected = items.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
     val accent = FolioPalette.Olive
     val searchIcon = androidx.compose.material.icons.Icons.Outlined.Search
@@ -172,7 +186,7 @@ fun ReaderFloatingNavigationBar(
             Box(Modifier.width(left).testTag("folio-dock-main-capsule"), contentAlignment = Alignment.Center) {
                 if (readingContent != null && morph >= .5f) {
                     readingContent(Modifier.width(left), height, ((morph - .5f) * 2f).coerceIn(0f, 1f))
-                } else if (searchExpanded || fraction > 0.12f) {
+                } else if (searchExpanded || openingSearch || fraction > 0.12f) {
                     Box(Modifier.width((available - right).coerceAtLeast(0.dp)).height(height), contentAlignment = Alignment.Center) {
                         FolioIconButton(onClick = onSearchCollapseToTabs, size = minOf(height, (available - right).coerceAtLeast(0.dp)),
                             label = searchLabels.backToTabs, surface = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -192,12 +206,27 @@ fun ReaderFloatingNavigationBar(
                 }
             }
             if (right >= 1.dp) {
-                if (searchExpanded || fraction > 0.01f) {
+                if (searchExpanded || openingSearch || fraction > 0.01f) {
                     Row(
-                        Modifier.width(right).height(height).materialBar(surface = MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 6.dp),
+                        Modifier.width(right).height(height).materialBar(shape = CircleShape, surface = MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (searchExpanded && right >= 100.dp) {
+                        if (openingSearch || (LocalReaderSearchPreviewFrame.current != null && fraction > 0f)) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = ((height.value - 34f) / 2f).coerceAtLeast(0f).dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(searchIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
+                                if (right >= 100.dp) {
+                                    Text(
+                                        searchLabels.placeholder,
+                                        modifier = Modifier.graphicsLayer { alpha = ((fraction - .2f) / .8f).coerceIn(0f, 1f) },
+                                        color = FolioPalette.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        } else if (searchExpanded && right >= 100.dp) {
                             FolioTextField(
                                 value = query, onValueChange = onQueryChange,
                                 placeholder = searchLabels.placeholder,
@@ -232,24 +261,27 @@ fun ReaderFloatingNavigationBar(
                 } else {
                     // The detached search capsule contracts into the dock's right edge.
                     val useGlassSearch = LocalFolioGlassBackdrop.current != null && !LocalReduceTransparency.current
+                    val searchInteraction = remember { MutableInteractionSource() }
                     Box(Modifier.width(right).height(height), contentAlignment = Alignment.Center) {
                         FolioIconButton(
-                            onClick = { if (!readerMode) onSearchOpen() },
+                            onClick = requestSearch,
                             modifier = Modifier
                                 .then(
                                     if (useGlassSearch) Modifier.folioGlassSurface(
                                         shape = CircleShape,
                                         fallbackSurface = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         interactive = true,
+                                        interactionSource = searchInteraction,
                                     ) else Modifier,
                                 )
                                 .focusRequester(buttonFocus)
                                 .focusable(enabled = !readerMode)
                                 .readerFocusOutline(CircleShape)
-                                .readerKeyboardActivate(enabled = !readerMode) { onSearchOpen() },
+                                .readerKeyboardActivate(enabled = !readerMode, onClick = requestSearch),
                             size = minOf(height, right),
                             label = if (readerMode) null else searchLabels.search,
                             surface = if (useGlassSearch) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            interactionSource = searchInteraction,
                         ) {
                             if (right >= 22.dp) Icon(searchIcon, null, tint = FolioPalette.Ink, modifier = Modifier.size(22.dp))
                         }
