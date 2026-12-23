@@ -73,4 +73,27 @@ class ReaderSearchMorphTest {
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(1, opens) }
     }
+
+    @Test fun searchOpensAfterExpansion() {
+        var opens = 0
+        compose.setContent {
+            FolioTheme(darkTheme = true) {
+                FolioScene(background = {}, content = {
+                    ReaderFloatingNavigationBar(
+                        items = readerNavigationItems, selectedId = "Library", compact = false,
+                        query = "", searchExpanded = false,
+                        searchLabels = ReaderNavigationSearchLabels("Buscar artigos", "Título, autor ou site", "Fechar", "Limpar", "Voltar"),
+                        onSelect = {}, onQueryChange = {}, onSearchOpen = { opens++ },
+                        onSearchClose = {}, onSearchCollapseToTabs = {},
+                    )
+                })
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("Buscar artigos").performClick()
+        compose.runOnIdle { assertEquals(0, opens) }
+        compose.mainClock.advanceTimeBy(1000)
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(1, opens) }
+    }
 }

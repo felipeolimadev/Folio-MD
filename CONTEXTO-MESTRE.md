@@ -333,3 +333,4 @@ Próxima etapa — ME-09 (acabamento visual e animações):
 - Corrigido o fundo opaco da lupa com Vitro. O botão se expande visualmente antes de abrir a busca Material em tela cheia. A transição respeita movimento reduzido.
 - Previews claro/escuro e teste de abertura adicionados. Compilação Kotlin local passou. Testes, galeria, CI e smoke desta alteração ainda precisam de confirmação.
 - Próxima ação concreta — concluir a compilação dos testes, executar o CI com publicação condicionada aos gates e inspecionar a expansão no dispositivo.
+- CI 51427119767 aprovou a regressão Android e falhou em um teste de teclado com movimento reduzido. A abertura sem animação agora chama a navegação imediatamente. Adicionado teste da abertura após a animação normal. Revalidar no CI antes de publicar.

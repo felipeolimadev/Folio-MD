@@ -119,7 +119,9 @@ fun ReaderFloatingNavigationBar(
     var openingSearch by remember { mutableStateOf(false) }
     val openSearch by rememberUpdatedState(onSearchOpen)
     val requestSearch = {
-        if (!readerMode && !openingSearch) openingSearch = true
+        if (!readerMode && !openingSearch) {
+            if (reduceMotion) openSearch() else openingSearch = true
+        }
     }
     val compactAnimation = androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (compact && !searchExpanded) 1f else 0f,
