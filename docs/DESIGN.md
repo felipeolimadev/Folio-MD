@@ -2,10 +2,10 @@
 
 **Normativo · revisão 18/12/2026.** Diretriz atual do proprietário: preservar a composição e as interações do Folio original, migrando seus componentes para Material 3 Expressive oficial. Não redesenhar por convenção estética. O leitor da Release 20 está visualmente aprovado.
 
-## Diagnóstico visual — baseline Release 37 e rodada ME-09
+## Diagnóstico visual — Release 44 e rodada ME-09
 A auditoria do Release 37 no POCO identificou o tema monocromático como regressão de identidade: dynamic color do wallpaper substituía a paleta oliva original. A causa foi confirmada e a restauração da paleta está implementada; previews Roborazzi claro/escuro já mostram o verde oliva e CI 50377101174 aprovou compile, testes, previews, lint, APK assinado e regressão Android para o primeiro passe.
 
-Correções adicionais em validação: estados vazios editoriais de Notas/Arquivo; dock com cor selecionada oliva explícita, altura compacta real e fade de canvas atrás para não deixar texto passar pelos intervalos; FolioBottomSheet agora envolve conteúdo curto e limita folhas longas, com teste de altura para o formulário de link. A densidade vertical dos cards da Biblioteca foi reduzida de 12dp para 8dp; ainda exige revisão física no POCO junto do agrupamento, alcance do último card sob o dock, IME na busca, densidade dos Ajustes, metadados técnicos no leitor e transições em navegação rápida. Não declarar ME-09 concluída até validar claro/escuro e movimento no dispositivo.
+Implementação ME-09 incluída na Release 44: estados vazios editoriais de Notas/Arquivo; dock com cor selecionada oliva explícita, altura compacta e fade de canvas de 56dp/92%; FolioBottomSheet envolve conteúdo curto e limita folhas longas; densidade vertical dos cards da Biblioteca reduzida de 12dp para 8dp. CI 50814568124 aprovou validate, Roborazzi, lint, APK assinado e regressão Android API 35. Ainda exige revisão física no POCO: paleta clara/escura, agrupamento, alcance do último card sob o dock, IME na busca, densidade dos Ajustes, metadados do leitor e transições em navegação rápida. Não declarar ME-09 concluída até validar claro/escuro e movimento no dispositivo.
 
 ## Sistema de cor
 
