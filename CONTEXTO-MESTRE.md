@@ -2,13 +2,13 @@
 
 > Memória operacional compartilhada entre agentes. Criado em 18/12/2026. Atualizar a cada etapa relevante, antes de encerrar uma sessão ou transferir trabalho. Não é necessário criar handoffs separados.
 >
-> Último HEAD remoto observado: `9aa5950` (main; commits visuais de correção incremental). Último APK publicado: [Release 37, `material-37-1`](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-37-1), construído do commit `a491191`; CI `50360584518` aprovou validate, android-regression e publish. Main avançou sete commits depois da release, incluindo ME-06; essas alterações ainda não estão publicadas.
+> Último HEAD remoto observado: `ae0e8e047856c674330fd07c098763a2ba76847c` (main). Último APK publicado: [Release 44, `material-44-1`](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-44-1), construído do HEAD atual; CI `50814568124` aprovou validate, android-regression e publish. O código visual ME-09 mais recente (`9aa59503`) está incluído e passou nos gates de CI. Smoke físico pós-Release 44 continua pendente.
 
 ## 1. Retomada em menos de um minuto
 
 - **Decisões expressas de Felipe, 18/12/2026:** manter a composição e as interações originais do Folio com Material 3 Expressive oficial; o leitor aprovado não deve receber redesign estrutural. Nova prioridade: trabalhar primeiro no acabamento visual e nas animações (ME-09), antes de ME-06/07/08. Restaurar a paleta oliva original; desativar dynamic color por padrão, pois o esquema dinâmico do POCO tornou o app preto/cinza.
 - Trabalhar exclusivamente em [felipeolimadev/Folio-MD](https://github.com/felipeolimadev/Folio-MD), branch main. Não tocar no Folio upstream.
-- **Checkpoint do código em 18/12/2026:** main remoto `6a4bb4d`; Release 37 (`material-37-1`) foi publicada do commit `a491191` e inclui ME-04 hardening e ME-05. APK assinado v2, galeria Roborazzi, SHA256SUMS e signing.txt conferidos. A cópia de trabalho local está sincronizada com esse HEAD antes da rodada visual.
+- **Checkpoint atual em 23/12/2026:** main remoto `ae0e8e0`; Release 44 (`material-44-1`) publicada, com APK assinado, galeria Roborazzi/HTML, SHA256SUMS e signing.txt. O CI atual passou em validate, android-regression e publish. Consultar o diário abaixo para limites de validação física.
 - ME-02/03 revisados: commits bd99927, 7292862, 225e753 e 9958763 restauram o cabeçalho compacto Folio, filtros/ordenação em uma linha, cards com títulos à esquerda e miniatura à direita, dock flutuante Material com busca oficial full-screen acionada pelo dock e morphing existente para o progresso. Espaço inferior da lista de notas/arquivo reservado; testes/previews atualizados. Não houve redesign de ArticleScreen/ReaderTopActions/ReadingProgressIndicator.
 - **CI 22 (run 50328107719, sha 08499e7):** jobs `validate` e `publish` aprovados; `android-regression` falhou. Causa raiz confirmada no log de 50321058454: `android-emulator-runner` detectava ambiente sem aceleração de hardware, passava `-accel off`, e o emulador 37.3.10 abortava com `Software CPU emulation (-accel off) is not supported... (or set ANDROID_I_WANT_MY_TCG=yes)`; seguia timeout de 600s no boot.
 - **Correção de CI validada (run 50331739452, commit f8fb982):** workflow ganhou step `Enable KVM` (regra udev canônica), `emulator-boot-timeout: 900`, `timeout-minutes: 40` e input de dispatch `publish` (default true). O run terminou `completed/success`: `validate` success, `android-regression` success (log: `disable Linux hardware acceleration: false`, `Boot completed in 27823 ms`, `Running tests on devices: test(AVD) - 15`, `BUILD SUCCESSFUL in 3m 43s`), `publish` corretamente skipped por `publish=false`. Regressão Android instrumentada passou a executar de fato no CI.
@@ -50,15 +50,15 @@ Ler `AGENTS.md` e este arquivo em toda retomada. `TODO.md` define prioridades; `
 
 | ID | Entrega | Situação no checkpoint de 18/12 |
 |---|---|---|
-| ME-01 | Fundação Material Expressive | Publicada na 17; regressão Android ainda não executada em CI |
-| ME-02 | Navegação e scaffold | Restauração publicada na 22 e aprovada em smoke físico (dock, cabeçalho, busca full-screen, Back/IME); regressão Android pendente de correção do runner |
-| ME-03 | Biblioteca | Cards editoriais e controles publicados na 22 e aprovados em smoke físico (metadados, miniatura, filtros/ordenação); verificar acesso integral ao último item sob o dock |
+| ME-01 | Fundação Material Expressive | Publicada; regressão Android API 35 aprovada em CI |
+| ME-02 | Navegação e scaffold | Release 22 aprovada em smoke físico para fluxos principais; regressão Android API 35 aprovada em CI |
+| ME-03 | Biblioteca | Release 22 aprovada parcialmente em smoke físico; confirmar acesso integral ao último item sob o dock na revisão atual |
 | ME-04 | Leitor | Concluído e publicado na Release 37 |
 | ME-05 | Tipografia e seleção | Concluído e publicado na Release 37 |
 | ME-06 | Notas e Arquivo | Adiado até concluir ME-09; alterações de cabeçalho/busca já chegaram ao main, sem release |
 | ME-07 | Ajustes e operação | Adiado até concluir ME-09 |
 | ME-08 | Captura, adicionar link e organização | Adiado até concluir ME-09 |
-| ME-09 | Acabamento visual, animações e responsividade | Prioridade atual; em andamento |
+| ME-09 | Acabamento visual, animações e responsividade | Implementação e CI aprovados na Release 44; smoke físico e inspeção de movimento ainda pendentes |
 | ME-10 | Validação e distribuição | Contínuo |
 
 Não tratar o número de itens concluídos como porcentagem de esforço. Não criar fila paralela que contradiga TODO. Atualizar status e evidência conforme evolução.
@@ -292,3 +292,14 @@ Próxima etapa — ME-09 (acabamento visual e animações):
 - Documentação normativa atualizada para priorizar ME-09 e adiar ME-06/07/08.
 - Validação: git diff --check aprovado. CI 50377101174 passou no primeiro passe de paleta/motion/empty states. CI 50378975290 passou em compile, testes, Roborazzi, lint, APK assinado e regressão Android para dock/altura do dock/bottom sheet (HEAD 76ba689). O fade do dock foi adicionado em aa286345 e a densidade dos cards foi reduzida em b06d264. CI 50380959754 falhou apenas por import ausente de androidx.compose.foundation.background; corrigido. CI 50381705059 aprovou compile, JVM/Roborazzi, lint, APK assinado e regressão Android para a versão de fade 44dp. O fade foi reforçado para 56dp/92% em 9aa5950 e aguarda nova validação. Gradle local não chega à compilação porque host SentinelX não possui Android SDK completo. Nenhuma release nova publicada. O conector MCP Poco_X8_Pro ficou indisponível durante esta rodada; smoke físico e instalação no POCO permanecem pendentes.
 - Estado de trabalho: main remoto em 42baabd; o checkout local tem histórico de commits divergente por falha transitória do Git transport, mas os arquivos foram espelhados no main via GitHub MCP. Próxima ação: dispatch publish=false para HEAD 42baabd, corrigir falhas, inspecionar previews novos, depois publicar APK validado e testar no POCO.
+
+
+### 23/12/2026 — sincronização documental da Release 44 / ME-09
+
+- Corrigida a autoridade documental: TODO e contexto mestre agora apontam para Release 44 e CI 50814568124, em vez de Release 37 / estado de 18/12.
+- HEAD remoto: `ae0e8e047856c674330fd07c098763a2ba76847c`. Código ME-09: paleta oliva, FolioMotion, empty states, dock compacto com seleção explícita e fade de 56dp/92%, cards da Biblioteca com espaçamento de 8dp e bottom sheets wrap-content.
+- CI 50814568124: jobs `validate`, `android-regression` e `publish` success. Regressão ICU instrumentada executada em emulador API 35. Release [material-44-1](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-44-1) contém APK de 12.325.798 bytes, previews ZIP de 1.194.759 bytes, signing.txt e SHA256SUMS. APK SHA-256 `99737e970aba1cc8dab94e8efad4152bdd2af601503a49e493519ece6a1ad678`.
+- Tentativa de inspeção do POCO X8 Pro: chamadas de estado e shell do conector falharam internamente, sem retorno do estado do dispositivo. Nenhuma instalação ou interação física foi realizada nesta sessão. Não confundir CI/emulador com smoke físico.
+- ME-09 permanece aberto exclusivamente para inspeção real no dispositivo e comparação visual das variantes atuais; não há evidência de jank/frame pacing. Não declarar performance ou transições físicas aprovadas a partir de screenshots estáticos.
+- Limitação operacional mantida: `MATERIAL_GOOGLE_WEB_CLIENT_ID` ausente; Google Drive login/sync indisponível nesta release offline-only.
+- Próxima ação: quando o POCO voltar a responder, confirmar pacote/versão e dados existentes; instalar Release 44 como atualização sem limpar dados; executar checklist físico descrito em `docs/VALIDATION.md`. Depois retomar ME-06, sem criar branch e sem alterar o Folio original.
