@@ -2,7 +2,7 @@
 
 > Memória operacional compartilhada entre agentes. Criado em 18/12/2026. Atualizar a cada etapa relevante, antes de encerrar uma sessão ou transferir trabalho. Não é necessário criar handoffs separados.
 >
-> Último HEAD remoto documental: `654d187ff64d336233da0aef061228aeac2a1f2a` (main; cinco commits de documentação desta sessão). Último HEAD de código validado/publicado: `ae0e8e047856c674330fd07c098763a2ba76847c`. Último APK publicado: [Release 44, `material-44-1`](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-44-1), construído do HEAD atual; CI `50814568124` aprovou validate, android-regression e publish. O código visual ME-09 mais recente (`9aa59503`) está incluído e passou nos gates de CI. Smoke físico pós-Release 44 continua pendente.
+> Último HEAD remoto documental: `023abc185607997264a1e2bdaaaf29b735281804` (main; commits de documentação desta sessão). Último HEAD de código validado/publicado: `ae0e8e047856c674330fd07c098763a2ba76847c`. Último APK publicado: [Release 44, `material-44-1`](https://github.com/felipeolimadev/Folio-MD/releases/tag/material-44-1), construído do HEAD atual; CI `50814568124` aprovou validate, android-regression e publish. O código visual ME-09 mais recente (`9aa59503`) está incluído e passou nos gates de CI. Smoke físico pós-Release 44 continua pendente.
 
 ## 1. Retomada em menos de um minuto
 
@@ -311,3 +311,6 @@ Próxima etapa — ME-09 (acabamento visual e animações):
 - Inspeção visual amostral de `library-destination-light/dark`, `notes-empty-dark`, `archive-empty-dark`, `dock-morph-navigation-light`, `dock-morph-transition-light` e `material-foundation-light`: paleta oliva consistente em claro/escuro, estados vazios legíveis, dock e fade presentes.
 - A preview da Biblioteca mostra o terceiro card parcialmente atrás do dock na posição inicial. Código das listas define `contentPadding.bottom = 128dp`, mas a acessibilidade integral do último item ainda deve ser confirmada no POCO por rolagem até o fim.
 - Relatório de testes do artefato: 483 testes JVM/Robolectric, 0 falhas, 0 ignorados; 91 previews PNG. Isso é evidência de testes e screenshots estáticas, não de movimento/performance real.
+
+
+- HEAD documental final desta sessão: `023abc185607997264a1e2bdaaaf29b735281804`. As alterações desta sessão são somente documentação; não houve mudança de código de aplicação, portanto não foi disparado novo build nem nova release. O código de aplicação permanece no commit validado/publicado `ae0e8e047856c674330fd07c098763a2ba76847c`.
